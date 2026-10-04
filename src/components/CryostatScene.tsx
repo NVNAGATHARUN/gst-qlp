@@ -1,27 +1,44 @@
 /**
  * CryostatScene.tsx
- * Bluefors LDsl Interactive 3D Cryostat Model & Cinematic Quantum Signal Engine
+ * Ultra-High-Fidelity 3D Quantum Hardware Digital Twin & Cryostat Engineering Simulation
  *
- * Implements:
- * - High-fidelity Bluefors LDsl cryostat geometry with 10 core stages/components
- * - Ultra-detailed Room Temperature Flange based directly on https://ldsl-system.bluefors.com/room-temperature-flange
- *   (Central NW100 vacuum service collar, corrugated flex lines, Pirani gauge, dual-column 16-SMA feedthrough tower,
- *    D-sub DC port, Fischer thermometry connector, rotary valve PT motor unit, 24 hex bolts, 6 support standoffs)
- * - Official Bluefors blue selection highlight material (#005bb5 / #0066cc) with glowing rim
- * - Studio lighting & dark charcoal background (#18191b) with ACES Filmic tone mapping
- * - High-Rendering Signal Tracing with:
- *     * Multi-layered neon cyan microwave control pulse with trailing plasma comet wake & EM shockwave rings
- *     * Attenuator thermal absorption flashes at 50K, 4K, Still, and MXC
- *     * Holographic double-orbital quantum resonance rings & particle sparkle burst at <10 mK QPU chip
- *     * Fragile amber readout photon + explosive +40 dB golden HEMT amplification bloom at 4K stage
- * - Dynamic Cinematic POV Camera Controller (Chase Cam, Stage Macro, Hero Wide, Free Orbit)
- * - Exploded view slider (0–100%) and interactive raycasting
+ * Modeled directly after the real-world Bluefors / IBM Quantum dilution refrigerators:
+ * - 5 Mirror-Polished 24K Gold Stage Plates (50K, 4K, Still 800mK, Cold Plate 100mK, Mixing Chamber 10mK)
+ *   with stepped beveled rims, 24 perimeter socket-head hex cap screws, and dual concentric CNC breadboard holes
+ * - 3 Heavy Polished Structural Titanium/Steel Columns (120° spacing) with gold clamping split-collars and hex bolts
+ * - Dense Multi-Color Quantum Wiring Loom (28 cables across 4 quadrants):
+ *   * High-frequency electric-blue RF microwave coax lines
+ *   * Gleaming semi-rigid OFHC copper microwave coax lines
+ *   * Braided silver flexible DC / flux bias lines
+ *   * Gold cable-tie comb brackets and rectangular gold bulkhead feedthroughs with brass SMA connectors
+ * - Dilution Refrigeration Machinery:
+ *   * Prominent vertical OFHC copper ribbed bellows heat exchanger with 20 stacked cooling disc fins & bypass elbows
+ *   * Silver Still chimney and central continuous heat exchanger helix
+ *   * Sintered silver step heat exchangers and spiraled copper capillaries
+ * - Centered Superconducting Qubit Module (<10 mK):
+ *   * Suspended by 4 gold standoff pillars with collar bolts
+ *   * CNC gold shielding package box with 12 perimeter screws on beveled lid frame
+ *   * Deep sapphire quantum processor die with 16-qubit crossbar circuit grid
+ *   * 16 radial microscopic gold wirebonds connecting chip to package carrier
+ *   * 16 miniature gold SMA microwave coaxial ports with 12 curved 90° copper coax lines routing to the mixing chamber
+ * - Underside Attenuation Stage (Bottom View 180°):
+ *   * 24 downward-facing gold cylindrical SMA microwave attenuators with silver coaxial pins
+ *   * 8 silver cryogenic microwave low-pass filter canisters
+ *   * Dual HEMT low-noise amplifiers with aluminum chassis and gold lids
+ *   * Cryogenic microwave circulators / isolators
+ * - 300 K Room Temperature Vacuum Flange:
+ *   * Heavy polished stainless steel flange ring with 24 perimeter bolts
+ *   * Dual-row 16-SMA RF feedthrough tower
+ *   * Secondary circular RF feedthrough plate with 8 SMA connectors
+ *   * Central ISO-KF vacuum pumping collar with brass clamp and Pirani gauge
+ *   * Pulse tube cryocooler motor head with flexible stainless steel supply hose
+ * - Crystal-clear vacuum shroud with subtle edge glow and chrome mounting rings
+ * - True 360° / full-sphere Orbit Controls (Top-down 0°, Bottom-up 180°, 360° horizontal rotation)
+ * - Zero camera clipping (near: 0.02, minDistance: 0.20 for deep microscopic component inspection)
+ * - ACESFilmic PBR lighting with low ambient (0.30) and high-contrast specular reflections
  */
 
-import React, {
-  useRef,
-  useEffect,
-} from "react";
+import React, { useRef, useEffect } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -31,8 +48,11 @@ import {
 } from "../lib/hardware-components";
 import { type SignalFlowStep } from "../lib/signal-flow";
 
-/* ─── Prop types ─────────────────────────────────────────── */
+/* ─── Types ─────────────────────────────────────────────── */
 export type SignalPovMode = "chase" | "macro" | "hero" | "free";
+export type CameraPreset = "home" | "top" | "bottom" | "front" | "back" | "left" | "right" | "isometric";
+export type RenderMode = "presentation" | "engineering" | "inspection";
+export type ShieldMode = "closed" | "cutaway" | "open";
 
 interface SceneProps {
   selectedId: string | null;
@@ -47,9 +67,16 @@ interface SceneProps {
   onSelectComponent: (id: string) => void;
   onHover: (data: { x: number; y: number; name: string; temp?: string } | null) => void;
   onResetViewRequest?: () => void;
+
+  cameraPreset?: CameraPreset;
+  renderMode?: RenderMode;
+  shieldsOpen?: boolean;
+  shieldMode?: ShieldMode;
+  vacuumEnclosureVisible?: boolean;
+  cutawayMode?: boolean;
+  inspectTrigger?: number;
 }
 
-/* ─── Mesh metadata stored per Three.js object ───────────── */
 interface MeshMeta {
   componentId: string;
   assembledPos: THREE.Vector3;
@@ -60,7 +87,7 @@ interface MeshMeta {
 
 const META_KEY = "__atlasMeta";
 
-/* ─── Material factory ───────────────────────────────────── */
+/* ─── Material Factory ───────────────────────────────────── */
 function makeMat(params: {
   color: THREE.ColorRepresentation;
   roughness?: number;
@@ -73,8 +100,8 @@ function makeMat(params: {
 }) {
   return new THREE.MeshStandardMaterial({
     color: params.color,
-    roughness: params.roughness ?? 0.4,
-    metalness: params.metalness ?? 0.6,
+    roughness: params.roughness ?? 0.25,
+    metalness: params.metalness ?? 0.8,
     transparent: params.transparent ?? false,
     opacity: params.opacity ?? 1,
     emissive: params.emissive ? new THREE.Color(params.emissive) : new THREE.Color(0x000000),
@@ -83,78 +110,119 @@ function makeMat(params: {
   });
 }
 
-/* ─── Materials (Tuned for Bluefors LDsl visual style) ───── */
+/* ─── Photorealistic PBR Materials ───────────────────────── */
 const MAT = {
-  // Official Bluefors Active Selection Blue
-  blueforsSelected: makeMat({
-    color: 0x0062cc,
-    roughness: 0.18,
-    metalness: 0.20,
-    emissive: 0x003380,
-    emissiveIntensity: 0.45,
+  // Active Bluefors Selection Highlight
+  selectedBlue: makeMat({
+    color: 0x0077ff,
+    roughness: 0.15,
+    metalness: 0.30,
+    emissive: 0x0044aa,
+    emissiveIntensity: 0.65,
   }),
-  blueforsSelectedTranslucent: makeMat({
-    color: 0x0062cc,
-    roughness: 0.10,
-    metalness: 0.15,
+  selectedBlueGlass: makeMat({
+    color: 0x38bdf8,
+    roughness: 0.08,
+    metalness: 0.10,
     transparent: true,
-    opacity: 0.38,
-    emissive: 0x002060,
+    opacity: 0.28,
+    emissive: 0x0284c7,
     emissiveIntensity: 0.30,
     side: THREE.DoubleSide,
   }),
 
-  // Dark Anodized Cryostat Flange Plates (Precision CNC finish)
-  stagePlateBlack: makeMat({ color: 0x141619, roughness: 0.32, metalness: 0.75 }),
-  topFlangeBlack: makeMat({ color: 0x101215, roughness: 0.28, metalness: 0.82 }),
+  // Mirror-Polished 24K Gold-Plated OFHC Copper (High Specular Contrast)
+  goldPlate: makeMat({ color: 0xf5ba2a, roughness: 0.12, metalness: 0.97 }),
+  goldRim: makeMat({ color: 0xe6a81e, roughness: 0.15, metalness: 0.95 }),
+  goldHardware: makeMat({ color: 0xf8c43a, roughness: 0.13, metalness: 0.96 }),
+  goldBright: makeMat({ color: 0xfcc838, roughness: 0.08, metalness: 0.98 }),
+  goldCircuits: makeMat({
+    color: 0xffd700,
+    roughness: 0.02,
+    metalness: 0.99,
+    emissive: 0x553300,
+    emissiveIntensity: 0.45,
+  }),
+  smaGold: makeMat({ color: 0xefa924, roughness: 0.16, metalness: 0.94 }),
+  brassCoupling: makeMat({ color: 0xd89e22, roughness: 0.22, metalness: 0.90 }),
 
-  // Gold hardware, breadboard plate & bevels (24K Mirror Gold)
-  goldHardware: makeMat({ color: 0xf6c846, roughness: 0.14, metalness: 0.95 }),
-  goldBright: makeMat({ color: 0xfcc233, roughness: 0.10, metalness: 0.98 }),
-  goldDark: makeMat({ color: 0xdeb032, roughness: 0.20, metalness: 0.92 }),
-  goldCircuits: makeMat({ color: 0xffd700, roughness: 0.06, metalness: 0.98 }),
-  qpuGold: makeMat({ color: 0xf0b830, roughness: 0.14, metalness: 0.95 }),
-  smaGold: makeMat({ color: 0xe5a928, roughness: 0.16, metalness: 0.94 }),
-  brassHardware: makeMat({ color: 0xd4a017, roughness: 0.25, metalness: 0.88 }),
+  // Polished Stainless Steel & Chrome
+  polishedSteel: makeMat({ color: 0xf8fafc, roughness: 0.07, metalness: 0.98 }),
+  brushedSteel: makeMat({ color: 0x94a3b8, roughness: 0.22, metalness: 0.92 }),
+  silverMirror: makeMat({ color: 0xf1f5f9, roughness: 0.05, metalness: 0.98 }),
+  helicalSilver: makeMat({ color: 0xe2e8f0, roughness: 0.12, metalness: 0.96 }),
+  vacuumHoseSteel: makeMat({ color: 0xa0aec0, roughness: 0.32, metalness: 0.90 }),
 
-  // Polished Stainless Steel & Metals
-  polishedSteel: makeMat({ color: 0xe2e8f0, roughness: 0.10, metalness: 0.98 }),
-  brushedSteel: makeMat({ color: 0x94a3b8, roughness: 0.28, metalness: 0.92 }),
-  silverMirror: makeMat({ color: 0xf1f5f9, roughness: 0.08, metalness: 0.98 }),
-  helicalSilver: makeMat({ color: 0xdbeafe, roughness: 0.14, metalness: 0.96 }),
-  vacuumHoseSteel: makeMat({ color: 0xa0aec0, roughness: 0.35, metalness: 0.90 }),
+  // Dark Anodized CNC Top Flange & Screws
+  topFlangeDark: makeMat({ color: 0x16191f, roughness: 0.25, metalness: 0.85 }),
+  plateHoleDark: makeMat({ color: 0x121418, roughness: 0.40, metalness: 0.70 }),
 
-  // OFHC Copper & Braids
-  copperOFHC: makeMat({ color: 0xc26b38, roughness: 0.22, metalness: 0.92 }),
-  copperBraid: makeMat({ color: 0xd97736, roughness: 0.42, metalness: 0.90 }),
-  copperTubing: makeMat({ color: 0xb4532a, roughness: 0.26, metalness: 0.88 }),
+  // OFHC Copper & Ribbed Heat Exchangers
+  copperOFHC: makeMat({ color: 0xd4642c, roughness: 0.14, metalness: 0.96 }),
+  copperRibbed: makeMat({ color: 0xdb682e, roughness: 0.13, metalness: 0.97 }),
+  copperTubing: makeMat({ color: 0xb85226, roughness: 0.20, metalness: 0.93 }),
+  copperBraid: makeMat({ color: 0xd97538, roughness: 0.35, metalness: 0.90 }),
 
-  // Pulse Tube Components
-  pulseTubeWhite: makeMat({ color: 0xf8fafc, roughness: 0.25, metalness: 0.20 }),
-  pulseTubeGrey: makeMat({ color: 0x64748b, roughness: 0.35, metalness: 0.55 }),
-  pulseTubeRegen: makeMat({ color: 0x334155, roughness: 0.28, metalness: 0.80 }),
+  // Pulse Tube Cryocooler
+  pulseTubeWhite: makeMat({ color: 0xf8fafc, roughness: 0.20, metalness: 0.15 }),
+  pulseTubeRegen: makeMat({ color: 0x334155, roughness: 0.25, metalness: 0.82 }),
 
-  // Radiation Shields & Vacuum Can
-  vacCanCutaway: makeMat({ color: 0x0066cc, roughness: 0.10, metalness: 0.15, transparent: true, opacity: 0.36, side: THREE.DoubleSide }),
-  vacCanBlueRing: makeMat({ color: 0x0a223c, roughness: 0.22, metalness: 0.75 }),
-  shieldGoldInterior: makeMat({ color: 0xf6c846, roughness: 0.14, metalness: 0.95, side: THREE.DoubleSide }),
-  shieldMetalExterior: makeMat({ color: 0x64748b, roughness: 0.25, metalness: 0.88, side: THREE.DoubleSide }),
-  muMetal: makeMat({ color: 0x334155, roughness: 0.30, metalness: 0.80, transparent: true, opacity: 0.60, side: THREE.DoubleSide }),
+  // Microelectronics & Quantum Processor Die
+  sapphireDie: makeMat({ color: 0x050f24, roughness: 0.04, metalness: 0.92 }),
+  hemtChassis: makeMat({ color: 0x94a3b8, roughness: 0.16, metalness: 0.94 }),
+  coaxBlue: makeMat({ color: 0x0284c7, roughness: 0.22, metalness: 0.65 }),
+  coaxCopper: makeMat({ color: 0xd4642c, roughness: 0.15, metalness: 0.95 }),
+  coaxSilver: makeMat({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.95 }),
 
-  // Microelectronics & Coax
-  hemtAluminum: makeMat({ color: 0x94a3b8, roughness: 0.20, metalness: 0.90 }),
-  hemtGold: makeMat({ color: 0xf5c342, roughness: 0.14, metalness: 0.95 }),
-  sapphire: makeMat({ color: 0x091426, roughness: 0.05, metalness: 0.90 }),
-  coaxSilver: makeMat({ color: 0xd8e0e8, roughness: 0.18, metalness: 0.94 }),
-  coaxBlue: makeMat({ color: 0x2563eb, roughness: 0.40, metalness: 0.25 }),
-  coaxOrange: makeMat({ color: 0xea580c, roughness: 0.40, metalness: 0.25 }),
+  // Vacuum Enclosure & Multi-layer Radiation Shields
+  vacCanSteel: makeMat({
+    color: 0x1b2028,
+    roughness: 0.28,
+    metalness: 0.88,
+    side: THREE.DoubleSide,
+  }),
+  vacCanCutaway: makeMat({
+    color: 0x242a34,
+    roughness: 0.25,
+    metalness: 0.86,
+    side: THREE.DoubleSide,
+  }),
+  vacCanWindowGlass: makeMat({
+    color: 0x38bdf8,
+    roughness: 0.05,
+    metalness: 0.15,
+    transparent: true,
+    opacity: 0.35,
+    side: THREE.DoubleSide,
+  }),
+  shield50KCan: makeMat({
+    color: 0xca8a04,
+    roughness: 0.18,
+    metalness: 0.94,
+    side: THREE.DoubleSide,
+  }),
+  shield4KCan: makeMat({
+    color: 0xf5ba2a,
+    roughness: 0.12,
+    metalness: 0.97,
+    side: THREE.DoubleSide,
+  }),
+  vacCanGlass: makeMat({
+    color: 0xbae6fd,
+    roughness: 0.02,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.08,
+    side: THREE.DoubleSide,
+  }),
+  vacCanRing: makeMat({ color: 0x0f172a, roughness: 0.20, metalness: 0.85 }),
+  vacCanRim: makeMat({ color: 0x94a3b8, roughness: 0.10, metalness: 0.97 }),
 
-  // Laser engraved index badge
-  laserEngraved: makeMat({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.5 }),
-  fischerBlue: makeMat({ color: 0x0284c7, roughness: 0.3, metalness: 0.6 }),
+  // Subtle Floor Pedestal
+  floorPedestal: makeMat({ color: 0x090b0e, roughness: 0.40, metalness: 0.60 }),
 };
 
-/* ─── Mesh creation helpers ──────────────────────────────── */
+/* ─── Mesh Helpers ───────────────────────────────────────── */
 function makeCylinder(
   rt: number, rb: number, h: number, segs: number,
   mat: THREE.Material,
@@ -168,8 +236,8 @@ function makeCylinder(
   return mesh;
 }
 
-function makeDisc(r: number, h: number, mat: THREE.Material): THREE.Mesh {
-  return makeCylinder(r, r, h, 48, mat);
+function makeDisc(r: number, h: number, mat: THREE.Material, segs = 64): THREE.Mesh {
+  return makeCylinder(r, r, h, segs, mat);
 }
 
 function makeTube(curve: THREE.Curve<THREE.Vector3>, segments: number, radius: number, mat: THREE.Material): THREE.Mesh {
@@ -179,7 +247,6 @@ function makeTube(curve: THREE.Curve<THREE.Vector3>, segments: number, radius: n
   return mesh;
 }
 
-/* ─── Helical Curve for Coiled Heat Exchangers & Capillaries ─── */
 class HelixCurve extends THREE.Curve<THREE.Vector3> {
   radius: number;
   pitch: number;
@@ -203,7 +270,6 @@ class HelixCurve extends THREE.Curve<THREE.Vector3> {
   }
 }
 
-/* ─── Assign meta + name to mesh ─────────────────────────── */
 function tag(
   obj: THREE.Object3D,
   id: string,
@@ -225,70 +291,189 @@ function tag(
   obj.rotation.copy(assembledRot);
 }
 
-/* ─── Build the Bluefors LDsl Cryostat ───────────────────── */
+/* ─── Solid 360° Circular Gold Stage Plate Builder ───────── */
+function createGoldStagePlate(
+  root: THREE.Group,
+  compId: string,
+  radius: number,
+  yPos: number,
+  explodedY: number,
+  baseName: string,
+  boltCount = 24
+) {
+  // 1. Solid Mirror 24K Gold Plate Disc
+  const plate = makeCylinder(radius, radius, 0.048, 64, MAT.goldPlate);
+  tag(plate, compId, new THREE.Vector3(0, yPos, 0), new THREE.Vector3(0, explodedY, 0), `${baseName}_Plate`);
+  root.add(plate);
+
+  // 2. Pronounced Gold Stepped Rim
+  const rim = makeCylinder(radius + 0.016, radius + 0.016, 0.024, 64, MAT.goldRim);
+  tag(rim, compId, new THREE.Vector3(0, yPos + 0.012, 0), new THREE.Vector3(0, explodedY + 0.012, 0), `${baseName}_Rim`);
+  root.add(rim);
+
+  // 3. Lower Stepped Lip
+  const lip = makeCylinder(radius + 0.008, radius + 0.008, 0.018, 64, MAT.goldRim);
+  tag(lip, compId, new THREE.Vector3(0, yPos - 0.024, 0), new THREE.Vector3(0, explodedY - 0.024, 0), `${baseName}_Lip`);
+  root.add(lip);
+
+  // 4. Milled Concentric Ring Groove
+  const groove = makeCylinder(radius * 0.82, radius * 0.82, 0.006, 48, MAT.goldRim);
+  tag(groove, compId, new THREE.Vector3(0, yPos + 0.025, 0), new THREE.Vector3(0, explodedY + 0.025, 0), `${baseName}_Groove`);
+  root.add(groove);
+
+  // 5. Perimeter Stainless Steel Hex Socket Cap Screws
+  const boltRadius = radius - 0.022;
+  for (let b = 0; b < boltCount; b++) {
+    const bAng = (b / boltCount) * Math.PI * 2;
+    const bx = Math.cos(bAng) * boltRadius;
+    const bz = Math.sin(bAng) * boltRadius;
+    const bolt = makeCylinder(0.008, 0.008, 0.020, 8, MAT.polishedSteel);
+    tag(bolt, compId, new THREE.Vector3(bx, yPos + 0.028, bz), new THREE.Vector3(bx, explodedY + 0.028, bz), `${baseName}_Bolt_${b}`);
+    root.add(bolt);
+  }
+
+  // 6. Dual Concentric Breadboard Perforation Rings
+  const innerHoleRads = [radius * 0.45, radius * 0.64];
+  innerHoleRads.forEach((hr, rIdx) => {
+    const holesInRing = 20;
+    for (let h = 0; h < holesInRing; h++) {
+      const hAng = (h / holesInRing) * Math.PI * 2;
+      const hx = Math.cos(hAng) * hr;
+      const hz = Math.sin(hAng) * hr;
+      const holeMesh = makeCylinder(0.006, 0.006, 0.008, 6, MAT.plateHoleDark);
+      tag(holeMesh, compId, new THREE.Vector3(hx, yPos + 0.025, hz), new THREE.Vector3(hx, explodedY + 0.025, hz), `${baseName}_Hole_${rIdx}_${h}`);
+      root.add(holeMesh);
+    }
+  });
+
+  // 7. Radial Gold Underside Stiffening Ribs
+  for (let r = 0; r < 3; r++) {
+    const rAng = (r / 3) * Math.PI * 2 + Math.PI / 6;
+    const ribW = radius * 0.85;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(ribW, 0.028, 0.022), MAT.goldHardware);
+    (rib as unknown as Record<string, unknown>).__origMat = MAT.goldHardware;
+    rib.rotation.y = rAng;
+    const midR = ribW * 0.45;
+    const rx = Math.cos(rAng) * midR;
+    const rz = Math.sin(rAng) * midR;
+    tag(rib, compId, new THREE.Vector3(rx, yPos - 0.038, rz), new THREE.Vector3(rx, explodedY - 0.038, rz), `${baseName}_Rib_${r}`, new THREE.Euler(0, rAng, 0));
+    root.add(rib);
+  }
+
+  // 8. Rectangular Gold Feedthrough Terminal Block with Dual Rows of Ports
+  const blockW = Math.min(0.24, radius * 0.38);
+  const blockMesh = new THREE.Mesh(new THREE.BoxGeometry(blockW, 0.046, 0.082), MAT.goldHardware);
+  (blockMesh as unknown as Record<string, unknown>).__origMat = MAT.goldHardware;
+  tag(blockMesh, compId, new THREE.Vector3(0.06, yPos + 0.045, radius * 0.38), new THREE.Vector3(0.06, explodedY + 0.045, radius * 0.38), `${baseName}_FeedthroughBlock`);
+  root.add(blockMesh);
+
+  for (let pr = -2; pr <= 2; pr++) {
+    const portHole = makeCylinder(0.006, 0.006, 0.014, 8, MAT.plateHoleDark);
+    portHole.rotation.x = Math.PI / 2;
+    tag(portHole, compId, new THREE.Vector3(0.06 + pr * 0.038, yPos + 0.045, radius * 0.38 + 0.042), new THREE.Vector3(0.06 + pr * 0.038, explodedY + 0.045, radius * 0.38 + 0.042), `${baseName}_BlockPort_${pr}`);
+    root.add(portHole);
+  }
+}
+
+/* ─── Build the Complete High-Detail Cryostat Assembly ───── */
 function buildCryostat(root: THREE.Group) {
-  // ── 1. Structural Support Rods (6 stainless steel standoff trusses) ──
-  for (let i = 0; i < 6; i++) {
-    const angle = (i / 6) * Math.PI * 2 + Math.PI / 12;
-    const rx = Math.cos(angle) * 0.60;
-    const rz = Math.sin(angle) * 0.60;
-    const rod = makeCylinder(0.016, 0.016, 4.6, 12, MAT.brushedSteel);
+  // ── 1. Structural Columns (3 Heavy Columns, 120° Spaced) ────
+  for (let i = 0; i < 3; i++) {
+    const angle = (i / 3) * Math.PI * 2 + Math.PI / 6;
+    const rx = Math.cos(angle) * 0.58;
+    const rz = Math.sin(angle) * 0.58;
+    const rod = makeCylinder(0.028, 0.028, 4.6, 24, MAT.polishedSteel);
     const aPos = new THREE.Vector3(rx, 0.60, rz);
     const ePos = new THREE.Vector3(rx * 1.8, 0.60, rz * 1.8);
     tag(rod, "room-temperature-flange", aPos, ePos, `SupportRod_${i}`);
     root.add(rod);
 
+    // Heavy CNC gold clamping split-collars at each cryogenic stage
     [1.95, 1.25, 0.50, -0.15, -0.85].forEach((stageY, j) => {
-      const collar = makeCylinder(0.028, 0.028, 0.045, 12, MAT.goldHardware);
+      const collar = makeCylinder(0.048, 0.048, 0.065, 24, MAT.goldHardware);
       const caPos = new THREE.Vector3(rx, stageY, rz);
       const cePos = new THREE.Vector3(rx * 1.8, stageY + (2.0 - stageY) * 0.3, rz * 1.8);
       tag(collar, "room-temperature-flange", caPos, cePos, `RodCollar_${i}_${j}`);
       root.add(collar);
+
+      [-0.035, 0.035].forEach((bx, bIdx) => {
+        const bolt = makeCylinder(0.007, 0.007, 0.016, 6, MAT.polishedSteel);
+        bolt.rotation.z = Math.PI / 2;
+        tag(bolt, "room-temperature-flange", new THREE.Vector3(rx + bx, stageY, rz), new THREE.Vector3(rx * 1.8 + bx, stageY + (2.0 - stageY) * 0.3, rz * 1.8), `CollarBolt_${i}_${j}_${bIdx}`);
+        root.add(bolt);
+      });
     });
   }
 
-  // ── 2. Vacuum Enclosure & Radiation Shields ──
-  const outerCan = makeCylinder(1.08, 1.08, 5.80, 64, MAT.vacCanCutaway, true, Math.PI * 1.0, Math.PI * 1.0);
-  tag(outerCan, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.55, 0), new THREE.Vector3(0, 0.55, 0), "OuterVacuumCan");
-  root.add(outerCan);
+  // ── 2. Vacuum Enclosure and Radiation Shields ─────────────
+  const shieldGroup = new THREE.Group();
+  shieldGroup.name = "ShieldGroup";
 
-  const topCanRing = makeCylinder(1.10, 1.10, 0.08, 48, MAT.vacCanBlueRing);
-  tag(topCanRing, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 3.48, 0), new THREE.Vector3(0, 4.3, 0), "VacCanTopRing");
-  root.add(topCanRing);
+  // Full Outer Vacuum Can (OVC)
+  const outerCan = makeCylinder(1.08, 1.08, 5.60, 64, MAT.vacCanSteel, false);
+  tag(outerCan, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.60, 0), new THREE.Vector3(0, 0.60, 0), "OuterVacuumCan");
+  shieldGroup.add(outerCan);
 
-  const botCanRing = makeCylinder(1.10, 1.10, 0.08, 48, MAT.vacCanBlueRing);
+  // Cutaway Outer Vacuum Can (reveals 140° opening)
+  const cutawayCan = makeCylinder(1.08, 1.08, 5.60, 64, MAT.vacCanCutaway, true, Math.PI * 0.2, Math.PI * 1.6);
+  cutawayCan.visible = false;
+  tag(cutawayCan, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.60, 0), new THREE.Vector3(0, 0.60, 0), "OuterVacuumCanCutaway");
+  shieldGroup.add(cutawayCan);
+
+  // Observation Viewport Rings on the OVC
+  [-0.6, 0.8, 2.0].forEach((portY, pIdx) => {
+    const portRim = makeCylinder(0.18, 0.18, 0.05, 32, MAT.vacCanRim);
+    portRim.rotation.x = Math.PI / 2;
+    portRim.position.set(0, portY, 1.08);
+    tag(portRim, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, portY, 1.08), new THREE.Vector3(0, portY, 1.08), `PortRim_${pIdx}`);
+    shieldGroup.add(portRim);
+
+    const portGlass = makeDisc(0.16, 0.02, MAT.vacCanWindowGlass, 32);
+    portGlass.rotation.x = Math.PI / 2;
+    portGlass.position.set(0, portY, 1.085);
+    tag(portGlass, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, portY, 1.085), new THREE.Vector3(0, portY, 1.085), `PortGlass_${pIdx}`);
+    shieldGroup.add(portGlass);
+  });
+
+  // 50K Radiation Shield Can
+  const shield50K = makeCylinder(0.98, 0.98, 4.30, 48, MAT.shield50KCan, true, 0, Math.PI * 2);
+  tag(shield50K, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.40, 0), new THREE.Vector3(0, 0.40, 0), "Shield50K");
+  shieldGroup.add(shield50K);
+
+  // 4K Radiation Shield Can
+  const shield4K = makeCylinder(0.88, 0.88, 3.20, 48, MAT.shield4KCan, true, 0, Math.PI * 2);
+  tag(shield4K, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.10, 0), new THREE.Vector3(0, 0.10, 0), "Shield4K");
+  shieldGroup.add(shield4K);
+
+  const topCanRing = makeCylinder(1.12, 1.12, 0.09, 48, MAT.vacCanRing);
+  tag(topCanRing, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 3.42, 0), new THREE.Vector3(0, 4.3, 0), "VacCanTopRing");
+  shieldGroup.add(topCanRing);
+
+  const topCanRim = makeCylinder(1.14, 1.14, 0.03, 48, MAT.vacCanRim);
+  tag(topCanRim, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 3.46, 0), new THREE.Vector3(0, 4.34, 0), "VacCanTopRim");
+  shieldGroup.add(topCanRim);
+
+  const botCanRing = makeCylinder(1.12, 1.12, 0.12, 48, MAT.vacCanRing);
   tag(botCanRing, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, -2.25, 0), new THREE.Vector3(0, -3.20, 0), "VacCanBotRing");
-  root.add(botCanRing);
+  shieldGroup.add(botCanRing);
 
-  const botCap = makeDisc(1.08, 0.06, MAT.vacCanBlueRing);
-  tag(botCap, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, -2.28, 0), new THREE.Vector3(0, -3.24, 0), "VacCanBotCap");
-  root.add(botCap);
+  const botCanRim = makeCylinder(1.14, 1.14, 0.04, 48, MAT.vacCanRim);
+  tag(botCanRim, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, -2.31, 0), new THREE.Vector3(0, -3.26, 0), "VacCanBotRim");
+  shieldGroup.add(botCanRim);
 
-  // Radiation shields
-  const shield50kOut = makeCylinder(0.94, 0.94, 1.72, 48, MAT.shieldMetalExterior, true, Math.PI * 1.0, Math.PI * 1.0);
-  tag(shield50kOut, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 1.10, 0), new THREE.Vector3(0, 1.10, 0), "Shield50KExterior");
-  root.add(shield50kOut);
+  const botCap = makeDisc(1.08, 0.08, MAT.topFlangeDark);
+  tag(botCap, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, -2.36, 0), new THREE.Vector3(0, -3.32, 0), "VacCanBotCap");
+  shieldGroup.add(botCap);
 
-  const shield50kIn = makeCylinder(0.936, 0.936, 1.72, 48, MAT.shieldGoldInterior, true, Math.PI * 1.0, Math.PI * 1.0);
-  tag(shield50kIn, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 1.10, 0), new THREE.Vector3(0, 1.10, 0), "Shield50KInterior");
-  root.add(shield50kIn);
+  root.add(shieldGroup);
 
-  const shield4kOut = makeCylinder(0.84, 0.84, 1.50, 48, MAT.shieldMetalExterior, true, Math.PI * 1.0, Math.PI * 1.0);
-  tag(shield4kOut, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.44, 0), new THREE.Vector3(0, 0.44, 0), "Shield4KExterior");
-  root.add(shield4kOut);
-
-  const shield4kIn = makeCylinder(0.836, 0.836, 1.50, 48, MAT.shieldGoldInterior, true, Math.PI * 1.0, Math.PI * 1.0);
-  tag(shield4kIn, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.44, 0), new THREE.Vector3(0, 0.44, 0), "Shield4KInterior");
-  root.add(shield4kIn);
-
-  const muShield = makeCylinder(0.30, 0.30, 0.46, 32, MAT.muMetal, true, Math.PI * 1.0, Math.PI * 1.0);
-  tag(muShield, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, -1.34, 0), new THREE.Vector3(0, -2.00, 0), "MuMetalShield");
-  root.add(muShield);
+  // Faint Floor Pedestal / Reflection Disc (Stationary on ground)
+  const floorDisc = makeDisc(2.2, 0.02, MAT.floorPedestal, 48);
+  tag(floorDisc, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, -2.42, 0), new THREE.Vector3(0, -3.42, 0), "FloorPedestal");
+  root.add(floorDisc);
 
   // ── 3. Room Temperature Flange (~300 K) ───────────────────
-  // Based directly on Bluefors LDsl reference (ldsl-system.bluefors.com/room-temperature-flange)
-  // Main thick anodized top plate with precision chamfers
-  const rtFlange = makeDisc(1.12, 0.085, MAT.topFlangeBlack);
+  const rtFlange = makeDisc(1.12, 0.085, MAT.topFlangeDark);
   tag(rtFlange, "room-temperature-flange", new THREE.Vector3(0, 2.65, 0), new THREE.Vector3(0, 3.55, 0), "RoomTempFlange");
   root.add(rtFlange);
 
@@ -296,12 +481,6 @@ function buildCryostat(root: THREE.Group) {
   tag(rtFlangeRim, "room-temperature-flange", new THREE.Vector3(0, 2.66, 0), new THREE.Vector3(0, 3.56, 0), "RoomTempFlangeRim");
   root.add(rtFlangeRim);
 
-  // Recessed concentric indexing trench
-  const rtTrench = makeCylinder(1.00, 1.00, 0.015, 48, MAT.stagePlateBlack);
-  tag(rtTrench, "room-temperature-flange", new THREE.Vector3(0, 2.695, 0), new THREE.Vector3(0, 3.595, 0), "RoomTempTrench");
-  root.add(rtTrench);
-
-  // 24 perimeter heavy-duty stainless hex cap bolts
   for (let b = 0; b < 24; b++) {
     const bAng = (b / 24) * Math.PI * 2;
     const bx = Math.cos(bAng) * 1.06;
@@ -311,23 +490,13 @@ function buildCryostat(root: THREE.Group) {
     root.add(bolt);
   }
 
-  // Laser-etched port alignment indices [1] to [6] around the flange
-  for (let p = 0; p < 6; p++) {
-    const pAng = (p / 6) * Math.PI * 2 + Math.PI / 6;
-    const px = Math.cos(pAng) * 0.90;
-    const pz = Math.sin(pAng) * 0.90;
-    const badge = makeCylinder(0.032, 0.032, 0.006, 16, MAT.laserEngraved);
-    tag(badge, "room-temperature-flange", new THREE.Vector3(px, 2.696, pz), new THREE.Vector3(px, 3.596, pz), `PortIndexBadge_${p + 1}`);
-    root.add(badge);
-  }
-
-  // --- High-Density Primary RF Feedthrough Tower ---
+  // Primary RF Feedthrough Tower with Dual-Column 16-SMA Bulkhead Ports
   const towerPost = makeCylinder(0.048, 0.048, 0.25, 16, MAT.polishedSteel);
   tag(towerPost, "room-temperature-flange", new THREE.Vector3(-0.35, 2.82, -0.42), new THREE.Vector3(-0.70, 3.72, -0.84), "FeedthroughRiser");
   root.add(towerPost);
 
-  const towerBody = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.54, 0.14), MAT.stagePlateBlack);
-  (towerBody as unknown as Record<string, unknown>).__origMat = MAT.stagePlateBlack;
+  const towerBody = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.54, 0.14), MAT.topFlangeDark);
+  (towerBody as unknown as Record<string, unknown>).__origMat = MAT.topFlangeDark;
   tag(towerBody, "room-temperature-flange", new THREE.Vector3(-0.35, 3.22, -0.42), new THREE.Vector3(-0.70, 4.12, -0.84), "FeedthroughTower");
   root.add(towerBody);
 
@@ -336,7 +505,6 @@ function buildCryostat(root: THREE.Group) {
   tag(towerFace, "room-temperature-flange", new THREE.Vector3(-0.35, 3.22, -0.35), new THREE.Vector3(-0.70, 4.12, -0.77), "FeedthroughFace");
   root.add(towerFace);
 
-  // Dual-column matrix of 16 gold-plated SMA bulkhead connectors with center dielectric pins
   [-0.06, 0.06].forEach((colX, cIdx) => {
     [0.20, 0.14, 0.08, 0.02, -0.04, -0.10, -0.16, -0.22].forEach((rowY, rIdx) => {
       const smaBulkhead = makeCylinder(0.014, 0.014, 0.035, 10, MAT.smaGold);
@@ -353,7 +521,7 @@ function buildCryostat(root: THREE.Group) {
     });
   });
 
-  // Secondary RF Feedthrough circular port plate with 8 SMA connectors
+  // Secondary circular RF port with 8 gold SMA connectors
   const secRfPort = makeCylinder(0.12, 0.12, 0.04, 24, MAT.polishedSteel);
   tag(secRfPort, "room-temperature-flange", new THREE.Vector3(0.32, 2.72, -0.45), new THREE.Vector3(0.64, 3.62, -0.90), "SecondaryRFPortPlate");
   root.add(secRfPort);
@@ -367,24 +535,8 @@ function buildCryostat(root: THREE.Group) {
     root.add(smaSec);
   }
 
-  // --- DC Loom D-Sub 25-pin Feedthrough ---
-  const dsubBlock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.09), MAT.stagePlateBlack);
-  (dsubBlock as unknown as Record<string, unknown>).__origMat = MAT.stagePlateBlack;
-  tag(dsubBlock, "room-temperature-flange", new THREE.Vector3(-0.62, 2.73, -0.15), new THREE.Vector3(-1.15, 3.63, -0.25), "DSubFeedthrough");
-  root.add(dsubBlock);
-
-  const dsubFace = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.01), MAT.polishedSteel);
-  (dsubFace as unknown as Record<string, unknown>).__origMat = MAT.polishedSteel;
-  tag(dsubFace, "room-temperature-flange", new THREE.Vector3(-0.62, 2.73, -0.10), new THREE.Vector3(-1.15, 3.63, -0.20), "DSubFace");
-  root.add(dsubFace);
-
-  // --- Thermometry Fischer Hermetic Connector Port ---
-  const fischerPort = makeCylinder(0.065, 0.065, 0.06, 20, MAT.fischerBlue);
-  tag(fischerPort, "room-temperature-flange", new THREE.Vector3(0.62, 2.73, -0.18), new THREE.Vector3(1.15, 3.63, -0.28), "FischerThermometryPort");
-  root.add(fischerPort);
-
-  // --- Central NW100 Pumping & Cryogenic Service Collar ---
-  const pumpCollar = makeCylinder(0.22, 0.22, 0.24, 32, MAT.stagePlateBlack);
+  // Central vacuum ISO-KF pumping collar & Pirani vacuum gauge
+  const pumpCollar = makeCylinder(0.22, 0.22, 0.24, 32, MAT.topFlangeDark);
   tag(pumpCollar, "room-temperature-flange", new THREE.Vector3(-0.55, 2.82, 0.20), new THREE.Vector3(-1.10, 3.72, 0.40), "PumpCollar");
   root.add(pumpCollar);
 
@@ -392,32 +544,19 @@ function buildCryostat(root: THREE.Group) {
   tag(pumpRim, "room-temperature-flange", new THREE.Vector3(-0.55, 2.94, 0.20), new THREE.Vector3(-1.10, 3.84, 0.40), "PumpCollarRim");
   root.add(pumpRim);
 
-  // Quick-release vacuum ISO-K clamp ring & handwheel
   const isoClamp = makeCylinder(0.275, 0.275, 0.03, 32, MAT.goldHardware);
   tag(isoClamp, "room-temperature-flange", new THREE.Vector3(-0.55, 2.96, 0.20), new THREE.Vector3(-1.10, 3.86, 0.40), "PumpClampRing");
   root.add(isoClamp);
 
-  // Penning / Pirani high-vacuum gauge sensor tube extending sideways
   const gaugeTube = makeCylinder(0.032, 0.032, 0.16, 16, MAT.polishedSteel);
   gaugeTube.rotation.z = Math.PI / 2;
   tag(gaugeTube, "room-temperature-flange", new THREE.Vector3(-0.72, 2.86, 0.20), new THREE.Vector3(-1.27, 3.76, 0.40), "VacuumGaugeTube");
   root.add(gaugeTube);
 
-  const gaugeHead = makeCylinder(0.045, 0.045, 0.08, 16, MAT.topFlangeBlack);
+  const gaugeHead = makeCylinder(0.045, 0.045, 0.08, 16, MAT.topFlangeDark);
   gaugeHead.rotation.z = Math.PI / 2;
   tag(gaugeHead, "room-temperature-flange", new THREE.Vector3(-0.83, 2.86, 0.20), new THREE.Vector3(-1.38, 3.76, 0.40), "VacuumGaugeSensor");
   root.add(gaugeHead);
-
-  // 12 Outer perimeter SMA testing ports
-  for (let i = 0; i < 12; i++) {
-    const angle = (i / 12) * Math.PI * 2;
-    const r = 0.68 + (i % 2 === 0 ? 0.08 : 0);
-    const fx = Math.cos(angle) * r;
-    const fz = Math.sin(angle) * r;
-    const sma = makeCylinder(0.026, 0.026, 0.05, 10, MAT.smaGold);
-    tag(sma, "room-temperature-flange", new THREE.Vector3(fx, 2.71, fz), new THREE.Vector3(fx, 3.61, fz), `SMA_Top_${i}`);
-    root.add(sma);
-  }
 
   // ── 4. Pulse Tube Cryocooler ──────────────────────────────
   const ptOffX = 0.65;
@@ -431,7 +570,6 @@ function buildCryostat(root: THREE.Group) {
   tag(ptMotorCap, "pulse-tube-cryocooler", new THREE.Vector3(ptOffX, 2.97, ptOffZ), new THREE.Vector3(ptOffX * 1.8, 3.80, ptOffZ * 1.8), "PTMotorCap");
   root.add(ptMotorCap);
 
-  // High-pressure flexible corrugated helium lines curving outward
   const ptHoseSupplyCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(ptOffX - 0.06, 3.00, ptOffZ),
     new THREE.Vector3(ptOffX - 0.12, 3.15, ptOffZ - 0.05),
@@ -441,22 +579,6 @@ function buildCryostat(root: THREE.Group) {
   const ptHoseSupply = makeTube(ptHoseSupplyCurve, 24, 0.018, MAT.vacuumHoseSteel);
   tag(ptHoseSupply, "pulse-tube-cryocooler", new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.5, 0.8, 0.2), "PTHoseSupply");
   root.add(ptHoseSupply);
-
-  const ptHoseReturnCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(ptOffX + 0.06, 3.00, ptOffZ),
-    new THREE.Vector3(ptOffX + 0.14, 3.16, ptOffZ - 0.04),
-    new THREE.Vector3(ptOffX + 0.25, 3.26, ptOffZ - 0.12),
-    new THREE.Vector3(ptOffX + 0.38, 3.32, ptOffZ - 0.22),
-  ]);
-  const ptHoseReturn = makeTube(ptHoseReturnCurve, 24, 0.018, MAT.vacuumHoseSteel);
-  tag(ptHoseReturn, "pulse-tube-cryocooler", new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.5, 0.8, 0.2), "PTHoseReturn");
-  root.add(ptHoseReturn);
-
-  [-0.07, 0.0, 0.07].forEach((ox, idx) => {
-    const ptFitting = makeCylinder(0.022, 0.022, 0.08, 10, MAT.brassHardware);
-    tag(ptFitting, "pulse-tube-cryocooler", new THREE.Vector3(ptOffX + ox, 3.00, ptOffZ + (idx === 1 ? 0.05 : -0.03)), new THREE.Vector3(ptOffX * 1.8 + ox, 3.83, ptOffZ * 1.8), `PTFitting_${idx}`);
-    root.add(ptFitting);
-  });
 
   const pt1st = makeCylinder(0.12, 0.12, 0.68, 24, MAT.pulseTubeRegen);
   tag(pt1st, "pulse-tube-cryocooler", new THREE.Vector3(ptOffX, 2.31, ptOffZ), new THREE.Vector3(ptOffX * 1.8, 2.95, ptOffZ * 1.8), "PT1stStage");
@@ -477,39 +599,8 @@ function buildCryostat(root: THREE.Group) {
     root.add(braid);
   }
 
-  const pt2nd = makeCylinder(0.07, 0.07, 0.66, 20, MAT.copperOFHC);
-  tag(pt2nd, "pulse-tube-cryocooler", new THREE.Vector3(ptOffX, 1.59, ptOffZ), new THREE.Vector3(ptOffX * 1.8, 2.10, ptOffZ * 1.8), "PT2ndStage");
-  root.add(pt2nd);
-
-  for (let r = 0; r < 8; r++) {
-    const rib = makeCylinder(0.078, 0.078, 0.016, 16, MAT.polishedSteel);
-    tag(rib, "pulse-tube-cryocooler", new THREE.Vector3(ptOffX, 1.35 + r * 0.055, ptOffZ), new THREE.Vector3(ptOffX * 1.8, 1.85 + r * 0.055, ptOffZ * 1.8), `PTRib_${r}`);
-    root.add(rib);
-  }
-
-  const pt2ndFlange = makeDisc(0.13, 0.04, MAT.goldHardware);
-  tag(pt2ndFlange, "pulse-tube-cryocooler", new THREE.Vector3(ptOffX, 1.27, ptOffZ), new THREE.Vector3(ptOffX * 1.8, 1.75, ptOffZ * 1.8), "PT2ndFlange");
-  root.add(pt2ndFlange);
-
-  for (let b = 0; b < 2; b++) {
-    const bCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(ptOffX, 1.26 + b * 0.02, ptOffZ),
-      new THREE.Vector3(ptOffX * 0.70, 1.22, ptOffZ * 0.7),
-      new THREE.Vector3(0.44, 1.25 + b * 0.02, 0.06),
-    ]);
-    const braid = makeTube(bCurve, 20, 0.022, MAT.copperBraid);
-    tag(braid, "pulse-tube-cryocooler", new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.6, 0.3, 0.1), `PTBraid4K_${b}`);
-    root.add(braid);
-  }
-
-  // ── 5. 50K Flange ─────────────────────────────────────────
-  const stage50k = makeCylinder(0.92, 0.92, 0.048, 48, MAT.stagePlateBlack, false, Math.PI * 0.15, Math.PI * 1.70);
-  tag(stage50k, "50k-flange", new THREE.Vector3(0, 1.95, 0), new THREE.Vector3(0, 2.75, 0), "Stage50K");
-  root.add(stage50k);
-
-  const stage50kRim = makeCylinder(0.935, 0.935, 0.024, 48, MAT.goldHardware, false, Math.PI * 0.15, Math.PI * 1.70);
-  tag(stage50kRim, "50k-flange", new THREE.Vector3(0, 1.962, 0), new THREE.Vector3(0, 2.762, 0), "Stage50KRim");
-  root.add(stage50kRim);
+  // ── 5. 50K Flange (Solid 360° Mirror Gold Stage Plate) ───────
+  createGoldStagePlate(root, "50k-flange", 0.94, 1.95, 2.75, "Stage50K", 28);
 
   [-0.25, 0.25].forEach((ox, idx) => {
     const block = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.08), MAT.copperOFHC);
@@ -518,24 +609,18 @@ function buildCryostat(root: THREE.Group) {
     root.add(block);
   });
 
-  // ── 6. 4K Flange ──────────────────────────────────────────
-  const stage4k = makeCylinder(0.82, 0.82, 0.048, 48, MAT.stagePlateBlack, false, Math.PI * 0.18, Math.PI * 1.64);
-  tag(stage4k, "4k-flange", new THREE.Vector3(0, 1.25, 0), new THREE.Vector3(0, 1.92, 0), "Stage4K");
-  root.add(stage4k);
+  // ── 6. 4K Flange (Solid 360° Mirror Gold Stage Plate) ────────
+  createGoldStagePlate(root, "4k-flange", 0.84, 1.25, 1.92, "Stage4K", 24);
 
-  const stage4kRim = makeCylinder(0.835, 0.835, 0.024, 48, MAT.goldHardware, false, Math.PI * 0.18, Math.PI * 1.64);
-  tag(stage4kRim, "4k-flange", new THREE.Vector3(0, 1.262, 0), new THREE.Vector3(0, 1.932, 0), "Stage4KRim");
-  root.add(stage4kRim);
-
-  // HEMT Low-Noise Amplifiers (Cryogenic 4K stage)
+  // HEMT Low-Noise Amplifiers (Mounted under 4K Stage)
   [-0.30, 0.30].forEach((offset, idx) => {
-    const hemtChassis = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.08), MAT.hemtAluminum);
-    (hemtChassis as unknown as Record<string, unknown>).__origMat = MAT.hemtAluminum;
-    tag(hemtChassis, "4k-flange", new THREE.Vector3(offset, 1.22, 0.32), new THREE.Vector3(offset * 2.2, 1.88, 0.72), `HEMTChassis_${idx}`);
-    root.add(hemtChassis);
+    const hemtBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.08), MAT.hemtChassis);
+    (hemtBox as unknown as Record<string, unknown>).__origMat = MAT.hemtChassis;
+    tag(hemtBox, "4k-flange", new THREE.Vector3(offset, 1.22, 0.32), new THREE.Vector3(offset * 2.2, 1.88, 0.72), `HEMTChassis_${idx}`);
+    root.add(hemtBox);
 
-    const hemtLid = new THREE.Mesh(new THREE.BoxGeometry(0.138, 0.012, 0.078), MAT.hemtGold);
-    (hemtLid as unknown as Record<string, unknown>).__origMat = MAT.hemtGold;
+    const hemtLid = new THREE.Mesh(new THREE.BoxGeometry(0.138, 0.012, 0.078), MAT.goldBright);
+    (hemtLid as unknown as Record<string, unknown>).__origMat = MAT.goldBright;
     tag(hemtLid, "4k-flange", new THREE.Vector3(offset, 1.252, 0.32), new THREE.Vector3(offset * 2.2, 1.912, 0.72), `HEMTLid_${idx}`);
     root.add(hemtLid);
 
@@ -547,14 +632,8 @@ function buildCryostat(root: THREE.Group) {
     });
   });
 
-  // ── 7. Still Flange (0.6–0.9 K) ───────────────────────────
-  const still = makeCylinder(0.70, 0.70, 0.045, 48, MAT.stagePlateBlack, false, Math.PI * 0.22, Math.PI * 1.56);
-  tag(still, "still-flange", new THREE.Vector3(0, 0.50, 0), new THREE.Vector3(0, 0.95, 0), "StillStage");
-  root.add(still);
-
-  const stillRim = makeCylinder(0.715, 0.715, 0.022, 48, MAT.goldHardware, false, Math.PI * 0.22, Math.PI * 1.56);
-  tag(stillRim, "still-flange", new THREE.Vector3(0, 0.512, 0), new THREE.Vector3(0, 0.962, 0), "StillRim");
-  root.add(stillRim);
+  // ── 7. Still Flange (800 mK Stage Plate) ──────────────────────
+  createGoldStagePlate(root, "still-flange", 0.74, 0.50, 0.95, "StillStage", 22);
 
   const stillVessel = makeCylinder(0.20, 0.20, 0.18, 28, MAT.silverMirror);
   tag(stillVessel, "still-flange", new THREE.Vector3(0, 0.39, 0), new THREE.Vector3(0, 0.84, 0), "StillVessel");
@@ -564,175 +643,292 @@ function buildCryostat(root: THREE.Group) {
   tag(stillHeater, "still-flange", new THREE.Vector3(0, 0.35, 0), new THREE.Vector3(0, 0.80, 0), "StillHeaterCollar");
   root.add(stillHeater);
 
-  for (let c = 0; c < 3; c++) {
-    const cAng = (c / 3) * Math.PI * 0.8 + 0.3;
-    const cx = Math.cos(cAng) * 0.32;
-    const cz = Math.sin(cAng) * 0.32;
-    const torus = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.007, 8, 24), MAT.copperTubing);
-    (torus as unknown as Record<string, unknown>).__origMat = MAT.copperTubing;
-    tag(torus, "still-flange", new THREE.Vector3(cx, 0.65, cz), new THREE.Vector3(cx * 1.5, 1.10, cz * 1.5), `StillCapillaryLoop_${c}`);
-    root.add(torus);
-  }
+  // Still Chimney / Central Pumping Tube
+  const stillChimney = makeCylinder(0.036, 0.036, 1.5, 20, MAT.silverMirror);
+  tag(stillChimney, "still-flange", new THREE.Vector3(0, 1.20, 0), new THREE.Vector3(0, 1.65, 0), "StillChimney");
+  root.add(stillChimney);
 
-  // ── 8. Cold Plate (100–120 mK) ────────────────────────────
-  const coldPlate = makeCylinder(0.62, 0.62, 0.045, 48, MAT.stagePlateBlack, false, Math.PI * 0.20, Math.PI * 1.60);
-  tag(coldPlate, "cold-plate", new THREE.Vector3(0, -0.15, 0), new THREE.Vector3(0, 0.08, 0), "ColdPlate");
-  root.add(coldPlate);
-
-  const coldPlateRim = makeCylinder(0.635, 0.635, 0.022, 48, MAT.goldHardware, false, Math.PI * 0.20, Math.PI * 1.60);
-  tag(coldPlateRim, "cold-plate", new THREE.Vector3(0, -0.138, 0), new THREE.Vector3(0, 0.092, 0), "ColdPlateRim");
-  root.add(coldPlateRim);
+  // ── 8. Cold Plate (100 mK Stage Plate) ────────────────────────
+  createGoldStagePlate(root, "cold-plate", 0.64, -0.15, 0.08, "ColdPlate", 20);
 
   const jtHelix = new HelixCurve(0.065, 0.045, 6, new THREE.Vector3(0.18, 0.02, 0.08));
   const jtCoil = makeTube(jtHelix, 120, 0.016, MAT.helicalSilver);
   tag(jtCoil, "cold-plate", new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.3, 0.2, 0.1), "JouleThomsonCoil");
   root.add(jtCoil);
 
-  [0, 1].forEach((i) => {
-    const ang = i * Math.PI * 0.6 + 0.4;
-    const hx = Math.cos(ang) * 0.24;
-    const hz = Math.sin(ang) * 0.24;
-    const hex = makeCylinder(0.055, 0.055, 0.14, 16, MAT.silverMirror);
-    tag(hex, "cold-plate", new THREE.Vector3(hx, -0.22, hz), new THREE.Vector3(hx, 0.00, hz), `ColdPlateHEX_${i}`);
-    root.add(hex);
-  });
+  // ── 9. Dilution Unit & Ribbed Copper Heat Exchanger Bellows ──
+  // Prominent vertical ribbed copper cooling column with 20 stacked cooling disc fins
+  const hexX = -0.32;
+  const hexZ = 0.22;
+  const hexTube = makeCylinder(0.075, 0.075, 1.20, 24, MAT.copperOFHC);
+  tag(hexTube, "dilution-unit", new THREE.Vector3(hexX, 0.24, hexZ), new THREE.Vector3(hexX * 1.5, 0.48, hexZ * 1.5), "RibbedHexColumn");
+  root.add(hexTube);
 
-  // ── 9. Dilution Unit ──────────────────────────────────────
-  const dilHelix = new HelixCurve(0.075, 0.040, 5, new THREE.Vector3(-0.02, 0.15, -0.12));
-  const dilCoil = makeTube(dilHelix, 100, 0.014, MAT.polishedSteel);
-  tag(dilCoil, "dilution-unit", new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.2, -0.2), "DilutionCondensingCoil");
-  root.add(dilCoil);
-
-  const stackBase = makeCylinder(0.16, 0.16, 0.04, 28, MAT.goldBright);
-  tag(stackBase, "dilution-unit", new THREE.Vector3(0.15, -0.58, 0.05), new THREE.Vector3(0.30, -0.58, 0.10), "DilutionBaseFlange");
-  root.add(stackBase);
-
-  const stackBody = makeCylinder(0.11, 0.11, 0.48, 28, MAT.silverMirror);
-  tag(stackBody, "dilution-unit", new THREE.Vector3(0.15, -0.34, 0.05), new THREE.Vector3(0.30, -0.34, 0.10), "DilutionStepStack");
-  root.add(stackBody);
-
-  for (let s = 0; s < 4; s++) {
-    const stepRib = makeCylinder(0.125, 0.125, 0.022, 28, MAT.polishedSteel);
-    tag(stepRib, "dilution-unit", new THREE.Vector3(0.15, -0.48 + s * 0.09, 0.05), new THREE.Vector3(0.30, -0.48 + s * 0.09, 0.10), `DilutionStepRib_${s}`);
-    root.add(stepRib);
+  for (let f = 0; f < 20; f++) {
+    const finY = -0.32 + f * 0.058;
+    const fin = makeDisc(0.125, 0.015, MAT.copperRibbed, 32);
+    tag(fin, "dilution-unit", new THREE.Vector3(hexX, finY, hexZ), new THREE.Vector3(hexX * 1.5, finY + 0.24, hexZ * 1.5), `CopperFin_${f}`);
+    root.add(fin);
   }
 
-  const pumpTube = makeCylinder(0.022, 0.022, 2.2, 16, MAT.polishedSteel);
-  tag(pumpTube, "dilution-unit", new THREE.Vector3(0, 0.35, 0), new THREE.Vector3(0, 0.65, 0), "DilutionPumpingTube");
-  root.add(pumpTube);
+  // Copper connecting elbows
+  const elbow1 = makeCylinder(0.024, 0.024, 0.18, 12, MAT.copperTubing);
+  elbow1.rotation.z = Math.PI / 2;
+  tag(elbow1, "dilution-unit", new THREE.Vector3(hexX + 0.09, 0.74, hexZ), new THREE.Vector3(hexX * 1.5 + 0.09, 0.98, hexZ * 1.5), "HexTopElbow");
+  root.add(elbow1);
 
-  // ── 10. Mixing Chamber Flange (<10 mK) ─────────────────────
-  const mcPlate = makeCylinder(0.54, 0.54, 0.048, 48, MAT.stagePlateBlack, false, Math.PI * 0.15, Math.PI * 1.70);
-  tag(mcPlate, "mixing-chamber-flange", new THREE.Vector3(0, -0.85, 0), new THREE.Vector3(0, -0.85, 0), "MXCPlate");
-  root.add(mcPlate);
+  const elbow2 = makeCylinder(0.024, 0.024, 0.18, 12, MAT.copperTubing);
+  elbow2.rotation.z = Math.PI / 2;
+  tag(elbow2, "dilution-unit", new THREE.Vector3(hexX + 0.09, -0.30, hexZ), new THREE.Vector3(hexX * 1.5 + 0.09, -0.06, hexZ * 1.5), "HexBotElbow");
+  root.add(elbow2);
 
-  const mcRim = makeCylinder(0.555, 0.555, 0.024, 48, MAT.goldHardware, false, Math.PI * 0.15, Math.PI * 1.70);
-  tag(mcRim, "mixing-chamber-flange", new THREE.Vector3(0, -0.838, 0), new THREE.Vector3(0, -0.838, 0), "MXCRim");
-  root.add(mcRim);
+  // Sintered silver step heat exchangers
+  for (let s = 0; s < 4; s++) {
+    const sBox = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.08), MAT.silverMirror);
+    (sBox as unknown as Record<string, unknown>).__origMat = MAT.silverMirror;
+    const sy = -0.45 - s * 0.08;
+    tag(sBox, "dilution-unit", new THREE.Vector3(0.12, sy, -0.10 + s * 0.05), new THREE.Vector3(0.24, sy, -0.15 + s * 0.05), `StepHex_${s}`);
+    root.add(sBox);
+  }
+
+  // ── 10. Mixing Chamber Flange (<10 mK Lowest Thermal Stage) ──
+  createGoldStagePlate(root, "mixing-chamber-flange", 0.56, -0.85, -0.85, "MXCPlate", 20);
 
   const mcBody = makeCylinder(0.18, 0.18, 0.22, 28, MAT.goldBright);
   tag(mcBody, "mixing-chamber-flange", new THREE.Vector3(0, -0.98, 0), new THREE.Vector3(0, -0.98, 0), "MXCBody");
   root.add(mcBody);
 
-  const circ = makeCylinder(0.048, 0.048, 0.038, 6, MAT.goldHardware);
-  const circAPos = new THREE.Vector3(0.18, -0.88, 0.18);
-  tag(circ, "mixing-chamber-flange", circAPos, circAPos.clone().multiplyScalar(2.0), "Circulator");
-  root.add(circ);
+  // ── 10B. Underneath Mixing Chamber: Forest of Gold Attenuators ──
+  // 24 downward-pointing gold cylindrical SMA attenuator barrels
+  for (let a = 0; a < 24; a++) {
+    const aAng = (a / 24) * Math.PI * 2;
+    const ax = Math.cos(aAng) * 0.44;
+    const az = Math.sin(aAng) * 0.44;
+    const attBody = makeCylinder(0.015, 0.015, 0.09, 12, MAT.smaGold);
+    tag(attBody, "mixing-chamber-flange", new THREE.Vector3(ax, -0.92, az), new THREE.Vector3(ax * 1.5, -0.92, az * 1.5), `AttenuatorBody_${a}`);
+    root.add(attBody);
 
-  // ── 11. Experimental Space ─────────────────────────────────
-  const expBreadboard = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.74, 0.018), MAT.goldBright);
-  (expBreadboard as unknown as Record<string, unknown>).__origMat = MAT.goldBright;
-  tag(expBreadboard, "experimental-space", new THREE.Vector3(0, -1.35, 0), new THREE.Vector3(0, -1.95, 0), "ExpBreadboardPlate");
-  root.add(expBreadboard);
-
-  for (let col = -2; col <= 2; col++) {
-    for (let row = -4; row <= 4; row++) {
-      const hole = makeCylinder(0.009, 0.009, 0.022, 10, MAT.topFlangeBlack);
-      hole.rotation.x = Math.PI / 2;
-      const hPos = new THREE.Vector3(col * 0.08, -1.35 + row * 0.075, 0.002);
-      tag(hole, "experimental-space", hPos, new THREE.Vector3(col * 0.08, -1.95 + row * 0.075, 0.002), `Hole_${col}_${row}`);
-      root.add(hole);
-    }
+    const attPin = makeCylinder(0.005, 0.005, 0.025, 8, MAT.polishedSteel);
+    tag(attPin, "mixing-chamber-flange", new THREE.Vector3(ax, -0.975, az), new THREE.Vector3(ax * 1.5, -0.975, az * 1.5), `AttenuatorPin_${a}`);
+    root.add(attPin);
   }
 
-  [-0.15, 0.15].forEach((cx, idx) => {
-    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.04), MAT.goldHardware);
-    (clamp as unknown as Record<string, unknown>).__origMat = MAT.goldHardware;
-    tag(clamp, "experimental-space", new THREE.Vector3(cx, -0.92, 0), new THREE.Vector3(cx, -1.52, 0), `BreadboardClamp_${idx}`);
-    root.add(clamp);
+  // 8 inner cryogenic microwave filters
+  for (let f = 0; f < 8; f++) {
+    const fAng = (f / 8) * Math.PI * 2 + Math.PI / 8;
+    const fx = Math.cos(fAng) * 0.28;
+    const fz = Math.sin(fAng) * 0.28;
+    const filter = makeCylinder(0.018, 0.018, 0.08, 12, MAT.silverMirror);
+    tag(filter, "mixing-chamber-flange", new THREE.Vector3(fx, -0.91, fz), new THREE.Vector3(fx * 1.5, -0.91, fz * 1.5), `LowPassFilter_${f}`);
+    root.add(filter);
+  }
+
+  // 2 Cryogenic Circulators / Isolators
+  [-0.20, 0.20].forEach((cx, cIdx) => {
+    const circBox = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.09), MAT.brassCoupling);
+    (circBox as unknown as Record<string, unknown>).__origMat = MAT.brassCoupling;
+    tag(circBox, "mixing-chamber-flange", new THREE.Vector3(cx, -0.91, 0.20), new THREE.Vector3(cx * 1.5, -0.91, 0.30), `Circulator_${cIdx}`);
+    root.add(circBox);
   });
 
-  const qpuBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.085, 0.16), MAT.qpuGold);
-  (qpuBox as unknown as Record<string, unknown>).__origMat = MAT.qpuGold;
-  tag(qpuBox, "experimental-space", new THREE.Vector3(0, -1.34, 0.09), new THREE.Vector3(0, -1.94, 0.18), "QPUCavity");
-  root.add(qpuBox);
+  // ── 11. Experimental Space & Superconducting Qubit Module (<10 mK) ──
+  // 4 vertical gold mounting pillars suspending QPU module from the mixing chamber
+  [
+    [-0.18, -0.12],
+    [0.18, -0.12],
+    [-0.18, 0.12],
+    [0.18, 0.12],
+  ].forEach(([px, pz], pIdx) => {
+    const post = makeCylinder(0.014, 0.014, 0.38, 12, MAT.goldHardware);
+    tag(post, "experimental-space", new THREE.Vector3(px, -1.06, pz), new THREE.Vector3(px * 1.5, -1.56, pz * 1.5), `QPUPost_${pIdx}`);
+    root.add(post);
 
-  const chipDie = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.008, 0.10), MAT.sapphire);
-  (chipDie as unknown as Record<string, unknown>).__origMat = MAT.sapphire;
-  tag(chipDie, "experimental-space", new THREE.Vector3(0, -1.30, 0.09), new THREE.Vector3(0, -1.90, 0.18), "QubitChipDie");
-  root.add(chipDie);
+    const postCollar = makeCylinder(0.022, 0.022, 0.03, 12, MAT.goldBright);
+    tag(postCollar, "experimental-space", new THREE.Vector3(px, -1.22, pz), new THREE.Vector3(px * 1.5, -1.72, pz * 1.5), `QPUPostCollar_${pIdx}`);
+    root.add(postCollar);
+  });
 
-  const busLine = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.002, 0.006), MAT.goldCircuits);
-  (busLine as unknown as Record<string, unknown>).__origMat = MAT.goldCircuits;
-  tag(busLine, "experimental-space", new THREE.Vector3(0, -1.295, 0.09), new THREE.Vector3(0, -1.895, 0.18), "ResonatorBusLine");
-  root.add(busLine);
+  // Upper Auxiliary Gold Breakout Box
+  const upperBox = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.18), MAT.goldHardware);
+  (upperBox as unknown as Record<string, unknown>).__origMat = MAT.goldHardware;
+  tag(upperBox, "experimental-space", new THREE.Vector3(0, -1.16, 0.08), new THREE.Vector3(0, -1.76, 0.16), "QPUUpperBox");
+  root.add(upperBox);
 
-  [-0.035, 0.035].forEach((qx, qi) => {
-    [-0.025, 0.025].forEach((qz, qj) => {
-      const qPad = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.002, 0.006), MAT.goldCircuits);
-      (qPad as unknown as Record<string, unknown>).__origMat = MAT.goldCircuits;
-      tag(qPad, "experimental-space", new THREE.Vector3(qx, -1.295, 0.09 + qz), new THREE.Vector3(qx, -1.895, 0.18 + qz), `QPad_${qi}_${qj}`);
-      root.add(qPad);
+  // Main Heavy CNC Gold Shielded Enclosure Housing Box
+  const qpuHousing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.12), MAT.goldBright);
+  (qpuHousing as unknown as Record<string, unknown>).__origMat = MAT.goldBright;
+  tag(qpuHousing, "experimental-space", new THREE.Vector3(0, -1.36, 0.08), new THREE.Vector3(0, -1.96, 0.16), "QPUHousing");
+  root.add(qpuHousing);
+
+  // Beveled outer lid frame on front face
+  const qpuFrame = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.016), MAT.goldRim);
+  (qpuFrame as unknown as Record<string, unknown>).__origMat = MAT.goldRim;
+  tag(qpuFrame, "experimental-space", new THREE.Vector3(0, -1.36, 0.144), new THREE.Vector3(0, -1.96, 0.224), "QPUFrameLid");
+  root.add(qpuFrame);
+
+  // 12 Perimeter socket screws on QPU lid
+  [-0.15, -0.05, 0.05, 0.15].forEach((bx) => {
+    [-0.15, 0.15].forEach((by) => {
+      const screw = makeCylinder(0.007, 0.007, 0.012, 8, MAT.polishedSteel);
+      screw.rotation.x = Math.PI / 2;
+      tag(screw, "experimental-space", new THREE.Vector3(bx, -1.36 + by, 0.154), new THREE.Vector3(bx, -1.96 + by, 0.234), `QPUScrewH_${bx}_${by}`);
+      root.add(screw);
+    });
+  });
+  [-0.15, 0.15].forEach((bx) => {
+    [-0.05, 0.05].forEach((by) => {
+      const screw = makeCylinder(0.007, 0.007, 0.012, 8, MAT.polishedSteel);
+      screw.rotation.x = Math.PI / 2;
+      tag(screw, "experimental-space", new THREE.Vector3(bx, -1.36 + by, 0.154), new THREE.Vector3(bx, -1.96 + by, 0.234), `QPUScrewV_${bx}_${by}`);
+      root.add(screw);
     });
   });
 
-  // ── 12. Microwave Coaxial Wiring Looms ──
-  const numCables = 10;
-  for (let c = 0; c < numCables; c++) {
-    const baseAngle = (c / numCables) * Math.PI * 2;
-    const isReadout = c % 4 === 0;
-    const isOrange  = c % 3 === 0;
-    const mat = isReadout ? MAT.coaxBlue : isOrange ? MAT.coaxOrange : MAT.coaxSilver;
+  // Dark Sapphire Semiconductor Quantum Processor Chip Die
+  const chipDie = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.014), MAT.sapphireDie);
+  (chipDie as unknown as Record<string, unknown>).__origMat = MAT.sapphireDie;
+  tag(chipDie, "experimental-space", new THREE.Vector3(0, -1.36, 0.150), new THREE.Vector3(0, -1.96, 0.230), "QubitChipDie");
+  root.add(chipDie);
+
+  // 2D 16-Qubit Crossbar Circuit Grid on chip die
+  for (let g = -3; g <= 3; g++) {
+    const gridH = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.0025, 0.001), MAT.goldCircuits);
+    (gridH as unknown as Record<string, unknown>).__origMat = MAT.goldCircuits;
+    tag(gridH, "experimental-space", new THREE.Vector3(0, -1.36 + g * 0.022, 0.158), new THREE.Vector3(0, -1.96 + g * 0.022, 0.238), `QubitGridH_${g}`);
+    root.add(gridH);
+
+    const gridV = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.15, 0.001), MAT.goldCircuits);
+    (gridV as unknown as Record<string, unknown>).__origMat = MAT.goldCircuits;
+    tag(gridV, "experimental-space", new THREE.Vector3(g * 0.022, -1.36, 0.158), new THREE.Vector3(g * 0.022, -1.96, 0.238), `QubitGridV_${g}`);
+    root.add(gridV);
+  }
+
+  // Microscopic Radial Gold Wirebonds connecting chip perimeter to package walls
+  for (let wb = 0; wb < 16; wb++) {
+    const wAng = (wb / 16) * Math.PI * 2;
+    const innerX = Math.cos(wAng) * 0.082;
+    const innerY = Math.sin(wAng) * 0.082;
+    const outerX = Math.cos(wAng) * 0.145;
+    const outerY = Math.sin(wAng) * 0.145;
+
+    const wbCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(innerX, -1.36 + innerY, 0.158),
+      new THREE.Vector3((innerX + outerX) * 0.5, -1.36 + (innerY + outerY) * 0.5, 0.166),
+      new THREE.Vector3(outerX, -1.36 + outerY, 0.150),
+    ]);
+    const wirebond = makeTube(wbCurve, 8, 0.0018, MAT.goldCircuits);
+    tag(wirebond, "experimental-space", new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.6, 0.08), `WireBond_${wb}`);
+    root.add(wirebond);
+  }
+
+  // 16 Miniature Gold SMA Microwave Coaxial Ports with curved copper lines
+  // Left side ports & copper coax bends
+  for (let p = 0; p < 6; p++) {
+    const py = -0.13 + p * 0.052;
+    const smaL = makeCylinder(0.012, 0.012, 0.035, 10, MAT.smaGold);
+    smaL.rotation.z = Math.PI / 2;
+    tag(smaL, "experimental-space", new THREE.Vector3(-0.195, -1.36 + py, 0.08), new THREE.Vector3(-0.195, -1.96 + py, 0.16), `SMALeft_${p}`);
+    root.add(smaL);
+
+    const cCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.21, -1.36 + py, 0.08),
+      new THREE.Vector3(-0.31, -1.30 + py * 1.1, 0.06),
+      new THREE.Vector3(-0.35, -0.92, 0.04 + py * 0.03),
+    ]);
+    const cLine = makeTube(cCurve, 16, 0.008, MAT.copperTubing);
+    tag(cLine, "experimental-space", new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.6, 0), `QPUCoaxL_${p}`);
+    root.add(cLine);
+  }
+
+  // Right side ports & copper coax bends
+  for (let p = 0; p < 6; p++) {
+    const py = -0.13 + p * 0.052;
+    const smaR = makeCylinder(0.012, 0.012, 0.035, 10, MAT.smaGold);
+    smaR.rotation.z = Math.PI / 2;
+    tag(smaR, "experimental-space", new THREE.Vector3(0.195, -1.36 + py, 0.08), new THREE.Vector3(0.195, -1.96 + py, 0.16), `SMARight_${p}`);
+    root.add(smaR);
+
+    const cCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.21, -1.36 + py, 0.08),
+      new THREE.Vector3(0.31, -1.30 + py * 1.1, 0.06),
+      new THREE.Vector3(0.35, -0.92, 0.04 + py * 0.03),
+    ]);
+    const cLine = makeTube(cCurve, 16, 0.008, MAT.copperTubing);
+    tag(cLine, "experimental-space", new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.6, 0), `QPUCoaxR_${p}`);
+    root.add(cLine);
+  }
+
+  // Top ports
+  for (let p = 0; p < 4; p++) {
+    const px = -0.10 + p * 0.065;
+    const smaT = makeCylinder(0.012, 0.012, 0.035, 10, MAT.smaGold);
+    tag(smaT, "experimental-space", new THREE.Vector3(px, -1.17, 0.08), new THREE.Vector3(px, -1.77, 0.16), `SMATop_${p}`);
+    root.add(smaT);
+  }
+
+  // Bottom ports
+  for (let p = 0; p < 4; p++) {
+    const px = -0.10 + p * 0.065;
+    const smaB = makeCylinder(0.012, 0.012, 0.035, 10, MAT.smaGold);
+    tag(smaB, "experimental-space", new THREE.Vector3(px, -1.55, 0.08), new THREE.Vector3(px, -2.15, 0.16), `SMABot_${p}`);
+    root.add(smaB);
+  }
+
+  // ── 12. Dense Multi-Color Quantum Wiring Loom (28 Cables in 4 Quadrants) ──
+  const totalCables = 28;
+  for (let c = 0; c < totalCables; c++) {
+    const baseAngle = (c / totalCables) * Math.PI * 2;
+    const isBlue = c % 3 === 0;
+    const isCopper = c % 3 === 1;
+    const mat = isBlue ? MAT.coaxBlue : isCopper ? MAT.coaxCopper : MAT.coaxSilver;
     const compTag = "room-temperature-flange";
 
-    const r1 = 0.52 + Math.sin(c * 1.3) * 0.06;
-    const r2 = 0.46 + Math.cos(c * 1.3) * 0.05;
-    const r3 = 0.38;
-    const r4 = 0.28;
-    const r5 = 0.18;
+    const r1 = 0.56 + Math.sin(c * 1.5) * 0.05;
+    const r2 = 0.50 + Math.cos(c * 1.5) * 0.04;
+    const r3 = 0.42;
+    const r4 = 0.32;
+    const r5 = 0.22;
 
     const pts = [
       new THREE.Vector3(Math.cos(baseAngle) * r1, 2.62, Math.sin(baseAngle) * r1),
-      new THREE.Vector3(Math.cos(baseAngle + 0.06) * (r1 + 0.09), 2.28, Math.sin(baseAngle + 0.06) * (r1 + 0.09)),
+      new THREE.Vector3(Math.cos(baseAngle + 0.08) * (r1 + 0.08), 2.28, Math.sin(baseAngle + 0.08) * (r1 + 0.08)),
       new THREE.Vector3(Math.cos(baseAngle) * r2, 1.95, Math.sin(baseAngle) * r2),
-      new THREE.Vector3(Math.cos(baseAngle - 0.06) * (r2 + 0.07), 1.58, Math.sin(baseAngle - 0.06) * (r2 + 0.07)),
+      new THREE.Vector3(Math.cos(baseAngle - 0.08) * (r2 + 0.06), 1.58, Math.sin(baseAngle - 0.08) * (r2 + 0.06)),
       new THREE.Vector3(Math.cos(baseAngle) * r3, 1.25, Math.sin(baseAngle) * r3),
-      new THREE.Vector3(Math.cos(baseAngle + 0.04) * (r3 + 0.05), 0.82, Math.sin(baseAngle + 0.04) * (r3 + 0.05)),
+      new THREE.Vector3(Math.cos(baseAngle + 0.05) * (r3 + 0.05), 0.82, Math.sin(baseAngle + 0.05) * (r3 + 0.05)),
       new THREE.Vector3(Math.cos(baseAngle) * r4, 0.50, Math.sin(baseAngle) * r4),
       new THREE.Vector3(Math.cos(baseAngle) * r4, -0.15, Math.sin(baseAngle) * r4),
       new THREE.Vector3(Math.cos(baseAngle) * r5, -0.85, Math.sin(baseAngle) * r5),
-      new THREE.Vector3(Math.cos(baseAngle) * 0.14, -1.28, Math.sin(baseAngle) * 0.14),
+      new THREE.Vector3(Math.cos(baseAngle) * 0.16, -1.30, Math.sin(baseAngle) * 0.16),
     ];
     const curve = new THREE.CatmullRomCurve3(pts);
-    const cable = makeTube(curve, 64, 0.010, mat);
+    const cable = makeTube(curve, 64, 0.011, mat);
     const ePos = new THREE.Vector3(Math.cos(baseAngle) * 0.65, 0, Math.sin(baseAngle) * 0.65);
     tag(cable, compTag, new THREE.Vector3(0, 0, 0), ePos, `CoaxLoom_${c}`);
     root.add(cable);
 
+    // Gold bulkheads and attenuators in series at each plate
     [1.95, 1.25, 0.50, -0.15, -0.85].forEach((plateY, pIdx) => {
-      const ring = makeCylinder(0.018, 0.018, 0.015, 10, MAT.goldHardware);
+      const ring = makeCylinder(0.018, 0.018, 0.024, 10, MAT.goldHardware);
       const ringPos = new THREE.Vector3(
-        Math.cos(baseAngle) * (r1 - pIdx * 0.068),
+        Math.cos(baseAngle) * (r1 - pIdx * 0.065),
         plateY,
-        Math.sin(baseAngle) * (r1 - pIdx * 0.068)
+        Math.sin(baseAngle) * (r1 - pIdx * 0.065)
       );
       tag(ring, compTag, ringPos, ringPos.clone().add(ePos), `CoaxBulkhead_${c}_${pIdx}`);
       root.add(ring);
     });
   }
+
+  // Cable harness clamps / combs (between stages)
+  [1.60, 0.85, 0.18, -0.52].forEach((clampY, kIdx) => {
+    const comb = makeCylinder(0.38 - kIdx * 0.04, 0.38 - kIdx * 0.04, 0.018, 32, MAT.goldHardware, true);
+    tag(comb, "room-temperature-flange", new THREE.Vector3(0, clampY, 0), new THREE.Vector3(0, clampY, 0), `CableComb_${kIdx}`);
+    root.add(comb);
+  });
 }
 
-/* ─── Explosion factor → staged per group ────────────────── */
+/* ─── Explosion Staging ──────────────────────────────────── */
 function stageExplosion(factor: number): Record<string, number> {
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const remap = (v: number, lo: number, hi: number) => clamp((v - lo) / (hi - lo), 0, 1);
@@ -778,8 +974,8 @@ function getDownlinkCurve(explodeFactor: number): THREE.CatmullRomCurve3 {
     new THREE.Vector3(-0.32, 0.50 + fstill * 0.40, -0.21),
     new THREE.Vector3(-0.28, -0.15 + fcp * 0.20, -0.20),
     new THREE.Vector3(-0.22, -0.85 + fmxc * 0.0, -0.16),
-    new THREE.Vector3(-0.06, -1.30 + fexp * -0.5, 0.06),
-    new THREE.Vector3(0.0, -1.34 + fexp * -0.5, 0.09),
+    new THREE.Vector3(-0.06, -1.32 + fexp * -0.5, 0.06),
+    new THREE.Vector3(0.0, -1.36 + fexp * -0.5, 0.08),
   ];
   return new THREE.CatmullRomCurve3(pts);
 }
@@ -795,8 +991,8 @@ function getUplinkCurve(explodeFactor: number): THREE.CatmullRomCurve3 {
   const fexp = ef["experimental-space"] ?? 0;
 
   const pts = [
-    new THREE.Vector3(0.0, -1.34 + fexp * -0.5, 0.09),
-    new THREE.Vector3(0.08, -1.30 + fexp * -0.5, 0.08),
+    new THREE.Vector3(0.0, -1.36 + fexp * -0.5, 0.08),
+    new THREE.Vector3(0.08, -1.32 + fexp * -0.5, 0.08),
     new THREE.Vector3(0.18, -0.88 + fmxc * 0.0, 0.18),
     new THREE.Vector3(0.24, -0.15 + fcp * 0.20, 0.20),
     new THREE.Vector3(0.28, 0.50 + fstill * 0.40, 0.24),
@@ -819,6 +1015,13 @@ export default function CryostatScene({
   signalPovMode = "chase",
   onSelectComponent,
   onHover,
+  cameraPreset = "home",
+  renderMode = "presentation",
+  shieldsOpen = false,
+  shieldMode = "closed",
+  vacuumEnclosureVisible = false,
+  cutawayMode = false,
+  inspectTrigger = 0,
 }: SceneProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -828,7 +1031,12 @@ export default function CryostatScene({
   const rootRef = useRef<THREE.Group | null>(null);
   const rafRef = useRef<number | null>(null);
 
-  // Signal flow elements
+  const ambLightRef = useRef<THREE.AmbientLight | null>(null);
+  const keyLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const fillLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const rimLightRef = useRef<THREE.DirectionalLight | null>(null);
+
+  // Signal Flow References
   const dlPulseRef = useRef<THREE.Mesh | null>(null);
   const dlCoronaRef = useRef<THREE.Mesh | null>(null);
   const dlTrailsRef = useRef<THREE.Mesh[]>([]);
@@ -850,6 +1058,19 @@ export default function CryostatScene({
   const signalPovModeRef = useRef<SignalPovMode>("chase");
   const explodeFactorRef = useRef<number>(0);
 
+  const shieldsOpenRef = useRef<boolean>(shieldsOpen);
+  const shieldModeRef = useRef<ShieldMode>(shieldMode);
+  const shieldGroupRef = useRef<THREE.Group | null>(null);
+  const shieldYRef = useRef<number>(shieldsOpen ? -5.0 : 0.0);
+
+  useEffect(() => {
+    shieldsOpenRef.current = shieldsOpen;
+  }, [shieldsOpen]);
+
+  useEffect(() => {
+    shieldModeRef.current = shieldMode;
+  }, [shieldMode]);
+
   useEffect(() => {
     activeSignalStepRef.current = activeSignalStep;
   }, [activeSignalStep]);
@@ -866,38 +1087,60 @@ export default function CryostatScene({
     explodeFactorRef.current = explodeFactor;
   }, [explodeFactor]);
 
-  // Default starting position: front-right, slightly elevated, full height visible
-  const HOME_POS = new THREE.Vector3(1.6, 0.55, 5.8);
-  const HOME_LOOKAT = new THREE.Vector3(0, 0.30, 0);
+  // Camera Presets Map with Mobile-Aware Responsive Framing
+  const isMobileInitial = typeof window !== "undefined" && window.innerWidth < 768;
+  const PRESET_VECTORS: Record<CameraPreset, { pos: THREE.Vector3; target: THREE.Vector3 }> = {
+    home: {
+      pos: isMobileInitial ? new THREE.Vector3(2.0, 0.35, 6.8) : new THREE.Vector3(1.6, 0.45, 5.2),
+      target: new THREE.Vector3(0, 0.25, 0),
+    },
+    top: { pos: new THREE.Vector3(0.001, 6.2, 0.001), target: new THREE.Vector3(0, 2.65, 0) },
+    bottom: { pos: new THREE.Vector3(0.001, -4.4, 0.001), target: new THREE.Vector3(0, -1.1, 0) },
+    front: {
+      pos: isMobileInitial ? new THREE.Vector3(0, 0.40, 6.6) : new THREE.Vector3(0, 0.40, 5.0),
+      target: new THREE.Vector3(0, 0.25, 0),
+    },
+    back: {
+      pos: isMobileInitial ? new THREE.Vector3(0, 0.40, -6.6) : new THREE.Vector3(0, 0.40, -5.0),
+      target: new THREE.Vector3(0, 0.25, 0),
+    },
+    left: {
+      pos: isMobileInitial ? new THREE.Vector3(-6.6, 0.40, 0) : new THREE.Vector3(-5.0, 0.40, 0),
+      target: new THREE.Vector3(0, 0.25, 0),
+    },
+    right: {
+      pos: isMobileInitial ? new THREE.Vector3(6.6, 0.40, 0) : new THREE.Vector3(5.0, 0.40, 0),
+      target: new THREE.Vector3(0, 0.25, 0),
+    },
+    isometric: {
+      pos: isMobileInitial ? new THREE.Vector3(4.5, 4.0, 4.5) : new THREE.Vector3(3.8, 3.4, 3.8),
+      target: new THREE.Vector3(0, 0.25, 0),
+    },
+  };
 
-  // Reference elevated view for Room Temperature Flange (ldsl-system.bluefors.com/room-temperature-flange)
-  const RT_FLANGE_POS = new THREE.Vector3(1.1, 3.8, 2.0);
-  const RT_FLANGE_LOOKAT = new THREE.Vector3(0, 2.75, 0);
-
-  const camTargetPos = useRef(HOME_POS.clone());
-  const camTargetLookAt = useRef(HOME_LOOKAT.clone());
+  const camTargetPos = useRef(PRESET_VECTORS.home.pos.clone());
+  const camTargetLookAt = useRef(PRESET_VECTORS.home.target.clone());
   const camLerping = useRef(true);
   const prevSignalActiveRef = useRef(false);
 
-  /* ── Mount / Three.js Lifecycle ─────────────────────────── */
+  /* ── Three.js Lifecycle ──────────────────────────────────── */
   useEffect(() => {
     const mountEl = mountRef.current;
     if (!mountEl) return;
 
     const width = mountEl.clientWidth || window.innerWidth;
     const height = mountEl.clientHeight || window.innerHeight;
+    const isPortrait = width < height && width < 768;
 
-    // Scene
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x18191b);
+    scene.background = new THREE.Color(0x0a0d12);
     sceneRef.current = scene;
 
-    // Camera (50 deg FOV for realistic perspective depth)
-    const camera = new THREE.PerspectiveCamera(48, width / height, 0.05, 50);
-    camera.position.copy(HOME_POS);
+    const initialFov = isPortrait ? 52 : 46;
+    const camera = new THREE.PerspectiveCamera(initialFov, width / height, 0.02, 60);
+    camera.position.copy(PRESET_VECTORS.home.pos);
     cameraRef.current = camera;
 
-    // Renderer (High PBR quality with tone mapping & WebGL context safety)
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
@@ -905,7 +1148,7 @@ export default function CryostatScene({
       try {
         renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false });
       } catch (err) {
-        console.warn("WebGL not supported or context lost:", err);
+        console.warn("WebGL not supported:", err);
         return;
       }
     }
@@ -914,54 +1157,66 @@ export default function CryostatScene({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.15;
     rendererRef.current = renderer;
     mountEl.appendChild(renderer.domElement);
 
-    // Environment map for authentic specular metallic reflections
+    // Environment map for specular reflections
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     pmremGenerator.dispose();
 
-    // Studio 3-Point & High-Tech Accent Lighting
-    const ambLight = new THREE.AmbientLight(0xffffff, 1.4);
+    // Studio Lighting (Low Ambient for High Specular Contrast)
+    const ambLight = new THREE.AmbientLight(0xffffff, 0.30);
     scene.add(ambLight);
+    ambLightRef.current = ambLight;
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.8);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 3.4);
     keyLight.position.set(5, 8, 6);
     scene.add(keyLight);
+    keyLightRef.current = keyLight;
 
-    const fillLight = new THREE.DirectionalLight(0xffe8cc, 1.4);
+    const fillLight = new THREE.DirectionalLight(0xffeedd, 1.2);
     fillLight.position.set(-6, 2, -4);
     scene.add(fillLight);
+    fillLightRef.current = fillLight;
 
-    // High-tech electric cyan rim light (signature Bluefors LDsl styling)
-    const rimLight1 = new THREE.DirectionalLight(0x00c2ff, 1.8);
+    // Electric Cyan Rim Light
+    const rimLight1 = new THREE.DirectionalLight(0x00c2ff, 2.8);
     rimLight1.position.set(-4, -1, 5);
     scene.add(rimLight1);
+    rimLightRef.current = rimLight1;
 
-    const rimLight2 = new THREE.DirectionalLight(0x38bdf8, 1.5);
-    rimLight2.position.set(1, -3, -3);
+    const rimLight2 = new THREE.DirectionalLight(0x38bdf8, 1.8);
+    rimLight2.position.set(2, -3, -4);
     scene.add(rimLight2);
 
-    // Warm core point light at mixing chamber
-    const coreLight = new THREE.PointLight(0xf59e0b, 2.2, 7.0);
-    coreLight.position.set(0, -0.6, 0);
+    // Warm Golden Internal Core Glow inside Mixing Chamber
+    const coreLight = new THREE.PointLight(0xf59e0b, 2.6, 6.0);
+    coreLight.position.set(0, -0.85, 0);
     scene.add(coreLight);
 
-    // Overhead top accent for Room Temperature Flange
-    const topLight = new THREE.PointLight(0xe0f2fe, 1.8, 6.0);
+    // Overhead Flange Accent Light
+    const topLight = new THREE.PointLight(0xe0f2fe, 1.8, 5.0);
     topLight.position.set(0, 4.5, 0);
     scene.add(topLight);
 
-    // OrbitControls
+    // OrbitControls: Full-Sphere 360° Inspection
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 0.8;
-    controls.maxDistance = 16;
-    controls.maxPolarAngle = Math.PI * 0.90;
-    controls.target.copy(HOME_LOOKAT);
+    controls.minDistance = 0.20;
+    controls.maxDistance = 16.0;
+    controls.minPolarAngle = 0.01;
+    controls.maxPolarAngle = Math.PI - 0.01;
+    controls.zoomSpeed = 1.1;
+    controls.rotateSpeed = 0.85;
+    controls.panSpeed = 0.8;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
+    controls.target.copy(PRESET_VECTORS.home.target);
     controlsRef.current = controls;
 
     // Build Cryostat Model
@@ -970,18 +1225,23 @@ export default function CryostatScene({
     scene.add(root);
     rootRef.current = root;
 
-    // ── Signal Flow Mesh Group ──
+    const shieldGroup = (root.getObjectByName("ShieldGroup") as THREE.Group) || null;
+    shieldGroupRef.current = shieldGroup;
+    if (shieldGroup) {
+      shieldGroup.position.y = shieldsOpenRef.current ? -5.0 : 0.0;
+      shieldYRef.current = shieldGroup.position.y;
+    }
+
+    // Signal Flow Visuals
     const signalGroup = new THREE.Group();
     scene.add(signalGroup);
 
-    // --- Downlink: Glowing Neon Cyan Microwave Pulse ---
     const dlMat = new THREE.MeshBasicMaterial({ color: 0x00f5ff });
     const dlPulse = new THREE.Mesh(new THREE.SphereGeometry(0.042, 24, 24), dlMat);
     dlPulse.visible = false;
     signalGroup.add(dlPulse);
     dlPulseRef.current = dlPulse;
 
-    // Corona aura
     const dlCoronaMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
@@ -994,7 +1254,6 @@ export default function CryostatScene({
     signalGroup.add(dlCorona);
     dlCoronaRef.current = dlCorona;
 
-    // 6-stage trailing plasma comet particles
     const dlTrails: THREE.Mesh[] = [];
     for (let i = 0; i < 6; i++) {
       const trailMat = new THREE.MeshBasicMaterial({
@@ -1010,7 +1269,6 @@ export default function CryostatScene({
     }
     dlTrailsRef.current = dlTrails;
 
-    // Concentric EM shockwave rings
     const dlShockwaves: THREE.Mesh[] = [];
     for (let s = 0; s < 2; s++) {
       const waveMat = new THREE.MeshBasicMaterial({
@@ -1027,13 +1285,11 @@ export default function CryostatScene({
     }
     dlShockwavesRef.current = dlShockwaves;
 
-    // Real-time dynamic cyan point light that lights up the hardware as it travels
     const dlLight = new THREE.PointLight(0x00e5ff, 3.2, 1.8);
     dlLight.visible = false;
     signalGroup.add(dlLight);
     dlLightRef.current = dlLight;
 
-    // --- Uplink: Amplified Warm Amber / Golden Readout Signal ---
     const ulMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
     const ulPulse = new THREE.Mesh(new THREE.SphereGeometry(0.032, 24, 24), ulMat);
     ulPulse.visible = false;
@@ -1057,216 +1313,218 @@ export default function CryostatScene({
       const trailMat = new THREE.MeshBasicMaterial({
         color: 0xf59e0b,
         transparent: true,
-        opacity: Math.max(0.08, 0.65 - i * 0.10),
+        opacity: Math.max(0.08, 0.60 - i * 0.10),
         blending: THREE.AdditiveBlending,
       });
-      const trail = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.007, 0.028 - i * 0.004), 14, 14), trailMat);
+      const trail = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.008, 0.028 - i * 0.004), 14, 14), trailMat);
       trail.visible = false;
       signalGroup.add(trail);
       ulTrails.push(trail);
     }
     ulTrailsRef.current = ulTrails;
 
-    const ulLight = new THREE.PointLight(0xf59e0b, 2.6, 1.6);
+    const ulLight = new THREE.PointLight(0xf59e0b, 2.8, 1.8);
     ulLight.visible = false;
     signalGroup.add(ulLight);
     ulLightRef.current = ulLight;
 
-    // --- QPU Quantum State Interaction Rings & Sparkle Bursts ---
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x8b5cf6,
+    const qpuRingGeo = new THREE.RingGeometry(0.06, 0.14, 32);
+    const qpuRingMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
       transparent: true,
       opacity: 0.85,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
     });
-    const qpuRing = new THREE.Mesh(new THREE.RingGeometry(0.025, 0.09, 32), ringMat);
-    qpuRing.rotation.x = Math.PI / 2;
-    qpuRing.position.set(0, -1.34, 0.09);
+    const qpuRing = new THREE.Mesh(qpuRingGeo, qpuRingMat);
+    qpuRing.position.set(0, -1.36, 0.165);
     qpuRing.visible = false;
     signalGroup.add(qpuRing);
     qpuRingRef.current = qpuRing;
 
-    const outerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x06b6d4,
+    const qpuOuterRingGeo = new THREE.RingGeometry(0.16, 0.22, 32);
+    const qpuOuterRingMat = new THREE.MeshBasicMaterial({
+      color: 0x00f5ff,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.55,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
     });
-    const qpuOuterRing = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.15, 32), outerRingMat);
-    qpuOuterRing.rotation.x = Math.PI / 2;
-    qpuOuterRing.position.set(0, -1.34, 0.09);
+    const qpuOuterRing = new THREE.Mesh(qpuOuterRingGeo, qpuOuterRingMat);
+    qpuOuterRing.position.set(0, -1.36, 0.165);
     qpuOuterRing.visible = false;
     signalGroup.add(qpuOuterRing);
     qpuOuterRingRef.current = qpuOuterRing;
 
-    // Sparkle excitation particles
     const sparkles: THREE.Mesh[] = [];
-    for (let k = 0; k < 12; k++) {
-      const spMat = new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0x00f5ff : 0xa855f7 });
-      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 8), spMat);
+    const sparkleGeo = new THREE.SphereGeometry(0.012, 10, 10);
+    for (let i = 0; i < 12; i++) {
+      const spMat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0x00f5ff : 0xfacc15,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Mesh(sparkleGeo, spMat);
       sp.visible = false;
       signalGroup.add(sp);
       sparkles.push(sp);
     }
     qpuSparklesRef.current = sparkles;
 
-    const qpuLight = new THREE.PointLight(0xa855f7, 3.6, 2.0);
-    qpuLight.position.set(0, -1.30, 0.12);
+    const qpuLight = new THREE.PointLight(0x00f5ff, 3.5, 2.5);
+    qpuLight.position.set(0, -1.36, 0.165);
     qpuLight.visible = false;
     signalGroup.add(qpuLight);
     qpuLightRef.current = qpuLight;
 
-    // Window Resize
-    const onResize = () => {
-      if (!mountEl || !renderer || !camera) return;
-      camera.aspect = mountEl.clientWidth / mountEl.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(mountEl.clientWidth, mountEl.clientHeight);
-    };
-    const ro = new ResizeObserver(onResize);
-    ro.observe(mountEl);
-
-    // Raycasting for interactive hover and click
+    // Raycasting Interaction with Touch Drag Guard
     const raycaster = new THREE.Raycaster();
-    const mouse = new THREE.Vector2();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
 
-    const getIntersectedMeta = (event: MouseEvent): { meta: MeshMeta; obj: THREE.Object3D } | null => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObjects(root.children, true);
-      for (const hit of hits) {
-        let cur: THREE.Object3D | null = hit.object;
-        while (cur && cur !== root) {
-          const meta = (cur as unknown as Record<string, unknown>)[META_KEY] as MeshMeta | undefined;
-          if (meta && cur.visible) return { meta, obj: cur };
-          cur = cur.parent;
-        }
-      }
-      return null;
+    const onPointerDown = (e: PointerEvent) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
     };
 
-    const onPointerMove = (e: MouseEvent) => {
-      const found = getIntersectedMeta(e);
-      if (found) {
-        renderer.domElement.style.cursor = "pointer";
-        const canonicalId = COMPONENT_ALIASES[found.meta.componentId] ?? found.meta.componentId;
-        const comp = HARDWARE_COMPONENTS.find((c) => c.id === canonicalId);
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObjects(root.children, true);
+      const valid = intersects.find((hit) => {
+        const meta = (hit.object as unknown as Record<string, unknown>)[META_KEY] as MeshMeta | undefined;
+        return meta && hit.object.visible;
+      });
+
+      if (valid) {
+        const meta = (valid.object as unknown as Record<string, unknown>)[META_KEY] as MeshMeta;
+        const comp = HARDWARE_COMPONENTS.find(
+          (c) => c.id === (COMPONENT_ALIASES[meta.componentId] ?? meta.componentId)
+        );
         onHover({
-          x: e.clientX + 14,
-          y: e.clientY - 10,
-          name: comp ? comp.name : found.obj.name,
+          x: e.clientX,
+          y: e.clientY,
+          name: comp ? comp.name : valid.object.name,
           temp: comp?.temperature,
         });
       } else {
-        renderer.domElement.style.cursor = "default";
         onHover(null);
       }
     };
 
-    const onPointerOut = () => {
-      renderer.domElement.style.cursor = "default";
-      onHover(null);
-    };
+    const onPointerOut = () => onHover(null);
 
     const onPointerClick = (e: MouseEvent) => {
-      const found = getIntersectedMeta(e);
-      if (found) {
-        const canonicalId = COMPONENT_ALIASES[found.meta.componentId] ?? found.meta.componentId;
-        onSelectComponent(canonicalId);
+      // If user was dragging to orbit/rotate on touchscreen, suppress click selection
+      const dragDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dragDist > 10) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObjects(root.children, true);
+      const valid = intersects.find((hit) => {
+        const meta = (hit.object as unknown as Record<string, unknown>)[META_KEY] as MeshMeta | undefined;
+        return meta && hit.object.visible;
+      });
+
+      if (valid) {
+        const meta = (valid.object as unknown as Record<string, unknown>)[META_KEY] as MeshMeta;
+        const canonical = COMPONENT_ALIASES[meta.componentId] ?? meta.componentId;
+        onSelectComponent(canonical);
       }
     };
 
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerout", onPointerOut);
     renderer.domElement.addEventListener("click", onPointerClick);
 
-    // ── Animation Loop ──
+    // Resize Observer with responsive mobile FOV
+    const ro = new ResizeObserver(() => {
+      if (!mountEl) return;
+      const w = mountEl.clientWidth;
+      const h = mountEl.clientHeight;
+      camera.aspect = w / h;
+      if (w < 768 && w < h) {
+        camera.fov = 52;
+      } else {
+        camera.fov = 46;
+      }
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+    ro.observe(mountEl);
+
+    // Animation Loop
     let frame = 0;
     function animate() {
       rafRef.current = requestAnimationFrame(animate);
       frame++;
 
-      if (controls && controls.autoRotate !== autoRotate) {
-        controls.autoRotate = autoRotate;
-        controls.autoRotateSpeed = 0.65;
+      if (autoRotate && !camLerping.current) {
+        root.rotation.y += 0.003;
       }
 
-      const step = activeSignalStepRef.current;
-      const isTraceActive = step !== null;
-      const povMode = signalPovModeRef.current;
-
-      // Handle signal start/stop transitions
-      if (isTraceActive !== prevSignalActiveRef.current) {
-        prevSignalActiveRef.current = isTraceActive;
-        if (!isTraceActive) {
-          // Restore home POV when signal trace stops
-          camTargetPos.current.copy(HOME_POS);
-          camTargetLookAt.current.copy(HOME_LOOKAT);
-          camLerping.current = true;
-        }
-      }
-
-      // Continuous explosion update
-      const curExplode = explodeFactorRef.current;
-      const stageDeltas = stageExplosion(curExplode);
+      // Exploded View Interpolation
+      const currentExplode = explodeFactorRef.current;
+      const stageFactors = stageExplosion(currentExplode);
 
       root.traverse((obj) => {
         const meta = (obj as unknown as Record<string, unknown>)[META_KEY] as MeshMeta | undefined;
         if (!meta) return;
-        const groupFactor = stageDeltas[meta.componentId] ?? curExplode;
-        obj.position.lerpVectors(meta.assembledPos, meta.explodedPos, groupFactor);
+        const f = stageFactors[meta.componentId] ?? currentExplode;
+        obj.position.lerpVectors(meta.assembledPos, meta.explodedPos, f);
       });
 
-      // ── High-Rendering Signal Tracing & Dynamic POV Processing ──
+      // Signal Flow Telemetry & Chase Cam
+      const step = activeSignalStepRef.current;
       const progress = signalProgressRef.current;
-      const dlCurve = getDownlinkCurve(curExplode);
-      const ulCurve = getUplinkCurve(curExplode);
+      const povMode = signalPovModeRef.current;
+      const dlCurve = getDownlinkCurve(currentExplode);
+      const ulCurve = getUplinkCurve(currentExplode);
 
       if (step) {
-        let currentPulsePos = new THREE.Vector3(0, 0, 0);
+        if (!prevSignalActiveRef.current) {
+          prevSignalActiveRef.current = true;
+        }
 
         if (step.phase === "downlink") {
           const stepRanges: Record<string, [number, number]> = {
-            "step-1-awg": [0.0, 0.25],
-            "step-2-pre-cool": [0.25, 0.50],
-            "step-3-attenuation": [0.50, 0.78],
-            "step-4-qpu-arrival": [0.78, 1.0],
+            "step-1-room-temp": [0.0, 0.35],
+            "step-2-attenuation": [0.35, 0.70],
+            "step-3-cryo-filtering": [0.70, 1.0],
           };
           const [tStart, tEnd] = stepRanges[step.id] ?? [0, 1];
           const tGlobal = THREE.MathUtils.lerp(tStart, tEnd, progress);
           const p = dlCurve.getPointAt(Math.min(0.999, Math.max(0.001, tGlobal)));
-          currentPulsePos.copy(p);
 
-          // Pulse core & corona
           if (dlPulseRef.current) {
             dlPulseRef.current.visible = true;
             dlPulseRef.current.position.copy(p);
-            const breathe = 1.0 + Math.sin(frame * 0.25) * 0.15;
-            dlPulseRef.current.scale.setScalar(breathe);
           }
           if (dlCoronaRef.current) {
             dlCoronaRef.current.visible = true;
             dlCoronaRef.current.position.copy(p);
-            const coronaScale = 1.1 + Math.sin(frame * 0.18) * 0.20;
-            dlCoronaRef.current.scale.setScalar(coronaScale);
+            const s = 1.0 + Math.sin(frame * 0.25) * 0.25;
+            dlCoronaRef.current.scale.set(s, s, s);
           }
           if (dlLightRef.current) {
             dlLightRef.current.visible = true;
             dlLightRef.current.position.copy(p);
           }
 
-          // Trailing plasma comet wake
           dlTrailsRef.current.forEach((tr, idx) => {
             const lagT = Math.max(0.001, tGlobal - (idx + 1) * 0.016);
             tr.visible = true;
             tr.position.copy(dlCurve.getPointAt(lagT));
           });
 
-          // Electromagnetic wave rings
           dlShockwavesRef.current.forEach((ring, idx) => {
             const ringPhase = ((frame + idx * 20) % 40) / 40;
             const ringT = Math.max(0.001, tGlobal - ringPhase * 0.05);
@@ -1277,7 +1535,6 @@ export default function CryostatScene({
             (ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.7 - ringPhase * 0.7);
           });
 
-          // Hide interaction & uplink elements
           if (ulPulseRef.current) ulPulseRef.current.visible = false;
           if (ulCoronaRef.current) ulCoronaRef.current.visible = false;
           if (ulLightRef.current) ulLightRef.current.visible = false;
@@ -1287,26 +1544,19 @@ export default function CryostatScene({
           if (qpuLightRef.current) qpuLightRef.current.visible = false;
           qpuSparklesRef.current.forEach((sp) => (sp.visible = false));
 
-          // 🎬 Cinematic Chase POV during Downlink
           if (povMode === "chase") {
             camTargetLookAt.current.lerp(p, 0.08);
             if (tGlobal < 0.22) {
-              // High-angle entrance looking into Room Temp Flange
               camTargetPos.current.set(p.x + 1.8, p.y + 0.65, p.z + 2.2);
             } else if (tGlobal < 0.75) {
-              // Mid-height gliding chase angle through 50K & 4K plates
               camTargetPos.current.set(p.x + 1.45, p.y + 0.35, p.z + 1.85);
             } else {
-              // Smooth swoop down into close hero angle at QPU
               camTargetPos.current.set(p.x + 0.90, p.y + 0.18, p.z + 1.30);
             }
             camLerping.current = true;
           }
 
         } else if (step.phase === "interaction") {
-          currentPulsePos.set(0, -1.34, 0.09);
-
-          // Climax: Holographic quantum state transition at <10 mK QPU chip
           if (qpuRingRef.current) {
             qpuRingRef.current.visible = true;
             const s1 = 1.0 + Math.sin(frame * 0.16) * 0.35;
@@ -1324,12 +1574,11 @@ export default function CryostatScene({
             qpuLightRef.current.intensity = 3.2 + Math.sin(frame * 0.2) * 1.0;
           }
 
-          // Sparkling excitation particles
           qpuSparklesRef.current.forEach((sp, k) => {
             sp.visible = true;
             const angle = (k / 12) * Math.PI * 2 + frame * 0.04;
             const rad = 0.08 + Math.sin(frame * 0.15 + k) * 0.05;
-            sp.position.set(Math.cos(angle) * rad, -1.34 + Math.sin(frame * 0.2 + k) * 0.02, 0.09 + Math.sin(angle) * rad);
+            sp.position.set(Math.cos(angle) * rad, -1.36 + Math.sin(frame * 0.2 + k) * 0.02, 0.16 + Math.sin(angle) * rad);
           });
 
           if (dlPulseRef.current) dlPulseRef.current.visible = false;
@@ -1342,10 +1591,9 @@ export default function CryostatScene({
           if (ulLightRef.current) ulLightRef.current.visible = false;
           ulTrailsRef.current.forEach((tr) => (tr.visible = false));
 
-          // 🎬 Intimate Macro Hero Angle facing the QPU chip
           if (povMode === "chase") {
-            camTargetLookAt.current.set(0, -1.34, 0.09);
-            camTargetPos.current.set(0.78, -1.26, 1.15);
+            camTargetLookAt.current.set(0, -1.36, 0.16);
+            camTargetPos.current.set(0.75, -1.28, 1.15);
             camLerping.current = true;
           }
 
@@ -1358,9 +1606,7 @@ export default function CryostatScene({
           const [tStart, tEnd] = stepRanges[step.id] ?? [0, 1];
           const tGlobal = THREE.MathUtils.lerp(tStart, tEnd, progress);
           const p = ulCurve.getPointAt(Math.min(0.999, Math.max(0.001, tGlobal)));
-          currentPulsePos.copy(p);
 
-          // HEMT Amplification event (at 4K stage tGlobal > 0.45)
           const isAmplified = tGlobal >= 0.40;
           const ampFactor = isAmplified ? 1.6 : 0.85;
 
@@ -1397,31 +1643,13 @@ export default function CryostatScene({
           if (qpuLightRef.current) qpuLightRef.current.visible = false;
           qpuSparklesRef.current.forEach((sp) => (sp.visible = false));
 
-          // 🎬 Ascending Chase POV tracking the golden amplified readout beam
           if (povMode === "chase") {
             camTargetLookAt.current.lerp(p, 0.075);
             camTargetPos.current.set(p.x + 1.35, p.y + 0.38, p.z + 1.75);
             camLerping.current = true;
           }
         }
-
-        // Alternative POV modes
-        if (povMode === "hero") {
-          camTargetLookAt.current.set(0, 0.50, 0);
-          camTargetPos.current.set(2.8, -0.2, 4.4);
-          camLerping.current = true;
-        } else if (povMode === "macro") {
-          const comp = HARDWARE_COMPONENTS.find((c) => c.id === step.componentId);
-          if (comp) {
-            const [tx, ty, tz] = comp.cameraTarget.position;
-            const d = comp.cameraTarget.distance;
-            camTargetLookAt.current.set(tx, ty, tz);
-            camTargetPos.current.set(tx + d * 0.55, ty + d * 0.28, tz + d * 0.82);
-            camLerping.current = true;
-          }
-        }
       } else {
-        // No active signal trace: hide all signal visuals
         if (dlPulseRef.current) dlPulseRef.current.visible = false;
         if (dlCoronaRef.current) dlCoronaRef.current.visible = false;
         if (dlLightRef.current) dlLightRef.current.visible = false;
@@ -1437,12 +1665,30 @@ export default function CryostatScene({
         qpuSparklesRef.current.forEach((sp) => (sp.visible = false));
       }
 
+      // Smooth animated shield elevator movement (opening/closing)
+      const targetShieldY = shieldsOpenRef.current ? -5.0 : 0.0;
+      shieldYRef.current += (targetShieldY - shieldYRef.current) * 0.08;
+      if (shieldGroupRef.current) {
+        shieldGroupRef.current.position.y = shieldYRef.current;
+
+        const fullCan = shieldGroupRef.current.getObjectByName("OuterVacuumCan");
+        const cutawayCan = shieldGroupRef.current.getObjectByName("OuterVacuumCanCutaway");
+        if (fullCan && cutawayCan) {
+          if (shieldModeRef.current === "cutaway") {
+            fullCan.visible = false;
+            cutawayCan.visible = true;
+          } else {
+            fullCan.visible = true;
+            cutawayCan.visible = false;
+          }
+        }
+      }
+
       controls.update();
 
-      // Smooth camera interpolation
       if (camLerping.current && povMode !== "free") {
-        camera.position.lerp(camTargetPos.current, 0.055);
-        controls.target.lerp(camTargetLookAt.current, 0.055);
+        camera.position.lerp(camTargetPos.current, 0.065);
+        controls.target.lerp(camTargetLookAt.current, 0.065);
         if (
           camera.position.distanceTo(camTargetPos.current) < 0.012 &&
           controls.target.distanceTo(camTargetLookAt.current) < 0.012
@@ -1459,6 +1705,7 @@ export default function CryostatScene({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       ro.disconnect();
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerout", onPointerOut);
       renderer.domElement.removeEventListener("click", onPointerClick);
@@ -1471,7 +1718,74 @@ export default function CryostatScene({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* ── Update: Selected Component Blue Highlight (Bluefors style) ── */
+  /* ── Camera Preset Updates ───────────────────────────────── */
+  useEffect(() => {
+    const target = PRESET_VECTORS[cameraPreset] ?? PRESET_VECTORS.home;
+    camTargetPos.current.copy(target.pos);
+    camTargetLookAt.current.copy(target.target);
+    camLerping.current = true;
+  }, [cameraPreset]);
+
+  /* ── Component Inspection Zoom Trigger ───────────────────── */
+  useEffect(() => {
+    if (!selectedId || inspectTrigger === 0) return;
+    const canonical = COMPONENT_ALIASES[selectedId] ?? selectedId;
+    const comp = HARDWARE_COMPONENTS.find((c) => c.id === canonical);
+    if (!comp) return;
+
+    const [tx, ty, tz] = comp.cameraTarget.position;
+    const d = comp.cameraTarget.distance * 0.70;
+
+    camTargetLookAt.current.set(tx, ty, tz);
+    camTargetPos.current.set(tx + d * 0.48, ty + d * 0.22, tz + d * 0.78);
+    camLerping.current = true;
+  }, [selectedId, inspectTrigger]);
+
+  /* ── Dynamic Render Mode Updates ─────────────────────────── */
+  useEffect(() => {
+    if (!rendererRef.current) return;
+    if (renderMode === "presentation") {
+      rendererRef.current.toneMappingExposure = 1.15;
+      if (ambLightRef.current) ambLightRef.current.intensity = 0.30;
+      if (keyLightRef.current) keyLightRef.current.intensity = 3.4;
+      if (rimLightRef.current) rimLightRef.current.intensity = 2.8;
+    } else if (renderMode === "engineering") {
+      rendererRef.current.toneMappingExposure = 1.30;
+      if (ambLightRef.current) ambLightRef.current.intensity = 0.55;
+      if (keyLightRef.current) keyLightRef.current.intensity = 3.8;
+      if (rimLightRef.current) rimLightRef.current.intensity = 3.2;
+    } else if (renderMode === "inspection") {
+      rendererRef.current.toneMappingExposure = 1.20;
+      if (ambLightRef.current) ambLightRef.current.intensity = 0.18;
+      if (keyLightRef.current) keyLightRef.current.intensity = 4.4;
+      if (rimLightRef.current) rimLightRef.current.intensity = 3.8;
+    }
+  }, [renderMode]);
+
+  /* ── Shield Mode & Enclosure Visibility ──────────────────── */
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    const shieldGroup = (root.getObjectByName("ShieldGroup") as THREE.Group) || null;
+    shieldGroupRef.current = shieldGroup;
+
+    if (shieldGroup) {
+      const fullCan = shieldGroup.getObjectByName("OuterVacuumCan");
+      const cutawayCan = shieldGroup.getObjectByName("OuterVacuumCanCutaway");
+      if (fullCan && cutawayCan) {
+        if (shieldMode === "cutaway") {
+          fullCan.visible = false;
+          cutawayCan.visible = true;
+        } else {
+          fullCan.visible = true;
+          cutawayCan.visible = false;
+        }
+      }
+    }
+  }, [shieldMode, shieldsOpen]);
+
+  /* ── Selection Highlight Updates ─────────────────────────── */
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -1492,12 +1806,12 @@ export default function CryostatScene({
       if (isSelected) {
         if (canonicalMetaId === "vacuum-enclosure-and-radiation-shields") {
           if (mesh.name === "OuterVacuumCan") {
-            mesh.material = MAT.blueforsSelectedTranslucent;
+            mesh.material = MAT.selectedBlueGlass;
           } else if (origMat) {
             mesh.material = origMat;
           }
         } else {
-          mesh.material = MAT.blueforsSelected;
+          mesh.material = MAT.selectedBlue;
         }
       } else if (origMat) {
         mesh.material = origMat;
@@ -1505,7 +1819,7 @@ export default function CryostatScene({
     });
   }, [selectedId]);
 
-  /* ── Update: visibility + isolation ──────────────────────── */
+  /* ── Component Isolation & Visibility ─────────────────────── */
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -1530,28 +1844,25 @@ export default function CryostatScene({
   useEffect(() => {
     if (!cameraRef.current || !controlsRef.current) return;
 
-    // Deselect → return home
     if (!selectedId) {
-      camTargetLookAt.current.copy(HOME_LOOKAT);
-      camTargetPos.current.copy(HOME_POS);
+      camTargetLookAt.current.copy(PRESET_VECTORS.home.target);
+      camTargetPos.current.copy(PRESET_VECTORS.home.pos);
       camLerping.current = true;
       return;
     }
 
     const canonical = COMPONENT_ALIASES[selectedId] ?? selectedId;
 
-    // Direct match for https://ldsl-system.bluefors.com/room-temperature-flange
     if (canonical === "room-temperature-flange") {
-      camTargetLookAt.current.copy(RT_FLANGE_LOOKAT);
-      camTargetPos.current.copy(RT_FLANGE_POS);
+      camTargetLookAt.current.set(0, 2.75, 0);
+      camTargetPos.current.set(1.1, 3.8, 2.0);
       camLerping.current = true;
       return;
     }
 
-    // Vacuum can selection → show full outer shell from home angle
     if (canonical === "vacuum-enclosure-and-radiation-shields") {
-      camTargetLookAt.current.set(0, 0.55, 0);
-      camTargetPos.current.set(2.2, 1.0, 5.5);
+      camTargetLookAt.current.set(0, 0.45, 0);
+      camTargetPos.current.set(2.0, 0.9, 5.2);
       camLerping.current = true;
       return;
     }
@@ -1562,7 +1873,6 @@ export default function CryostatScene({
     const [tx, ty, tz] = comp.cameraTarget.position;
     const d = comp.cameraTarget.distance;
 
-    // Position camera with front-right angle to view cutaway interior
     camTargetLookAt.current.set(tx, ty, tz);
     camTargetPos.current.set(tx + d * 0.55, ty + d * 0.28, tz + d * 0.82);
     camLerping.current = true;

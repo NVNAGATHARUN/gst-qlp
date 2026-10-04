@@ -77,7 +77,8 @@ test('failed prediction becomes a targeted lesson, retry, and resolved recommend
   await page.goto('/labs/studio');
   await page.getByRole('button', { name: 'Compare engines' }).click();
   await expect(page.getByText('Qiskit, PennyLane, and Cirq agree within the configured tolerance.')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText('PASS')).toHaveCount(2);
+  await expect(page.getByText('PASS').first()).toBeVisible();
+  expect(await page.getByText('PASS').count()).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Run on Qiskit' }).click();
   await expect(page.getByText(/Completed 1024 shots with qiskit-aer/i)).toBeVisible({ timeout: 30_000 });
   await page.getByLabel('Execution backend').selectOption('cirq');

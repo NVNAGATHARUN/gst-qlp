@@ -35,25 +35,66 @@ class WhatChangedResponse(BaseModel):
 
 
 def format_statevector_readable(sv: List[Any]) -> str:
-    """Formats a statevector into human-readable ket notation."""
+    """Formats a statevector into phase-accurate human-readable ket notation.
+
+    Preserves relative phase information so that states differing only in phase
+    (e.g. |+⟩ = (|0⟩+|1⟩)/√2 vs |−⟩ = (|0⟩−|1⟩)/√2) are rendered distinctly.
+    Common exact phases are shown symbolically; arbitrary phases use e^{iθ} notation.
+    """
     if not sv:
         return "|0...0⟩"
-    terms = []
+
+    # --- helpers ---
+    def _amplitude(item: Any) -> complex:
+        if hasattr(item, "real") and hasattr(item, "imag"):
+            return complex(float(item.real), float(item.imag))
+        if hasattr(item, "magnitude"):
+            return complex(float(item.magnitude), 0.0)
+        return complex(0.0, 0.0)
+
+    def _phase_prefix(amp: complex) -> str:
+        """Return a sign/phase prefix string for a complex amplitude."""
+        angle = float(np.angle(amp))  # radians in (-π, π]
+        if abs(angle) < 0.05:
+            return ""
+        if abs(angle - np.pi) < 0.05 or abs(angle + np.pi) < 0.05:
+            return "-"
+        if abs(angle - np.pi / 2) < 0.05:
+            return "i·"
+        if abs(angle + np.pi / 2) < 0.05:
+            return "-i·"
+        # Generic phase — show angle in degrees
+        deg = round(np.degrees(angle), 1)
+        return f"e^{{i·{deg}°}}·"
+
+    def _mag_coef(mag: float) -> str:
+        if abs(mag - 1.0) < 0.02:
+            return ""
+        if abs(mag - 0.7071) < 0.02:
+            return "1/√2·"
+        if abs(mag - 0.5) < 0.02:
+            return "1/2·"
+        return f"{mag:.3f}·"
+
+    terms: List[str] = []
     for item in sv:
-        mag = item.magnitude if hasattr(item, "magnitude") else abs(complex(item.real, item.imag))
-        if mag > 0.01:
-            basis = item.basis if hasattr(item, "basis") else "0"
-            if abs(mag - 0.7071) < 0.02:
-                coef = "1/√2"
-            elif abs(mag - 1.0) < 0.02:
-                coef = ""
-            elif abs(mag - 0.5) < 0.02:
-                coef = "1/2"
-            else:
-                coef = f"{mag:.2f}"
-            
-            terms.append(f"{coef}|{basis}⟩")
-    return " + ".join(terms) if terms else "|0...0⟩"
+        amp = _amplitude(item)
+        mag = abs(amp)
+        if mag < 0.01:
+            continue
+        basis = item.basis if hasattr(item, "basis") else "0"
+        phase_str = _phase_prefix(amp)
+        mag_str = _mag_coef(mag)
+        coef = (phase_str + mag_str).rstrip("·") or ""
+        terms.append(f"{coef}|{basis}⟩" if coef else f"|{basis}⟩")
+
+    if not terms:
+        return "|0...0⟩"
+
+    # Join: use " + " but replace "+ -" with " - " for readability
+    result = " + ".join(terms)
+    result = result.replace("+ -", "- ")
+    return result
 
 
 def compute_fidelity(resA: Any, resB: Any, circuitA: CircuitIR, circuitB: CircuitIR) -> float:
@@ -153,16 +194,18 @@ def generate_socratic_explanation(
 
     # 4. Identity / Exact equivalence
     if fidelity > 0.9999 and len(diff_items) == 0:
-        return "Both circuits are topologically and unitarily identical. State fidelity is 100%."
+        return "Both circuits are topologically and unitarily identical. F(ψ_A, ψ_B) = 100%."
     elif fidelity > 0.9999 and len(diff_items) > 0:
         return (
             f"Although {len(diff_items)} gate modification(s) occurred, the overall unitary operation "
-            "is mathematically equivalent (up to a global phase). State fidelity remains 100%."
+            "is mathematically equivalent (up to a global phase). F(ψ_A, ψ_B) remains 100%."
         )
 
-    # 5. General multi-gate evolution with quantitative state fidelity analysis
+    # 5. General multi-gate evolution
     return (
-        f"Circuit modifications resulted in a state fidelity of {fidelity * 100:.1f}%. "
+        f"Circuit modifications resulted in F(ψ_A, ψ_B) = {fidelity * 100:.1f}% "
+        f"(exact quantum state fidelity |⟨ψ_A|ψ_B⟩|² when statevectors available, "
+        f"otherwise Bhattacharyya distribution overlap). "
         f"{len(diff_items)} gate operation(s) shifted the interference amplitudes across the computational basis."
     )
 

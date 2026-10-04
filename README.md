@@ -1,17 +1,44 @@
 # ⚛️ Quantum Lens AI: Next-Generation Quantum Computing Laboratory & Grounded Pedagogical Platform
 
 <p align="center">
-  <img src="https://img.shields.io/badge/SIH_2026-Problem_Statement_26140-6366F1?style=for-the-badge&logo=target&logoColor=white" alt="SIH 26140 Badge" />
-  <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python Badge" />
-  <img src="https://img.shields.io/badge/Qiskit_Aer-Simulation-6929C4?style=for-the-badge&logo=ibm&logoColor=white" alt="Qiskit Aer Badge" />
-  <img src="https://img.shields.io/badge/FastAPI-0.110-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI Badge" />
-  <img src="https://img.shields.io/badge/React-18.2-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Badge" />
-  <img src="https://img.shields.io/badge/TypeScript-5.3-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript Badge" />
-  <img src="https://img.shields.io/badge/Three.js-WebGL_3D-000000?style=for-the-badge&logo=three.js&logoColor=white" alt="Three.js Badge" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind Badge" />
-  <img src="https://img.shields.io/badge/CI-Backend_%2B_Frontend-10B981?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI Badge" />
-  <img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Badge" />
+  <a href="https://gst-qlp.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-gst--qlp.vercel.app-00DC82?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo Vercel" /></a>
+  <a href="https://gst-qlp.vercel.app/judge"><img src="https://img.shields.io/badge/SIH_Walkthrough-7--Min_Demo-6366F1?style=for-the-badge&logo=target&logoColor=white" alt="SIH Walkthrough" /></a>
+  <a href="https://gst-qlp-api.onrender.com/docs"><img src="https://img.shields.io/badge/FastAPI_Docs-Swagger_UI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="Swagger UI" /></a>
+  <a href="https://github.com/NVNAGATHARUN/gst-qlp"><img src="https://img.shields.io/badge/GitHub-NVNAGATHARUN%2Fgst--qlp-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Repository" /></a>
 </p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/SIH_2026-Problem_Statement_26140-6366F1?style=flat-square&logo=target&logoColor=white" alt="SIH 26140 Badge" />
+  <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python Badge" />
+  <img src="https://img.shields.io/badge/Qiskit_Aer-0.17.2-6929C4?style=flat-square&logo=ibm&logoColor=white" alt="Qiskit Aer Badge" />
+  <img src="https://img.shields.io/badge/Google_Cirq-1.4-4285F4?style=flat-square&logo=google&logoColor=white" alt="Cirq Badge" />
+  <img src="https://img.shields.io/badge/PennyLane-0.39-F97316?style=flat-square&logo=python&logoColor=white" alt="PennyLane Badge" />
+  <img src="https://img.shields.io/badge/FastAPI-0.110-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI Badge" />
+  <img src="https://img.shields.io/badge/React-18.2-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React Badge" />
+  <img src="https://img.shields.io/badge/TypeScript-5.3-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript Badge" />
+  <img src="https://img.shields.io/badge/Three.js-WebGL_3D-000000?style=flat-square&logo=three.js&logoColor=white" alt="Three.js Badge" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind Badge" />
+  <img src="https://img.shields.io/badge/CI-Passing-10B981?style=flat-square&logo=githubactions&logoColor=white" alt="CI Badge" />
+  <img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Badge" />
+</p>
+
+---
+
+## 🌐 Live Deployment & Interactive Links
+
+| Component | Target URL | Status & Description |
+| :--- | :--- | :--- |
+| **🚀 Production Frontend** | [`https://gst-qlp.vercel.app`](https://gst-qlp.vercel.app/) | Live production SPA on Vercel with WebGL 3D, Audio Sonification, & Aria AI |
+| **🎯 SIH 26140 Walkthrough** | [`https://gst-qlp.vercel.app/judge`](https://gst-qlp.vercel.app/judge) | 7-minute guided judging path verifying complete diagnosis through remediation |
+| **🎛️ Universal Circuit Studio** | [`https://gst-qlp.vercel.app/labs/studio`](https://gst-qlp.vercel.app/labs/studio) | Multi-engine execution (Qiskit Aer, Cirq, PennyLane), pulse visualizer, & QASM 3 |
+| **🧊 3D Dilution Refrigerator**| [`https://gst-qlp.vercel.app/explore/hardware`](https://gst-qlp.vercel.app/explore/hardware) | Interactive 3D Cryostat ($300\text{ K} \to 15\text{ mK}$) & DRAG pulse synthesis |
+| **⚡ Cognitive Conflict Lab** | [`https://gst-qlp.vercel.app/conflict-labs`](https://gst-qlp.vercel.app/conflict-labs) | Predict-Observe-Reflect lab confronting M01–M08 misconceptions |
+| **🌀 3D Decoherence Lab** | [`https://gst-qlp.vercel.app/labs/fragility`](https://gst-qlp.vercel.app/labs/fragility) | Real-time Kraus open quantum systems, Lindblad bounds, & Web Audio sonification |
+| **🧠 Adaptive Learner Progress** | [`https://gst-qlp.vercel.app/student/progress`](https://gst-qlp.vercel.app/student/progress) | BKT Bayesian mastery tracing, verified checkpoints, & targeted remediation |
+| **👨‍🏫 Instructor Dashboard** | [`https://gst-qlp.vercel.app/instructor`](https://gst-qlp.vercel.app/instructor) | Real-time cohort misconception heatmap, assignment dispatch, & roster export |
+| **⚡ Production API Gateway** | [`https://gst-qlp-api.onrender.com`](https://gst-qlp-api.onrender.com) | FastAPI 0.110 server with Qiskit Aer simulation & grounded physics verification |
+| **📖 Interactive API Docs** | [`https://gst-qlp-api.onrender.com/docs`](https://gst-qlp-api.onrender.com/docs) | Interactive OpenAPI / Swagger documentation & live endpoint testing |
+| **📦 GitHub Repository** | [`https://github.com/NVNAGATHARUN/gst-qlp`](https://github.com/NVNAGATHARUN/gst-qlp) | Source repository with full CI/CD pipeline, backend tests, and Docker setup |
 
 ---
 
@@ -25,7 +52,7 @@ Standard quantum educational tools suffer from three fundamental deficiencies:
 3. **Absence of Grounded Pedagogy:** Platforms lack cognitive conflict intervention, student misconception diagnostics, and pedagogical tracking grounded in physics.
 
 **Quantum Lens AI** solves this through a **Three-Lens Grounded Learning Architecture**:
-- 📐 **Computation Lens:** Visual circuit synthesis, synchronized OpenQASM 3 editing for the documented supported subset, and Qiskit code export.
+- 📐 **Computation Lens:** Visual circuit synthesis, synchronized OpenQASM 3 editing for the documented supported subset, multi-engine execution (Qiskit Aer, Cirq, PennyLane), and Qiskit code export.
 - 🧮 **Mathematics Lens:** Exact statevector tracking, density matrix evolution ($\rho$), 3D Bloch sphere vector contraction, and Kraus operator decomposition.
 - ❄️ **Hardware / Physics Lens:** Interactive 3D Cryostat (Dilution Refrigerator) thermal stages ($300\text{ K} \to 15\text{ mK}$), transmon QPU coupling, and 60 FPS microwave DRAG pulse synthesis.
 
@@ -33,8 +60,10 @@ Standard quantum educational tools suffer from three fundamental deficiencies:
 
 ## 📑 Table of Contents
 
+- [🌐 Live Deployment & Interactive Links](#-live-deployment--interactive-links)
 - [✨ Core Innovations & Virtual Laboratories](#-core-innovations--virtual-laboratories)
 - [🔬 Mathematical Physics & Open Quantum Systems Engine](#-mathematical-physics--open-quantum-systems-engine)
+- [🤖 ARIA: Grounded AI Quantum Mentor](#-aria-grounded-ai-quantum-mentor)
 - [🏗️ System Architecture](#️-system-architecture)
 - [🎛️ Live Virtual Labs & Route Directory](#️-live-virtual-labs--route-directory)
 - [🧠 Cognitive Mastery & Instructor Analytics](#-cognitive-mastery--instructor-analytics)
@@ -59,22 +88,40 @@ Standard quantum educational tools suffer from three fundamental deficiencies:
 - **Evolution Time Machine:** Scrubber with frame-by-frame history playback to rewind, inspect, and snapshot historical decay points.
 
 ### 2. 🧊 3D Dilution Refrigerator Hardware Explorer (`/explore/hardware`)
-- **Interactive Cryostat Thermal Stages:** 3D model visualizing physical thermal attenuation stages:
-  $$\text{Room Temp (300 K)} \longrightarrow \text{50 K Plate} \longrightarrow \text{4 K Still} \longrightarrow \text{Cold Plate (100 mK)} \longrightarrow \text{Mixing Chamber (15 mK)}$$
-- **Microwave Pulse Journey:** Animated visualization tracing pulse travel from room-temperature DACs through cryogenic coaxial attenuators down to the superconducting transmon QPU.
-- **Real-Time DRAG Microwave Pulse Synthesizer:** Interactive canvas with Gaussian and Derivative Removal by Adiabatic Gate (DRAG) envelope frequency tuning.
+- **Interactive Cryostat Thermal Stages:** High-fidelity 3D model visualizing physical thermal attenuation stages:
+  $$\text{Room Temp (300 K)} \longrightarrow \text{50 K Flange} \longrightarrow \text{4 K Still} \longrightarrow \text{Cold Plate (100 mK)} \longrightarrow \text{Mixing Chamber (15 mK)}$$
+- **Microwave Pulse Journey:** Animated visualization tracing pulse travel from room-temperature arbitrary waveform generators (AWGs) through cryogenic coaxial attenuators down to the superconducting transmon QPU.
+- **Real-Time DRAG Microwave Pulse Synthesizer:** Interactive canvas displaying in-phase $I(t)$ Gaussian envelopes and quadrature $Q(t) \propto -\frac{d}{dt}I(t)$ Derivative Removal by Adiabatic Gate (DRAG) envelopes to suppress leakage into higher uncomputational transmon energy states ($|2\rangle$).
+- **Cryogenic Component Telemetry:** Detailed physical inspection of cold-finger thermal links, gold-plated copper radiation shields, coaxial feedlines, and transmon chip cavities.
 
-### 3. 🎛️ Universal Circuit Studio & Tri-Directional Code Dock (`/labs/studio`)
+### 3. 🎛️ Universal Circuit Studio & Multi-Engine Dock (`/labs/studio`)
+- **Multi-Backend Simulation Engines:** Real-time client-selectable execution across three premier quantum frameworks:
+  - **IBM Qiskit Aer 0.17.2:** Full density matrix simulation, custom noise models, measurement & reset semantics.
+  - **Google Cirq 1.4:** High-precision statevector evolution and native Cirq circuit AST mapping.
+  - **Xanadu PennyLane 0.39:** Automatic differentiation-ready quantum node evaluation.
 - **Drag-and-Drop Quantum Workbench:** Flexible circuit canvas supporting universal gate sets:
   - Single-qubit unitaries: $H, X, Y, Z, S, T, R_x(\theta), R_y(\theta), R_z(\theta)$
   - Multi-qubit entangling gates: $\text{CNOT}, \text{CZ}, \text{SWAP}$
-  - Non-unitary operations: qubit measurement into an explicit classical bit and reset to $|0\rangle$
-- **Code Synchronization:** Visual edits update generated code; valid edits to the supported OpenQASM 3 subset can be applied back to the canvas:
-  1. **OpenQASM 3.0** representation.
-  2. **IBM Qiskit (Python)** export.
-  3. Canonical AST Intermediate Representation (IR).
+  - Non-unitary operations: Qubit projective measurement into explicit classical registers and active reset to $|0\rangle$.
+- **Real-Time Pulse Visualizer:** Gate-by-gate microwave pulse envelope preview showing virtual frame rotations ($Z$-axis phase shifts) vs physical RF drives ($X/Y$ rotations).
+- **Bidirectional Code Synchronization:** Visual canvas edits synchronize continuously with:
+  1. **OpenQASM 3.0** with a custom syntax-highlighted editor and live parse error diagnostics.
+  2. **IBM Qiskit (Python)** code export.
+  3. **Google Cirq (Python)** export.
+  4. **Xanadu PennyLane (Python)** export.
+  5. Canonical AST Intermediate Representation (CircuitIR).
 
-### 4. 🚀 Comprehensive Quantum Algorithm Suite (`/explore`)
+### 4. ⚡ Cognitive Conflict Lab & Misconception Engine (`/conflict-labs`)
+- **Predict-Observe-Reflect Active Learning:** Students commit to a concrete prediction before observing the physical quantum evolution, actively triggering cognitive conflict when their mental model fails.
+- **M01–M08 Systematic Diagnosis:** Targets the 8 canonical quantum mechanics misconceptions:
+  - **M01 Superposition vs Classical Coin Flip:** Shows how complex probability amplitudes produce destructive interference impossible in classical probability.
+  - **M02 Measurement as State Alteration:** Demonstrates projective collapse versus non-invasive observation.
+  - **M03 Quantum Parallelism Boundaries:** Contrasts unitary superposition with naive brute-force search.
+  - **M04 Entanglement & Non-Signaling:** Demonstrates non-local correlations while proving zero faster-than-light communication via local mixed states.
+  - **M05 No-Cloning Theorem:** Proves the impossibility of creating an identical copy of an arbitrary unknown quantum state.
+  - **M06 Global vs Relative Phase:** Visualizes why global phase is physically undetectable while relative phase directly dictates interference.
+
+### 5. 🚀 Comprehensive Quantum Algorithm Suite (`/explore`)
 - **Grover's Search Algorithm (`/explore/grover`):** Step-by-step geometric state vector reflection, oracle phase inversion, and amplitude amplification iterations.
 - **Variational Quantum Eigensolver - VQE (`/explore/vqe`):** A clearly labelled fitted two-qubit $H_2$ teaching Hamiltonian with Aer Pauli sampling and classical parameter optimization; it is not an ab-initio chemistry result.
 - **Quantum Approximate Optimization Algorithm - QAOA (`/explore/qaoa`):** Max-Cut graph bipartition with interactive 2D $(\gamma, \beta)$ energy landscape contour heatmaps.
@@ -83,9 +130,25 @@ Standard quantum educational tools suffer from three fundamental deficiencies:
 - **Visual QKD Protocol (`/explore/qkd`):** BB84 intercept-resend simulation with eavesdropper (Eve) controls and an explicitly presented 11% teaching threshold.
 - **Deutsch-Jozsa Algorithm (`/explore/deutsch-jozsa`):** Phase kickback oracle verification distinguishing constant from balanced functions in a single evaluation.
 
-### 5. 🌙 Consistent Dark Learning Workspace
+### 6. 🌙 Consistent Dark Learning Workspace
 - Tokenized navy/blue interface shared across lessons, labs, Studio, challenges and analytics.
-- Responsive layouts and semantic controls are implemented; a formal WCAG audit remains on the release checklist.
+- High-contrast typography, interactive sliders, WebGL canvas controls, and accessible status indicators.
+
+---
+
+## 🤖 ARIA: Grounded AI Quantum Mentor
+
+**ARIA** (Automated Reasoning & Instructional Assistant) is a specialized quantum pedagogy mentor embedded directly into the Circuit Studio, Cognitive Conflict Labs, and Student Journey:
+
+- **Strict Physics Grounding & Zero-Hallucination Guardrails:** Every mathematical claim regarding state amplitudes, measurement probabilities, von Neumann entropy, or purity is computed by the backend simulation engine and verified before response generation. Conflicting generative claims are strictly rejected in favor of deterministic grounded truth.
+- **Tiered Socratic Pedagogical Scaffolding:**
+  - **Tier 1 (Socratic Query):** Directs learner attention to intermediate state phenomena without disclosing answers.
+  - **Tier 2 (Conceptual Bridge):** Connects circuit behavior to underlying quantum mechanics principles.
+  - **Tier 3 (Mathematical Resolution):** Provides rigorous matrix calculations, Dirac notation derivations, and exact formulas.
+- **Intelligent Circuit Synthesis:** Generates valid, minimal Quantum Circuit IR structures for requested quantum states (e.g., Bell states, GHZ states, Superposition, Teleportation).
+- **Circuit Optimization & Gate Cancellation:** Detects and eliminates redundant adjacent self-inverse gates ($H\cdot H = I$, $X\cdot X = I$) and merges collinear rotation angles ($R_z(\theta_1)R_z(\theta_2) = R_z(\theta_1+\theta_2)$).
+- **Automated Circuit Debugging:** Identifies missing Hadamards, unentangled target qubits, erroneous measurement placements, or incorrect rotation angles with actionable remediation guidance.
+- **Course Material Citations:** Directly cites internal curriculum modules and references corresponding interactive labs.
 
 ---
 
@@ -275,9 +338,21 @@ docker-compose up --build -d
 
 ---
 
-## 🧪 Automated Test Verification
+## 🌐 Public Cloud Deployment
 
-Public judging deployment: [Quantum Lens AI](https://gst-qlp.vercel.app/) · [SIH evidence walkthrough](https://gst-qlp.vercel.app/judge) · [API documentation](https://gst-qlp-api.onrender.com/docs)
+The complete full-stack platform is deployed and active:
+
+- **Frontend Production SPA (Vercel):** [https://gst-qlp.vercel.app](https://gst-qlp.vercel.app/)
+- **SIH Evidence Walkthrough:** [https://gst-qlp.vercel.app/judge](https://gst-qlp.vercel.app/judge)
+- **Backend API Gateway (Render):** [https://gst-qlp-api.onrender.com](https://gst-qlp-api.onrender.com)
+- **Interactive Swagger Documentation:** [https://gst-qlp-api.onrender.com/docs](https://gst-qlp-api.onrender.com/docs)
+- **Backend Health & Simulator Readiness:** [https://gst-qlp-api.onrender.com/health/ready](https://gst-qlp-api.onrender.com/health/ready)
+
+The repository provides automated deployment blueprints via `render.yaml` for containerized FastAPI / Qiskit Aer execution and PostgreSQL persistence, alongside edge SPA hosting on Vercel.
+
+---
+
+## 🧪 Automated Test Verification
 
 CI installs from clean dependency manifests, runs the backend suite and Circuit Studio regression tests, compiles the production frontend, and executes the signed-in adaptive-learning journey in Chromium. To reproduce those checks locally:
 

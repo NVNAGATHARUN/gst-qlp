@@ -255,12 +255,23 @@ export default function QuantumAssistant() {
   useDialogFocus(open, ref, () => setOpen(false));
 
   useEffect(() => {
-    const show = () => {
+    const show = (event?: Event) => {
       setOpen(true);
+      const customEvent = event as CustomEvent<{ prompt?: string; mode?: MentorMode }>;
+      if (customEvent?.detail?.mode) {
+        setMode(customEvent.detail.mode);
+      }
+      if (customEvent?.detail?.prompt) {
+        setInput(customEvent.detail.prompt);
+      }
       window.dispatchEvent(new CustomEvent("quantum-lens:request-studio-context"));
     };
     window.addEventListener("quantum-lens:open-mentor", show);
-    return () => window.removeEventListener("quantum-lens:open-mentor", show);
+    window.addEventListener("ql:open-aria", show);
+    return () => {
+      window.removeEventListener("quantum-lens:open-mentor", show);
+      window.removeEventListener("ql:open-aria", show);
+    };
   }, []);
 
   useEffect(() => {
@@ -432,17 +443,28 @@ export default function QuantumAssistant() {
   const canvasOpsCount = studioContext.circuit?.operations?.length ?? 0;
   const canvasQubitsCount = studioContext.circuit?.qubits ?? 0;
   const isStudio = location.pathname.startsWith("/labs/studio");
-  const dynamicStudioChips = isStudio && canvasOpsCount > 0 ? [
-    { title: `\u26A1 Optimize Canvas (${canvasOpsCount} ops)`, prompt: "Optimize my active canvas circuit to reduce gate count and depth." },
-    { title: `\uD83D\uDD0D Audit Canvas (${canvasOpsCount} ops)`, prompt: "Analyze my active canvas circuit for any quantum bugs or misconceptions." },
+  const isHardware =
+    location.pathname.startsWith("/quantum-hardware") ||
+    location.pathname.startsWith("/quantum-lens");
+
+  const dynamicHardwareChips = isHardware ? [
+    { title: "🧊 10 mK Dilution Physics", prompt: "Explain how 3He/4He dilution refrigeration cools the mixing chamber down to 10-15 mK." },
+    { title: "📡 Microwave Attenuation", prompt: "Why do we attenuate microwave control lines by -50 to -60 dB across the cryostat stages?" },
+    { title: "🛡️ Thermal Radiation Shields", prompt: "How do the 50K and 4K shields isolate the quantum processor from blackbody radiation?" },
+    { title: "🔬 Bluefors LDsl Cryostat", prompt: "What are the key engineering specifications of the Bluefors LDsl dilution refrigerator?" },
   ] : [];
-  const activeChips = [...dynamicStudioChips, ...(MODE_CHIPS[mode] || [])];
+
+  const dynamicStudioChips = isStudio && canvasOpsCount > 0 ? [
+    { title: `⚡ Optimize Canvas (${canvasOpsCount} ops)`, prompt: "Optimize my active canvas circuit to reduce gate count and depth." },
+    { title: `🔍 Audit Canvas (${canvasOpsCount} ops)`, prompt: "Analyze my active canvas circuit for any quantum bugs or misconceptions." },
+  ] : [];
+  const activeChips = [...dynamicHardwareChips, ...dynamicStudioChips, ...(MODE_CHIPS[mode] || [])];
 
   return (
     <>
       {!open && (
         <button
-          className="ql-aria-launcher"
+          className={`ql-aria-launcher ${isHardware ? "ql-aria-launcher-hardware" : ""}`}
           onClick={() => setOpen(true)}
           aria-label="Open Aria AI Quantum Co-pilot"
         >
@@ -765,7 +787,7 @@ export default function QuantumAssistant() {
                           {m.verification.status === "verified"
                             ? m.source === "gemini"
                               ? "\u2713 Numerical claims matched simulator evidence"
-                              : "\u2713 Deterministic quantum rules verified"
+                              : "\u2713 Deterministic rule checks passed"
                             : m.verification.status === "rejected"
                               ? "\u26A0 Generated claim rejected; grounded fallback shown"
                               : "\u2022 Limited verification scope"}
@@ -773,6 +795,19 @@ export default function QuantumAssistant() {
                       )}
                     </div>
                   )}
+
+                  {/* Grounded Evidence Details */}
+                  {m.evidence?.length ? (
+                    <details className="ql-aria-evidence">
+                      <summary>Evidence used ({m.evidence.length})</summary>
+                      {m.evidence.map((item, n) => (
+                        <div key={`${item.kind}-${n}`}>
+                          <strong>{item.label}</strong>
+                          <span>{item.detail}</span>
+                        </div>
+                      ))}
+                    </details>
+                  ) : null}
 
                   {/* Interactive Course Material Citations */}
                   {m.citations?.length ? (

@@ -7,6 +7,7 @@ interface SyntaxHighlightedEditorProps {
   language?: 'qasm' | 'qiskit';
   placeholder?: string;
   errorMessage?: string;
+  ariaLabel?: string;
 }
 
 export function highlightQasmCode(code: string): React.ReactNode[] {
@@ -124,6 +125,7 @@ export function SyntaxHighlightedEditor({
   language = 'qasm',
   placeholder = '',
   errorMessage,
+  ariaLabel = 'OpenQASM editor',
 }: SyntaxHighlightedEditorProps) {
   const lines = useMemo(() => value.split('\n'), [value]);
 
@@ -183,6 +185,7 @@ export function SyntaxHighlightedEditor({
 
               {/* Foreground Editable Transparent Textarea */}
               <textarea
+                aria-label={ariaLabel}
                 value={value}
                 onChange={(e) => onChange?.(e.target.value)}
                 onKeyDown={handleKeyDown}

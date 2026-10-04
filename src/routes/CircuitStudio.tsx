@@ -1606,8 +1606,11 @@ export default function CircuitStudio() {
                 <>
                   <div className="ql-dual-results-banner">
                     <div className="ql-fidelity-meter">
-                      <span style={{ fontSize: "11px", color: "var(--ql-muted)" }}>
-                        State Fidelity:
+                      <span
+                        style={{ fontSize: "11px", color: "var(--ql-muted)", cursor: "help" }}
+                        title="Bhattacharyya distribution fidelity: F_B = (Σ √(p_ideal · p_noisy))². Measures classical overlap between ideal and noisy shot-count distributions. Not the same as quantum state fidelity |⟨ψ_ideal|ψ_noisy⟩|², which requires full statevectors."
+                      >
+                        Noise Fidelity (Fᴅ):
                       </span>
                       <span
                         className={`ql-fidelity-score ${
@@ -1617,6 +1620,7 @@ export default function CircuitStudio() {
                               ? "medium"
                               : "low"
                         }`}
+                        title={`F_B = ${((result.fidelity ?? 1) * 100).toFixed(1)}% — Bhattacharyya overlap between ideal and noisy measurement distributions`}
                       >
                         {((result.fidelity ?? 1) * 100).toFixed(1)}%
                       </span>

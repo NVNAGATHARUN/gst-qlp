@@ -101,6 +101,172 @@ MISCONCEPTION_CITATIONS = {
     "M08": ("Decoherence and physical noise", "/learn/m08-real-systems/decoherence-relaxation"),
 }
 
+MISCONCEPTION_PEDAGOGY: Dict[str, Dict[str, Any]] = {
+    "M01": {
+        "title": "Superposition as Classical Coin Toss & Relative Phase",
+        "summary": "Treating superposition as classical random coin flipping and ignoring relative phase interference.",
+        "socratic": (
+            "**ARIA Socratic Nudge:** In your recent Born interference challenge, did you treat the Hadamard gate like a classical 50/50 randomized coin toss? "
+            "Consider what happens when a phase shift (like the S gate) is inserted between two Hadamards (H -> S -> H). "
+            "If superposition were merely classical probabilities, introducing a phase shift to |1⟩ would leave the 50/50 probabilities unchanged. "
+            "Why does the quantum statevector instead experience wave interference, producing equal 50% |0⟩ and 50% |1⟩ outcomes rather than returning to |0⟩ with 100% certainty?"
+        ),
+        "hint": (
+            "**ARIA Conceptual Hint:** Superposition carries **complex probability amplitudes**, not classical probabilities. "
+            "The relative phase $e^{i\\phi}$ between $|0\\rangle$ and $|1\\rangle$ determines how subsequent gates cause constructive or destructive interference. "
+            "While $H \\to H = I$ returns deterministically to $|0\\rangle$ via destructive interference on $|1\\rangle$, applying an $S$ gate ($e^{i\\pi/2} = i$) shifts the relative phase so that $|+\\rangle$ transforms to $(|0\\rangle + i|1\\rangle)/\\sqrt{2}$. "
+            "Subsequent gates recombine these amplitudes, proving that phase directly dictates observable measurement statistics."
+        ),
+        "math": (
+            "**ARIA Mathematical Solution:** Let $|\\psi_0\\rangle = |0\\rangle$. Applying $H$ gives $|+\\rangle = \\frac{1}{\\sqrt{2}}(|0\\rangle + |1\\rangle)$. "
+            "Applying the phase gate $S = \\begin{pmatrix} 1 & 0 \\\\ 0 & i \\end{pmatrix}$ yields $|\\psi_1\\rangle = \\frac{1}{\\sqrt{2}}(|0\\rangle + i|1\\rangle)$. "
+            "Applying the second Hadamard $H = \\frac{1}{\\sqrt{2}}\\begin{pmatrix} 1 & 1 \\\\ 1 & -1 \\end{pmatrix}$ results in:\n\n"
+            "$$|\\psi_2\\rangle = \\frac{1}{2}\\left((1+i)|0\\rangle + (1-i)|1\\rangle\\right)$$\n\n"
+            "The measurement probabilities are $P(0) = |\\frac{1+i}{2}|^2 = \\frac{1+1}{4} = 0.5$ and $P(1) = |\\frac{1-i}{2}|^2 = 0.5$. "
+            "Without the $S$ gate, the amplitudes for $|1\\rangle$ cancel destructively: $\\frac{1}{2}(1 - 1) = 0$, giving $P(0) = 1.0$."
+        ),
+        "action": "Complete the targeted activity 'Relative phase and interference' to visualize how the S gate alters the interference pattern on the Bloch sphere.",
+        "route": "/learn/m04-superposition-interference/global-vs-relative-phase",
+        "route_label": "Relative phase and interference",
+    },
+    "M02": {
+        "title": "Entanglement Enables FTL Signaling",
+        "summary": "Believing that measuring an entangled qubit transmits instantaneous controllable signals.",
+        "socratic": (
+            "**ARIA Socratic Nudge:** If Alice measures her qubit of a Bell pair in the Z basis and gets |0⟩, Bob's qubit collapses to |0⟩. "
+            "However, if Bob has no classical message from Alice, can any local measurement on his qubit tell him whether Alice has measured or not?"
+        ),
+        "hint": (
+            "**ARIA Conceptual Hint:** The **No-Signaling Theorem** proves that local measurement statistics are completely independent of operations performed on remote entangled partners. "
+            "Bob's reduced density matrix is $\\rho_B = \\frac{1}{2}I$ (a maximally mixed state with 50/50 probability) regardless of whether Alice measures, delays measurement, or applies arbitrary unitary gates."
+        ),
+        "math": (
+            "**ARIA Mathematical Solution:** For Bell state $|\\Phi^+\\rangle = \\frac{1}{\\sqrt{2}}(|00\\rangle + |11\\rangle)$, the joint density matrix is $\\rho_{AB} = |\\Phi^+\\rangle\\langle\\Phi^+|$. "
+            "Bob's state is obtained by the partial trace over Alice: $\\rho_B = \\text{Tr}_A(\\rho_{AB}) = \\frac{1}{2}|0\\rangle\\langle 0| + \\frac{1}{2}|1\\rangle\\langle 1| = \\frac{1}{2}I_2$. "
+            "If Alice performs a general measurement $\\{M_k\\}$, Bob's state becomes $\\rho_B' = \\sum_k \\text{Tr}_A((M_k \\otimes I)\\rho_{AB}(M_k^\\dagger \\otimes I)) = \\rho_B$. "
+            "Information transmission strictly requires a classical channel."
+        ),
+        "action": "Open the No-Signaling Cognitive Conflict Lab to verify that Bob's local marginals remain invariant.",
+        "route": "/learn/m05-entanglement-correlation/correlation-inspector",
+        "route_label": "No-signalling and local marginals",
+    },
+    "M03": {
+        "title": "Superposition vs. Classical Statistical Mixture",
+        "summary": "Assuming a coherent superposition |+⟩ is physically identical to a classical 50/50 statistical mixture of |0⟩ and |1⟩.",
+        "socratic": (
+            "**ARIA Socratic Nudge:** Both $|+\\rangle$ and the mixed state $\\rho = \\frac{1}{2}|0\\rangle\\langle 0| + \\frac{1}{2}|1\\rangle\\langle 1|$ give 50% $|0\\rangle$ and 50% $|1\\rangle$ when measured in the Z basis. "
+            "What happens if you insert a Hadamard gate before the measurement?"
+        ),
+        "hint": (
+            "**ARIA Conceptual Hint:** Coherent superpositions possess **quantum phase coherence**, manifested as non-zero off-diagonal elements in the density matrix $\\rho_{01} = \\rho_{10} = 0.5$. "
+            "Measuring in the X basis (or applying $H$ before Z-measurement) reveals 100% $|0\\rangle$ for $|+\\rangle$ through interference, but yields 50/50 for a classical statistical mixture."
+        ),
+        "math": (
+            "**ARIA Mathematical Solution:** For pure state $|+\\rangle$: $\\rho_{\\text{pure}} = \\frac{1}{2}\\begin{pmatrix} 1 & 1 \\\\ 1 & 1 \\end{pmatrix}$, Purity $\\text{Tr}(\\rho^2) = 1.0$. "
+            "For statistical mixture: $\\rho_{\\text{mix}} = \\frac{1}{2}\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}$, Purity $\\text{Tr}(\\rho^2) = 0.5$. "
+            "Applying $H$: $H \\rho_{\\text{pure}} H^\\dagger = |0\\rangle\\langle 0|$ (deterministic $P(0)=1.0$), while $H \\rho_{\\text{mix}} H^\\dagger = \\rho_{\\text{mix}}$ (random $P(0)=0.5$)."
+        ),
+        "action": "Open the Coherence vs Mixture laboratory to inspect the density matrix off-diagonal elements.",
+        "route": "/learn/m04-superposition-interference/interference-experiment",
+        "route_label": "Coherence versus a mixture",
+    },
+    "M04": {
+        "title": "Measurement as Passive Inspection",
+        "summary": "Treating measurement as a non-invasive readout of pre-existing deterministic classical variables.",
+        "socratic": (
+            "**ARIA Socratic Nudge:** Does a quantum measurement merely read what was already there, or does it fundamentally and irreversibly update the quantum state?"
+        ),
+        "hint": (
+            "**ARIA Conceptual Hint:** Quantum measurement is an active physical interaction that **collapses** a superposition into an eigenstate of the measurement basis. "
+            "Bell's theorem and CHSH inequality violations ($S \\approx 2.828 > 2$) experimentally disprove local hidden variable theories, showing that definite values did not exist prior to measurement."
+        ),
+        "math": (
+            "**ARIA Mathematical Solution:** Projective measurement operators $\\Pi_m = |m\\rangle\\langle m|$ satisfy $\\Pi_m^2 = \\Pi_m$ and $\\sum \\Pi_m = I$. "
+            "The post-measurement state is $|\\psi'\\rangle = \\frac{\\Pi_m |\\psi\\rangle}{\\sqrt{\\langle\\psi|\\Pi_m|\\psi\\rangle}}$. "
+            "Immediate subsequent measurement in the same basis returns $m$ with probability 1.0."
+        ),
+        "action": "Complete the Measurement Challenge to observe state collapse and basis-dependent readout.",
+        "route": "/learn/m02-qubits-measurement/measurement-challenge",
+        "route_label": "Measurement back-action",
+    },
+    "M05": {
+        "title": "CNOT Always Generates Entanglement",
+        "summary": "Assuming that applying a CNOT gate automatically entangles any two input qubits.",
+        "socratic": (
+            "**ARIA Socratic Nudge:** What is the output state when a CNOT gate is applied to the computational basis state |00⟩ or |10⟩? Can that output state be factored into two independent qubits?"
+        ),
+        "hint": (
+            "**ARIA Conceptual Hint:** A CNOT gate only creates entanglement when the control qubit is in a superposition of states relative to the target. "
+            "When applied to classical product states ($|00\\rangle, |01\\rangle, |10\\rangle, |11\\rangle$), CNOT simply performs a deterministic classical bit-flip on the target, producing another separable product state with zero entanglement."
+        ),
+        "math": (
+            "**ARIA Mathematical Solution:** $\\text{CNOT}|00\\rangle = |00\\rangle = |0\\rangle \\otimes |0\\rangle$ (entanglement entropy $S = 0$). "
+            "$\\text{CNOT}|10\\rangle = |11\\rangle = |1\\rangle \\otimes |1\\rangle$ (entanglement entropy $S = 0$). "
+            "Only when the control qubit is in superposition, e.g., $\\frac{|0\\rangle+|1\\rangle}{\\sqrt{2}} \\otimes |0\\rangle = \\frac{|00\\rangle+|10\\rangle}{\\sqrt{2}}$, "
+            "does CNOT produce the non-separable Bell state $\\frac{|00\\rangle+|11\\rangle}{\\sqrt{2}}$ where reduced density matrix $\\rho_A = \\frac{1}{2}I$ and $S(\\rho_A) = 1.0$ bit."
+        ),
+        "action": "Open the CNOT Entangler lesson to test which input states produce non-zero entanglement entropy.",
+        "route": "/learn/m05-entanglement-correlation/cnot-entangler",
+        "route_label": "When CNOT creates entanglement",
+    },
+    "M06": {
+        "title": "Grover Search Branch Readout",
+        "summary": "Believing Grover search reads all branches simultaneously in a single query.",
+        "socratic": (
+            "**ARIA Socratic Nudge:** Why is an oracle phase inversion alone not enough to find a marked state in Grover search? What does the diffusion operator do?"
+        ),
+        "hint": (
+            "**ARIA Conceptual Hint:** The Grover oracle only marks the target state with a relative phase flip ($|x\\rangle \\to -|x\\rangle$), leaving all measurement probabilities unchanged. "
+            "The Grover diffusion operator (inversion about the average) is required to convert that phase difference into an amplitude amplification that makes the marked state measurable with high probability."
+        ),
+        "math": (
+            "**ARIA Mathematical Solution:** The Grover iteration $G = (2|s\\rangle\\langle s| - I) O_f$ rotates the state in a 2D plane by angle $\\theta \\approx 2/\\sqrt{N}$ per iteration. "
+            "Optimal iteration count is $k \\approx \\frac{\\pi}{4}\\sqrt{N}$. Measuring after $k$ steps yields the marked item with probability $O(1)$."
+        ),
+        "action": "Step through Grover Search in the Algorithm Lab to visualize the oracle and diffusion rotations.",
+        "route": "/learn/m06-standard-algorithms/grover-search",
+        "route_label": "Grover amplitude amplification",
+    },
+    "M07": {
+        "title": "Making Relative Phase Observable",
+        "summary": "Believing relative phase differences can be read directly in the computational Z basis.",
+        "socratic": (
+            "**ARIA Socratic Nudge:** States |+⟩ and |-⟩ have identical 50/50 measurement probabilities in the Z basis. Which gate converts their relative phase difference (0 vs π) into different measurement outcomes?"
+        ),
+        "hint": (
+            "**ARIA Conceptual Hint:** Direct measurement in the computational (Z) basis only detects amplitude magnitudes $|c_0|^2$ and $|c_1|^2$, making relative phase completely invisible. "
+            "To measure relative phase, you must rotate the measurement basis—for instance by applying a Hadamard gate ($H|+\\rangle = |0\\rangle$ vs $H|-\\rangle = |1\\rangle$)—so that interference translates the phase into distinct outcome probabilities."
+        ),
+        "math": (
+            "**ARIA Mathematical Solution:** For $|\\psi_\\phi\\rangle = \\frac{1}{\\sqrt{2}}(|0\\rangle + e^{i\\phi}|1\\rangle)$, the Z-basis probabilities are $P(0)=0.5, P(1)=0.5$ for all $\\phi$. "
+            "Applying $H$ before measurement gives amplitude for $|0\\rangle$: $\\frac{1}{2}(1 + e^{i\\phi}) = e^{i\\phi/2}\\cos(\\phi/2)$, so $P(0) = \\cos^2(\\phi/2)$. "
+            "For $\\phi=0$ ($|+\\rangle$), $P(0) = 1.0$. For $\\phi=\\pi$ ($|-\\rangle$), $P(0) = 0.0$."
+        ),
+        "action": "Explore the Relative Phase module to experiment with basis transformations before measurement.",
+        "route": "/learn/m04-superposition-interference/global-vs-relative-phase",
+        "route_label": "Making relative phase observable",
+    },
+    "M08": {
+        "title": "Physical Noise vs. Algorithmic Error",
+        "summary": "Confusing environmental decoherence (T1/T2 relaxation) with algorithmic circuit bugs.",
+        "socratic": (
+            "**ARIA Socratic Nudge:** If a circuit produces imperfect fidelity on a quantum processor, is the cause an error in your unitary gate sequence or physical environment coupling?"
+        ),
+        "hint": (
+            "**ARIA Conceptual Hint:** Real quantum processors suffer from open-system physical interactions: **$T_1$ energy relaxation** (decay to ground state $|0\\rangle$) and **$T_2$ pure dephasing** (loss of relative phase coherence without energy loss). "
+            "These physical noise mechanisms reduce state purity $\\text{Tr}(\\rho^2) < 1$, differing fundamentally from logical or algebraic errors in your circuit."
+        ),
+        "math": (
+            "**ARIA Mathematical Solution:** Under amplitude damping (relaxation time $T_1$), excited state population decays as $P_1(t) = P_1(0)e^{-t/T_1}$. "
+            "Under dephasing ($T_2$), off-diagonal density matrix terms decay as $\\rho_{01}(t) = \\rho_{01}(0)e^{-t/T_2}$, where $\\frac{1}{T_2} = \\frac{1}{2T_1} + \\frac{1}{T_\\phi}$. "
+            "This transforms pure states into mixed states characterized by non-zero von Neumann entropy."
+        ),
+        "action": "Use the Quantum Fragility Lab to simulate noise models and compare ideal statevectors with noisy density matrices.",
+        "route": "/learn/m08-real-systems/decoherence-relaxation",
+        "route_label": "Decoherence and physical noise",
+    },
+}
+
 
 CONCEPT_GUIDANCE = [
     {
@@ -1042,8 +1208,44 @@ def generate_grounded_fallback_explanation(req: MentorRequest) -> MentorResponse
     )
     is_circuit_inquiry = any(phrase in msg_lower for phrase in circuit_inquiry_phrases)
 
-    # Check for M01: Two Hadamards
-    if gates_used == ["H", "H"]:
+    misc_inquiry_phrases = (
+        "mental model", "correct", "wrong", "mistake", "why did i fail", "failed",
+        "misconception", "what happened", "what did i do", "what should i", "help me understand",
+        "prediction", "diagnos", "error", "what to fix", "how to fix", "fix my"
+    )
+    is_misc_inquiry = any(p in msg_lower for p in misc_inquiry_phrases)
+
+    # 1. Active Diagnosed Learner Misconception (M01-M08)
+    if ctx.misconceptionId in MISCONCEPTION_PEDAGOGY and (
+        is_misc_inquiry or not gates_used or gates_used == ["H", "H"] or concept_guidance is None
+    ):
+        pedagogy = MISCONCEPTION_PEDAGOGY[ctx.misconceptionId]
+        misconception_alert = f"{ctx.misconceptionId}: {pedagogy['title']}"
+        suggested_action = pedagogy["action"]
+
+        if not any(c.route == pedagogy["route"] for c in citations):
+            citations.append(MentorCitation(
+                label=pedagogy["route_label"],
+                route=pedagogy["route"],
+                reason=f"Targeted reference for {ctx.misconceptionId}",
+            ))
+
+        if mode == "explain":
+            reply = (
+                f"### 💡 {pedagogy['title']}\n\n"
+                f"{pedagogy['hint']}\n\n"
+                f"**Mathematical Foundation:**\n{pedagogy['math']}\n\n"
+                f"👉 *{pedagogy['action']}*"
+            )
+        elif mode == "socratic" or tier == 1:
+            reply = pedagogy["socratic"]
+        elif tier == 2:
+            reply = pedagogy["hint"]
+        else:
+            reply = pedagogy["math"]
+
+    # 2. Check for M01: Two Hadamards on Canvas
+    elif gates_used == ["H", "H"]:
         misconception_alert = "M01: Hadamard Self-Inverse Cancellation"
         if tier == 1 and mode != "explain":
             reply = (
@@ -1227,13 +1429,22 @@ def ask_mentor(req: MentorRequest) -> MentorResponse:
             3: "Tier 3 (Mathematical/Physical Resolution): Provide the rigorous matrix algebra and exact gate sequence.",
         }.get(tier, "Socratic Nudge")
 
-        valid_gates = list(GATE_REGISTRY.keys())
+        misconception_instruction = ""
+        if ctx.misconceptionId and ctx.misconceptionId in MISCONCEPTION_PEDAGOGY:
+            ped = MISCONCEPTION_PEDAGOGY[ctx.misconceptionId]
+            misconception_instruction = (
+                f"\nACTIVE DETECTED LEARNER MISCONCEPTION: {ctx.misconceptionId} ({ped['title']}).\n"
+                f"Flawed model: {ped['summary']}.\n"
+                "CRITICAL: Tailor your response directly to helping the student understand and correct this specific misconception. "
+                "Do NOT give generic platform overviews."
+            )
 
         system_instruction = (
             "You are ARIA, the simulator-grounded Quantum AI Mentor in Quantum Lens AI.\n"
             f"STRICT SIMULATOR GROUND TRUTH: {json.dumps(grounded_truth)}\n"
             f"CURRENT CIRCUIT: {json.dumps(circuit_dump)}\n"
             f"PERSISTED LEARNER EVIDENCE: {json.dumps(ctx.learnerEvidence)}\n"
+            f"{misconception_instruction}\n"
             f"MODE: {mode.upper()}\n"
             f"PEDAGOGICAL REQUIREMENT: {tier_instructions}\n"
             f"ALLOWED QUANTUM GATES (DO NOT HALLUCINATE ANY OTHERS): {', '.join(valid_gates)}\n"

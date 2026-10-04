@@ -310,3 +310,39 @@ def test_generic_concept_questions_receive_grounded_guidance(question, expected,
     ))
     assert expected.lower() in response.reply.lower()
     assert response.citations and response.citations[0].route.endswith(route)
+
+
+def test_mentor_addresses_m01_misconception_on_progress_page():
+    """When a learner asks what to correct in their mental model on the /progress page,
+
+    the mentor must directly address the detected M01 misconception (phase interference,
+    H->S->H, and avoiding the classical coin-flip model) rather than giving a generic
+    empty-circuit message or platform overview.
+    """
+    req = MentorRequest(
+        message="What should I correct in my mental model?",
+        mode="socratic",
+        context=MentorContext(
+            hintTier=1,
+            misconceptionId="M01",
+            learnerEvidence={
+                "status": "detected",
+                "evidence": "Predict Phase Interference: score 0.0",
+                "recommendation": "Rebuild phase and interference",
+            },
+        ),
+    )
+    resp = ask_mentor(req)
+    # Evidence prefix is personalized
+    assert "Personalized from saved evidence (M01)" in resp.reply
+    # Response directly addresses M01 content
+    assert "coin toss" in resp.reply.lower() or "coin flip" in resp.reply.lower()
+    assert "interference" in resp.reply.lower()
+    assert "an empty circuit" not in resp.reply.lower()
+    assert "Quantum Lens AI Architecture" not in resp.reply
+    # Citation to relative phase lesson
+    assert any(c.route.endswith("/global-vs-relative-phase") for c in resp.citations)
+    # Verification passed
+    assert resp.verification.status == "verified"
+    assert len(resp.evidenceUsed) == 1
+

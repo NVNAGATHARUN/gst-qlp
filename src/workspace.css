@@ -484,6 +484,12 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.2);
   transition: all 0.26s cubic-bezier(0.16, 1, 0.3, 1);
 }
+/* In 3D Quantum Hardware view, hide the bottom-right floating capsule so it never
+   overlaps or intercepts clicks on the 3D controls dock (Explode, Reset, Fullscreen, Tools).
+   Aria is cleanly integrated in the top HUD header. */
+.ql-aria-launcher.ql-aria-launcher-hardware {
+  display: none !important;
+}
 .ql-aria-launcher:hover {
   transform: translateY(-2px) scale(1.025);
   border-color: rgba(165, 180, 252, 0.65);

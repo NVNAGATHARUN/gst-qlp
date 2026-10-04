@@ -277,27 +277,29 @@ def generate_noise_explanation(noise: NoiseConfig, fidelity: float, lindblad_ok:
     if noise.modelType == "thermal_relaxation":
         return (
             f"Under Energy Relaxation (T1 = {noise.t1_us:.1f}μs, T2 = {noise.t2_us:.1f}μs with gate time {noise.gate_time_ns:.0f}ns), "
-            f"excited state amplitudes decay toward the ground state |0⟩. State fidelity against ideal unitary evolution is {pct}%.{lindblad_note}"
+            f"excited state amplitudes decay toward the ground state |0⟩. "
+            f"Distribution fidelity F\u1d05 (Bhattacharyya overlap of ideal vs noisy shot counts) = {pct}%.{lindblad_note}"
         )
     elif noise.modelType == "dephasing":
         return (
             f"Under Dephasing / Coherence decay (T2 = {noise.t2_us:.1f}μs), relative quantum phases attenuate exponentially without energy loss, "
-            f"erasing quantum superposition and yielding an experimental fidelity of {pct}%.{lindblad_note}"
+            f"erasing quantum superposition. Distribution fidelity F\u1d05 = {pct}%.{lindblad_note}"
         )
     elif noise.modelType == "depolarizing":
         return (
             f"Isotropic Depolarizing noise (p = {noise.depolarizing_p:.3f} per gate) uniformly mixes the quantum state toward the identity I/2^n, "
-            f"generating an error floor across all basis states with {pct}% fidelity."
+            f"generating an error floor across all basis states. Distribution fidelity F\u1d05 = {pct}%."
         )
     elif noise.modelType == "readout_error":
         return (
             f"Readout error (p_ro = {noise.readout_error_p * 100:.1f}%) models classical measurement detector bit-flips during collapse. "
-            f"Basis probabilities are perturbed by detector noise, producing {pct}% fidelity."
+            f"Basis probabilities are perturbed by detector noise; distribution fidelity F\u1d05 = {pct}%."
         )
     else:  # combined
         return (
             f"Combined NISQ processor noise (T1={noise.t1_us:.1f}μs, T2={noise.t2_us:.1f}μs, readout error={noise.readout_error_p * 100:.1f}%) "
-            f"simulates simultaneous thermal dissipation, dephasing, and detector bit-flips, yielding a total experimental fidelity of {pct}%.{lindblad_note}"
+            f"simulates simultaneous thermal dissipation, dephasing, and detector bit-flips. "
+            f"Distribution fidelity F\u1d05 (Bhattacharyya overlap) = {pct}%.{lindblad_note}"
         )
 
 
