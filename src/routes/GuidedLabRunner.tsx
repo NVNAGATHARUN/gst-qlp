@@ -183,6 +183,8 @@ export default function GuidedLabRunner() {
     step: number;
   } | null>(null);
   const [allGates, setAllGates] = useState(false);
+  const [dragOverCell, setDragOverCell] = useState<{ qubit: number; step: number } | null>(null);
+  const [draggedGate, setDraggedGate] = useState<SupportedGate | null>(null);
   const [blochQubit, setBlochQubit] = useState(0);
   const request = useRef(0);
   useEffect(() => {
@@ -303,6 +305,81 @@ export default function GuidedLabRunner() {
       }
       place(selectedGate, q, column, pending.qubit);
     } else place(selectedGate, q, column);
+  }
+
+  function moveOp(opId: string, toQubit: number, toStep: number) {
+    const op = circuit.operations.find((o) => o.id === opId);
+    if (!op) return;
+
+    // Check if target cell occupied by a different op
+    const destinationOccupied = circuit.operations.some(
+      (o) => o.id !== opId && o.step === toStep && touches(o, toQubit),
+    );
+    if (destinationOccupied) {
+      setError("Destination cell is already occupied.");
+      return;
+    }
+
+    const isPairedGate = (op.controls && op.controls.length > 0) || op.targets.length > 1;
+    let nextTargets = [toQubit];
+    let nextControls = op.controls ?? [];
+
+    if (isPairedGate && circuit.qubits >= 2) {
+      const otherQubit = toQubit === 0 ? 1 : 0;
+      if (op.gate === "SWAP") {
+        nextTargets = [toQubit, otherQubit];
+        nextControls = [];
+      } else {
+        nextControls = [toQubit];
+        nextTargets = [otherQubit];
+      }
+    }
+
+    const nextOps = circuit.operations.map((o) => {
+      if (o.id !== opId) return o;
+      return {
+        ...o,
+        step: toStep,
+        targets: nextTargets,
+        controls: nextControls,
+      };
+    });
+
+    edit({ ...circuit, operations: nextOps });
+  }
+
+  function handleDropOnCell(q: number, s: number, e: React.DragEvent) {
+    e.preventDefault();
+    setDragOverCell(null);
+    setDraggedGate(null);
+
+    const moveId = e.dataTransfer.getData("application/quantum-move-id");
+    if (moveId) {
+      moveOp(moveId, q, s);
+      return;
+    }
+
+    const rawGate = (e.dataTransfer.getData("application/quantum-gate") ||
+      e.dataTransfer.getData("text/plain")) as SupportedGate;
+    if (!rawGate) return;
+
+    const occupied = circuit.operations.some((o) => o.step === s && touches(o, q));
+    if (occupied) {
+      setError("Cell is occupied. Remove existing gate first.");
+      return;
+    }
+
+    setSelectedGate(rawGate);
+    if (isPaired(rawGate)) {
+      if (circuit.qubits < 2) {
+        setError("Two-qubit gates require at least 2 qubits.");
+        return;
+      }
+      const otherQubit = q === 0 ? 1 : 0;
+      place(rawGate, otherQubit, s, q);
+    } else {
+      place(rawGate, q, s);
+    }
   }
   async function run() {
     const id = ++request.current;
@@ -633,26 +710,43 @@ export default function GuidedLabRunner() {
               </button>
             </div>
             <div className="gl-palette" role="group" aria-label="Gate palette">
-              {palette.map((g) => (
-                <button
-                  key={g.gate}
-                  aria-pressed={selectedGate === g.gate}
-                  disabled={isPaired(g.gate) && circuit.qubits < 2}
-                  onClick={() => {
-                    setSelectedGate(g.gate);
-                    setPending(null);
-                    setError("");
-                  }}
-                  title={g.description}
-                >
-                  <b>{g.label}</b>
-                  <span>{g.name}</span>
-                </button>
-              ))}
+              {palette.map((g) => {
+                const disabled = isPaired(g.gate) && circuit.qubits < 2;
+                return (
+                  <button
+                    key={g.gate}
+                    draggable={!disabled}
+                    onDragStart={(e) => {
+                      if (disabled) return;
+                      e.dataTransfer.setData("application/quantum-gate", g.gate);
+                      e.dataTransfer.setData("text/plain", g.gate);
+                      e.dataTransfer.effectAllowed = "copyMove";
+                      setSelectedGate(g.gate);
+                      setDraggedGate(g.gate);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedGate(null);
+                      setDragOverCell(null);
+                    }}
+                    aria-pressed={selectedGate === g.gate}
+                    disabled={disabled}
+                    onClick={() => {
+                      setSelectedGate(g.gate);
+                      setPending(null);
+                      setError("");
+                    }}
+                    title={`${g.description} (Drag to wire or click)`}
+                    className="cursor-grab active:cursor-grabbing"
+                  >
+                    <b>{g.label}</b>
+                    <span>{g.name}</span>
+                  </button>
+                );
+              })}
             </div>
             <p className="gl-gate-help">
               <strong>{activeGate.name}</strong>
-              <span>{activeGate.description}</span>
+              <span>{activeGate.description} · <em className="text-cyan-400 not-italic font-medium">Drag directly to any step or click to place</em></span>
             </p>
             <div
               className="gl-board-scroll"
@@ -707,18 +801,56 @@ export default function GuidedLabRunner() {
                           !op &&
                           action?.step === s &&
                           (action.qubit === q || action.control === q);
+                        const isOver = dragOverCell?.qubit === q && dragOverCell?.step === s;
                         return (
-                          <div className="gl-cell" key={s}>
+                          <div
+                            className="gl-cell"
+                            key={s}
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              e.dataTransfer.dropEffect = "copy";
+                              if (dragOverCell?.qubit !== q || dragOverCell?.step !== s) {
+                                setDragOverCell({ qubit: q, step: s });
+                              }
+                            }}
+                            onDragEnter={(e) => {
+                              e.preventDefault();
+                              setDragOverCell({ qubit: q, step: s });
+                            }}
+                            onDragLeave={() => {
+                              if (dragOverCell?.qubit === q && dragOverCell?.step === s) {
+                                setDragOverCell(null);
+                              }
+                            }}
+                            onDrop={(e) => handleDropOnCell(q, s, e)}
+                          >
                             <button
+                              draggable={!!op}
+                              onDragStart={(e) => {
+                                if (op) {
+                                  e.dataTransfer.setData("application/quantum-move-id", op.id);
+                                  e.dataTransfer.setData("text/plain", op.gate);
+                                  e.dataTransfer.effectAllowed = "move";
+                                  setDraggedGate(op.gate);
+                                }
+                              }}
+                              onDragEnd={() => {
+                                setDraggedGate(null);
+                                setDragOverCell(null);
+                              }}
                               onClick={() => clickCell(q, s)}
-                              className={`${op ? "has-gate" : ""} ${op?.id === selectedId ? "is-selected" : ""} ${suggested ? "is-suggested" : ""} ${pending?.step === s ? "is-target" : ""}`}
+                              className={`${op ? "has-gate cursor-grab active:cursor-grabbing" : ""} ${op?.id === selectedId ? "is-selected" : ""} ${suggested ? "is-suggested" : ""} ${pending?.step === s ? "is-target" : ""} ${isOver ? "!ring-2 !ring-cyan-400 !bg-cyan-500/20 scale-105" : ""}`}
                               aria-label={
                                 op
-                                  ? `Select ${op.gate}${control ? " control" : ""} on q${q}, step ${s + 1}`
-                                  : `Place ${selectedGate} on q${q}, step ${s + 1}`
+                                  ? `Drag to move or click ${op.gate}${control ? " control" : ""} on q${q}, step ${s + 1}`
+                                  : `Drop gate or click to place ${selectedGate} on q${q}, step ${s + 1}`
                               }
                             >
-                              {op ? (
+                              {isOver && !op ? (
+                                <span className="text-cyan-400 font-bold text-xs animate-pulse">
+                                  {draggedGate || "+"}
+                                </span>
+                              ) : op ? (
                                 control ? (
                                   "●"
                                 ) : op.gate === "SWAP" ? (

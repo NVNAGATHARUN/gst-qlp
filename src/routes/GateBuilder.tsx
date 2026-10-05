@@ -144,6 +144,7 @@ export default function GateBuilder() {
   const [initPreset, setInitPreset] = useState<PresetState>('zero');
   const [gateNoise, setGateNoise] = useState(0.05); // Noise per gate
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isStripOver, setIsStripOver] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -226,12 +227,18 @@ export default function GateBuilder() {
               {GATE_IDS.map(id => (
                 <button
                   key={id}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("application/quantum-gate-id", id);
+                    e.dataTransfer.setData("text/plain", id);
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
                   onClick={() => addGate(id)}
-                  title={GATE_DATA[id].desc}
-                  className="flex flex-col items-center p-8 rounded-lg border border-brand-border hover:border-brand-primary hover:bg-brand-primary/5 transition-all group"
+                  title={`${GATE_DATA[id].desc} (Drag to wire strip or click)`}
+                  className="flex flex-col items-center p-8 rounded-lg border border-brand-border hover:border-brand-primary hover:bg-brand-primary/5 transition-all group cursor-grab active:cursor-grabbing select-none"
                 >
                   <span className="text-sm font-bold font-orbitron transition-transform group-hover:scale-110" style={{ color: GATE_DATA[id].color }}>{GATE_DATA[id].label}</span>
-                  <span className="text-[8px] text-text-muted uppercase tracking-tighter">Fixed Gate</span>
+                  <span className="text-[8px] text-text-muted uppercase tracking-tighter">Drag or Click</span>
                 </button>
               ))}
             </div>
@@ -316,7 +323,27 @@ export default function GateBuilder() {
               <button onClick={() => setCircuit([])} className="text-[10px] text-brand-red opacity-60 hover:opacity-100 transition-opacity uppercase font-orbitron">Clear All</button>
             </div>
 
-            <div className="relative min-h-[120px] rounded-xl border-2 border-dashed border-brand-border bg-background/50 flex items-center px-24 overflow-x-auto overflow-y-visible py-32">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+                if (!isStripOver) setIsStripOver(true);
+              }}
+              onDragLeave={() => setIsStripOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsStripOver(false);
+                const id = (e.dataTransfer.getData("application/quantum-gate-id") || e.dataTransfer.getData("text/plain")) as GateId;
+                if (GATE_IDS.includes(id)) {
+                  addGate(id);
+                }
+              }}
+              className={`relative min-h-[120px] rounded-xl border-2 border-dashed transition-all flex items-center px-24 overflow-x-auto overflow-y-visible py-32 ${
+                isStripOver
+                  ? 'border-brand-primary bg-brand-primary/10 shadow-[0_0_24px_rgba(6,182,212,0.4)]'
+                  : 'border-brand-border bg-background/50'
+              }`}
+            >
               {/* The "Wire" */}
               <div className="absolute left-0 right-0 h-1 bg-brand-border/40 top-1/2 -mt-0.5" />
 
@@ -343,9 +370,9 @@ export default function GateBuilder() {
                     </AnimatePresence>
 
                     {circuit.length === 0 && (
-                      <div className="text-text-muted text-xs font-mono opacity-50 flex flex-col items-center gap-8 w-full">
+                      <div className="text-text-muted text-xs font-mono opacity-50 flex flex-col items-center gap-8 w-full py-8">
                         <span>No gates in circuit</span>
-                        <span className="text-[9px]">Click gates on the left to add them to the wire</span>
+                        <span className="text-[10px] text-brand-primary font-medium">🖐️ Drag gates from the palette onto the wire or click to add</span>
                       </div>
                     )}
                   </div>

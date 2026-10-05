@@ -208,6 +208,7 @@ export default function CircuitStudio() {
   const [circuitTitle, setCircuitTitle] = useState("Untitled circuit");
   const [lastExecutedCircuit, setLastExecutedCircuit] = useState<CircuitIR | null>(null);
   const [showWhatChanged, setShowWhatChanged] = useState(false);
+  const [dragOverCell, setDragOverCell] = useState<{ qubit: number; step: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const preview = useMemo(() => previewCircuit(circuit), [circuit]);
   const code = circuitCode(circuit, format);
@@ -487,6 +488,48 @@ export default function CircuitStudio() {
       ],
     });
     setNotice(`${gate} added to q${qubit}.`);
+  }
+
+  function moveOperation(opId: string, toQubit: number, toStep: number) {
+    if (editing) return;
+    const op = circuit.operations.find((o) => o.id === opId);
+    if (!op) return;
+
+    if (op.step === toStep && (op.targets.includes(toQubit) || op.controls?.includes(toQubit))) {
+      return;
+    }
+
+    const isPaired = (op.controls && op.controls.length > 0) || op.targets.length > 1;
+    let nextTargets = [toQubit];
+    let nextControls = op.controls ?? [];
+
+    if (isPaired && circuit.qubits >= 2) {
+      const otherQubit = toQubit === 0 ? 1 : 0;
+      if (op.gate === "SWAP") {
+        nextTargets = [toQubit, otherQubit];
+        nextControls = [];
+      } else {
+        nextControls = [toQubit];
+        nextTargets = [otherQubit];
+      }
+    }
+
+    const remainingOps = circuit.operations.filter(
+      (o) => o.id !== opId && !(o.step === toStep && [...o.targets, ...(o.controls || [])].includes(toQubit))
+    );
+
+    const moved: GateOperation = {
+      ...op,
+      step: toStep,
+      targets: nextTargets,
+      controls: nextControls,
+    };
+
+    commit({
+      ...circuit,
+      operations: [...remainingOps, moved],
+    });
+    setNotice(`Moved ${op.gate} to q${toQubit}, step ${toStep + 1}.`);
   }
   function undo() {
     if (!past.length || editing) return;
@@ -1216,9 +1259,19 @@ export default function CircuitStudio() {
                       ? [...connection.targets, ...(connection.controls || [])]
                       : [];
                     const control = op?.controls?.includes(q);
+                    const isOver = dragOverCell?.qubit === q && dragOverCell?.step === s;
                     return (
                       <button
                         key={s}
+                        draggable={!!op && !editing}
+                        onDragStart={(e) => {
+                          if (op && !editing) {
+                            e.dataTransfer.setData("application/quantum-studio-move", op.id);
+                            e.dataTransfer.setData("text/plain", op.gate);
+                            e.dataTransfer.effectAllowed = "move";
+                          }
+                        }}
+                        onDragEnd={() => setDragOverCell(null)}
                         style={
                           connection
                             ? ({
@@ -1230,24 +1283,46 @@ export default function CircuitStudio() {
                                   q === Math.max(...connectedWires)
                                     ? "50%"
                                     : "0",
+                                ...(isOver ? { outline: "2px solid #06b6d4", boxShadow: "0 0 16px rgba(6,182,212,0.7)", zIndex: 10 } : {}),
                               } as React.CSSProperties)
-                            : undefined
+                            : isOver ? ({ outline: "2px solid #06b6d4", boxShadow: "0 0 16px rgba(6,182,212,0.7)", zIndex: 10 } as React.CSSProperties) : undefined
                         }
-                        className={`ql-circuit-cell ${connection ? "connected" : ""} ${pending?.qubit === q && pending.step === s ? "pending" : ""} ${pending?.step === s && pending.qubit !== q && !op ? "target-choice" : ""} ${op?.id === inspectedId ? "inspected" : ""}`}
+                        className={`ql-circuit-cell ${connection ? "connected" : ""} ${pending?.qubit === q && pending.step === s ? "pending" : ""} ${pending?.step === s && pending.qubit !== q && !op ? "target-choice" : ""} ${op?.id === inspectedId ? "inspected" : ""} ${op && !editing ? "cursor-grab active:cursor-grabbing" : ""} ${isOver ? "drag-over" : ""}`}
                         aria-label={
                           op
-                            ? `Edit ${op.gate} at qubit ${q}, step ${s + 1}${control ? ", control" : ", target"}`
-                            : `Place ${selectedGate} at qubit ${q}, step ${s + 1}`
+                            ? `Drag to move or click to edit ${op.gate} at qubit ${q}, step ${s + 1}${control ? ", control" : ", target"}`
+                            : `Place or drop ${selectedGate} at qubit ${q}, step ${s + 1}`
                         }
                         title={
                           op
-                            ? `${op.gate} · ${control ? "control" : "target"} · click to edit`
-                            : `q${q}, step ${s + 1}`
+                            ? `${op.gate} · ${control ? "control" : "target"} · drag to move · click to edit`
+                            : `q${q}, step ${s + 1} · drop gate here`
                         }
                         onClick={() => place(q, s)}
-                        onDragOver={(e) => e.preventDefault()}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "copy";
+                          if (dragOverCell?.qubit !== q || dragOverCell?.step !== s) {
+                            setDragOverCell({ qubit: q, step: s });
+                          }
+                        }}
+                        onDragEnter={(e) => {
+                          e.preventDefault();
+                          setDragOverCell({ qubit: q, step: s });
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverCell?.qubit === q && dragOverCell?.step === s) {
+                            setDragOverCell(null);
+                          }
+                        }}
                         onDrop={(e) => {
                           e.preventDefault();
+                          setDragOverCell(null);
+                          const moveId = e.dataTransfer.getData("application/quantum-studio-move");
+                          if (moveId) {
+                            moveOperation(moveId, q, s);
+                            return;
+                          }
                           const gate = e.dataTransfer.getData(
                             "text/plain",
                           ) as SupportedGate;
@@ -1257,6 +1332,26 @@ export default function CircuitStudio() {
                             )
                           ) {
                             setSelectedGate(gate);
+                            if (["CX", "CZ", "SWAP"].includes(gate) && !pending) {
+                              if (circuit.qubits < 2) {
+                                setError("Two-qubit gates require at least 2 qubits.");
+                                return;
+                              }
+                              const otherQubit = q === 0 ? 1 : 0;
+                              const op: GateOperation = {
+                                id: crypto.randomUUID(),
+                                gate,
+                                step: s,
+                                targets: gate === "SWAP" ? [q, otherQubit] : [otherQubit],
+                                ...(gate === "SWAP" ? {} : { controls: [q] }),
+                              };
+                              const cleanOps = circuit.operations.filter(
+                                (o) => !(o.step === s && (o.targets.includes(q) || o.controls?.includes(q) || o.targets.includes(otherQubit) || o.controls?.includes(otherQubit)))
+                              );
+                              commit({ ...circuit, operations: [...cleanOps, op] });
+                              setNotice(`Placed ${gate} between q${q} and q${otherQubit}.`);
+                              return;
+                            }
                             place(q, s, gate);
                           }
                         }}

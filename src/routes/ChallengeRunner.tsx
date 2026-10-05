@@ -253,6 +253,11 @@ export default function ChallengeRunner() {
   const [selectedBlochQubit, setSelectedBlochQubit] = useState<number>(0);
   const [dismissAuthBanner, setDismissAuthBanner] = useState<boolean>(false);
 
+  // Drag and Drop state
+  const [dragOverCell, setDragOverCell] = useState<{ qubit: number; step: number } | null>(null);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [draggedGate, setDraggedGate] = useState<SupportedGate | null>(null);
+
   // Prediction challenge inputs
   const [predP0, setPredP0] = useState<string>('0.50');
   const [predP1, setPredP1] = useState<string>('0.50');
@@ -315,7 +320,52 @@ export default function ChallengeRunner() {
     }
   };
 
-  // Wire gate placement
+  // Wire gate placement & drag-and-drop
+  const placeGateAt = (gateToPlace: SupportedGate, qIdx: number, stepIdx: number) => {
+    // Filter out any op that already occupies this exact wire and step
+    const filteredOps = circuit.operations.filter(
+      (o) => !(o.step === stepIdx && (o.targets.includes(qIdx) || (o.controls && o.controls.includes(qIdx))))
+    );
+
+    const isMulti = gateToPlace === 'CX' || gateToPlace === 'CZ' || gateToPlace === 'SWAP';
+    const targetQubit = isMulti ? (qIdx === circuit.qubits - 1 ? qIdx - 1 : qIdx + 1) : qIdx;
+    const controlQubit = isMulti ? qIdx : undefined;
+
+    const newOp: GateOperation = {
+      id: `ch-op-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      gate: gateToPlace,
+      targets: isMulti ? [targetQubit] : [qIdx],
+      controls: controlQubit !== undefined ? [controlQubit] : [],
+      step: stepIdx,
+      params: gateToPlace.startsWith('R') ? { theta: 1.5708 } : undefined,
+    };
+
+    setCircuit({ ...circuit, operations: [...filteredOps, newOp] });
+  };
+
+  const moveGate = (opId: string, toQubit: number, toStep: number) => {
+    const existingOp = circuit.operations.find((o) => o.id === opId);
+    if (!existingOp) return;
+
+    // Remove the moved op and anything at target cell
+    const otherOps = circuit.operations.filter(
+      (o) => o.id !== opId && !(o.step === toStep && (o.targets.includes(toQubit) || (o.controls && o.controls.includes(toQubit))))
+    );
+
+    const isMulti = existingOp.gate === 'CX' || existingOp.gate === 'CZ' || existingOp.gate === 'SWAP';
+    const targetQubit = isMulti ? (toQubit === circuit.qubits - 1 ? toQubit - 1 : toQubit + 1) : toQubit;
+    const controlQubit = isMulti ? toQubit : undefined;
+
+    const movedOp: GateOperation = {
+      ...existingOp,
+      targets: isMulti ? [targetQubit] : [toQubit],
+      controls: controlQubit !== undefined ? [controlQubit] : [],
+      step: toStep,
+    };
+
+    setCircuit({ ...circuit, operations: [...otherOps, movedOp] });
+  };
+
   const handleCellClick = (qIdx: number, stepIdx: number) => {
     const existingIdx = circuit.operations.findIndex(
       (o) => o.step === stepIdx && (o.targets.includes(qIdx) || (o.controls && o.controls.includes(qIdx)))
@@ -327,20 +377,7 @@ export default function ChallengeRunner() {
       return;
     }
 
-    const isMulti = selectedGate === 'CX' || selectedGate === 'CZ' || selectedGate === 'SWAP';
-    const targetQubit = isMulti ? (qIdx === circuit.qubits - 1 ? qIdx - 1 : qIdx + 1) : qIdx;
-    const controlQubit = isMulti ? qIdx : undefined;
-
-    const newOp: GateOperation = {
-      id: `ch-op-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      gate: selectedGate,
-      targets: isMulti ? [targetQubit] : [qIdx],
-      controls: controlQubit !== undefined ? [controlQubit] : [],
-      step: stepIdx,
-      params: selectedGate.startsWith('R') ? { theta: 1.5708 } : undefined,
-    };
-
-    setCircuit({ ...circuit, operations: [...circuit.operations, newOp] });
+    placeGateAt(selectedGate, qIdx, stepIdx);
   };
 
   const handleResetStarter = () => {
@@ -790,11 +827,14 @@ export default function ChallengeRunner() {
             {/* Categorized Tactile Gate Palette */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold block">
-                  Gate Palette · Active Tool: <span className="text-cyan-300">{activeGateDef.name} ({activeGateDef.label})</span>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold block flex items-center gap-2">
+                  <span>Gate Palette</span>
+                  <span className="text-cyan-400 font-normal">·</span>
+                  <span className="text-cyan-300">{activeGateDef.name} ({activeGateDef.label})</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-300">Drag & Drop Ready</span>
                 </span>
-                <span className="text-[10px] text-slate-500 font-mono hidden sm:inline">
-                  Click wire cell to insert/remove
+                <span className="text-[10px] text-slate-400 font-mono hidden sm:inline flex items-center gap-1">
+                  <span>🖐️ Drag gate to wire, or click to place</span>
                 </span>
               </div>
 
@@ -804,12 +844,26 @@ export default function ChallengeRunner() {
                   return (
                     <button
                       key={g.gate}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', g.gate);
+                        e.dataTransfer.setData('application/quantum-gate', g.gate);
+                        e.dataTransfer.effectAllowed = 'copyMove';
+                        setSelectedGate(g.gate);
+                        setIsDragging(true);
+                        setDraggedGate(g.gate);
+                      }}
+                      onDragEnd={() => {
+                        setIsDragging(false);
+                        setDraggedGate(null);
+                        setDragOverCell(null);
+                      }}
                       onClick={() => setSelectedGate(g.gate)}
-                      title={`${g.name} — ${g.desc}`}
-                      className={`h-9 min-w-9 px-3 rounded-xl border font-mono text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      title={`${g.name} — ${g.desc} (Drag onto wire or click to select)`}
+                      className={`h-9 min-w-9 px-3 rounded-xl border font-mono text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-grab active:cursor-grabbing select-none ${
                         isSelected
                           ? `${g.colorBorder} ${g.colorBg} ${g.colorText} ${g.colorGlow} ring-2 ring-cyan-400/50 scale-105 z-10`
-                          : 'border-white/10 bg-[#161d2d]/80 hover:border-white/30 text-slate-200'
+                          : 'border-white/10 bg-[#161d2d]/80 hover:border-white/30 text-slate-200 hover:scale-102'
                       }`}
                     >
                       <span className="font-black text-sm">{g.label}</span>
@@ -863,6 +917,7 @@ export default function ChallengeRunner() {
                             (o) => o.step === stepIdx && (o.targets.includes(qIdx) || (o.controls && o.controls.includes(qIdx)))
                           );
                           const isControl = op?.controls?.includes(qIdx);
+                          const isOver = dragOverCell?.qubit === qIdx && dragOverCell?.step === stepIdx;
 
                           // Check if this step is part of a multi-qubit gate (e.g. CNOT control -> target bus)
                           const multiOp = circuit.operations.find(
@@ -874,24 +929,87 @@ export default function ChallengeRunner() {
                           const gateDef = op ? PALETTE_GATES.find((g) => g.gate === op.gate) : null;
 
                           return (
-                            <div key={stepIdx} className="relative flex items-center justify-center w-9 h-11">
+                            <div
+                              key={stepIdx}
+                              className="relative flex items-center justify-center w-9 h-11"
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = 'copy';
+                                if (dragOverCell?.qubit !== qIdx || dragOverCell?.step !== stepIdx) {
+                                  setDragOverCell({ qubit: qIdx, step: stepIdx });
+                                }
+                              }}
+                              onDragEnter={(e) => {
+                                e.preventDefault();
+                                setDragOverCell({ qubit: qIdx, step: stepIdx });
+                              }}
+                              onDragLeave={() => {
+                                if (dragOverCell?.qubit === qIdx && dragOverCell?.step === stepIdx) {
+                                  setDragOverCell(null);
+                                }
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                setDragOverCell(null);
+                                setIsDragging(false);
+                                setDraggedGate(null);
+
+                                const moveId = e.dataTransfer.getData('application/quantum-move-id');
+                                if (moveId) {
+                                  moveGate(moveId, qIdx, stepIdx);
+                                  return;
+                                }
+
+                                const gate = (e.dataTransfer.getData('application/quantum-gate') || e.dataTransfer.getData('text/plain')) as SupportedGate;
+                                if (gate && PALETTE_GATES.some((p) => p.gate === gate)) {
+                                  placeGateAt(gate, qIdx, stepIdx);
+                                }
+                              }}
+                            >
                               {/* Vertical bus line connecting control to target */}
                               {hasBusLine && isUpperWire && (
                                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 w-[2px] h-[48px] bg-indigo-500 z-0 pointer-events-none shadow-[0_0_8px_rgba(99,102,241,0.8)]" />
                               )}
 
                               <button
+                                draggable={!!op}
+                                onDragStart={(e) => {
+                                  if (op) {
+                                    e.dataTransfer.setData('text/plain', op.gate);
+                                    e.dataTransfer.setData('application/quantum-move-id', op.id);
+                                    e.dataTransfer.effectAllowed = 'move';
+                                    setIsDragging(true);
+                                    setDraggedGate(op.gate);
+                                  }
+                                }}
+                                onDragEnd={() => {
+                                  setIsDragging(false);
+                                  setDraggedGate(null);
+                                  setDragOverCell(null);
+                                }}
                                 onClick={() => handleCellClick(qIdx, stepIdx)}
-                                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all z-10 font-mono text-xs font-black shadow-md cursor-pointer ${
-                                  op
-                                    ? isControl
-                                      ? 'bg-indigo-600 text-white border-white shadow-[0_0_12px_rgba(99,102,241,0.6)]'
-                                      : `${gateDef?.colorBg ?? 'bg-[#182030]'} ${gateDef?.colorBorder ?? 'border-cyan-500'} ${gateDef?.colorText ?? 'text-cyan-300'} hover:border-rose-500 hover:text-rose-400`
-                                    : 'border-white/5 bg-[#141a26]/40 hover:border-cyan-500/40 hover:bg-[#1a2333]'
+                                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all z-10 font-mono text-xs font-black shadow-md ${
+                                  op ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                                } ${
+                                  isOver
+                                    ? 'ring-2 ring-cyan-400 bg-cyan-500/30 border-cyan-300 scale-110 shadow-[0_0_16px_rgba(6,182,212,0.9)] z-20'
+                                    : op
+                                      ? isControl
+                                        ? 'bg-indigo-600 text-white border-white shadow-[0_0_12px_rgba(99,102,241,0.6)]'
+                                        : `${gateDef?.colorBg ?? 'bg-[#182030]'} ${gateDef?.colorBorder ?? 'border-cyan-500'} ${gateDef?.colorText ?? 'text-cyan-300'} hover:border-rose-500 hover:text-rose-400`
+                                      : 'border-white/5 bg-[#141a26]/40 hover:border-cyan-500/40 hover:bg-[#1a2333]'
                                 }`}
-                                title={op ? `Remove ${op.gate} at step ${stepIdx}` : `Place ${selectedGate} on q${qIdx} at step ${stepIdx}`}
+                                title={
+                                  op
+                                    ? `Drag to move or click to remove ${op.gate} at step ${stepIdx}`
+                                    : `Drop gate or click to place ${selectedGate} on q${qIdx} at step ${stepIdx}`
+                                }
                               >
-                                {op ? (
+                                {isOver && !op ? (
+                                  <span className="text-cyan-300 font-bold text-xs animate-pulse">
+                                    {draggedGate || '+'}
+                                  </span>
+                                ) : op ? (
                                   isControl ? (
                                     <div className="w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_6px_#fff]" />
                                   ) : (
