@@ -23,7 +23,7 @@
 
 import React, { useState, useCallback, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
-import CryostatScene, { type SignalPovMode } from "../components/CryostatScene";
+import CryostatScene, { type SignalPovMode, type ShieldMode } from "../components/CryostatScene";
 import {
   HARDWARE_COMPONENTS,
   COMPONENT_ALIASES,
@@ -32,7 +32,9 @@ import { SIGNAL_FLOW_STEPS } from "../lib/signal-flow";
 
 export default function QuantumHardwarePage() {
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
-  const [selectedId, setSelectedId] = useState<string>("vacuum-enclosure-and-radiation-shields");
+  const [selectedId, setSelectedId] = useState<string>("room-temperature-flange");
+  const [shieldsOpen, setShieldsOpen] = useState(true);
+  const [shieldMode, setShieldMode] = useState<ShieldMode>("cutaway");
   const [activeTab, setActiveTab] = useState<"components" | "description">("description");
   // Default collapsed on mobile so the 3D model is immediately visible & interactive
   const [cardCollapsed, setCardCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
@@ -80,12 +82,24 @@ export default function QuantumHardwarePage() {
     const prevIdx = currentCompIndex <= 0 ? HARDWARE_COMPONENTS.length - 1 : currentCompIndex - 1;
     const target = HARDWARE_COMPONENTS[prevIdx];
     setSelectedId(target.id);
+    if (target.id === "vacuum-enclosure-and-radiation-shields") {
+      setShieldsOpen(false);
+      setShieldMode("cutaway");
+    } else {
+      setShieldsOpen(true);
+    }
   }, [currentCompIndex]);
 
   const handleNextComponent = useCallback(() => {
     const nextIdx = currentCompIndex >= HARDWARE_COMPONENTS.length - 1 ? 0 : currentCompIndex + 1;
     const target = HARDWARE_COMPONENTS[nextIdx];
     setSelectedId(target.id);
+    if (target.id === "vacuum-enclosure-and-radiation-shields") {
+      setShieldsOpen(false);
+      setShieldMode("cutaway");
+    } else {
+      setShieldsOpen(true);
+    }
   }, [currentCompIndex]);
 
   // Filtered components for the "Components" tab
@@ -107,6 +121,12 @@ export default function QuantumHardwarePage() {
     if (!isMobile) {
       setCardCollapsed(false); // auto-expand card on desktop
     }
+    if (canonical === "vacuum-enclosure-and-radiation-shields") {
+      setShieldsOpen(false);
+      setShieldMode("cutaway");
+    } else {
+      setShieldsOpen(true);
+    }
     if (tourRunning && tourRef.current) {
       clearInterval(tourRef.current);
       setTourRunning(false);
@@ -115,10 +135,11 @@ export default function QuantumHardwarePage() {
 
   /* Reset View */
   const resetView = useCallback(() => {
-    setSelectedId("");
+    setSelectedId("room-temperature-flange");
     setActiveTab("description");
     setIsolated(false);
     setExplodeFactor(0);
+    setShieldsOpen(true);
     if (tourRunning && tourRef.current) {
       clearInterval(tourRef.current);
       setTourRunning(false);
@@ -128,6 +149,11 @@ export default function QuantumHardwarePage() {
       setSignalPlaying(false);
     }
   }, [tourRunning, signalTracingActive]);
+
+  /* Toggle Shields */
+  const toggleShields = useCallback(() => {
+    setShieldsOpen((prev) => !prev);
+  }, []);
 
   /* Focus specifically on Room Temperature Flange (Bluefors reference) */
   const focusRoomTempFlange = useCallback(() => {
@@ -470,6 +496,8 @@ export default function QuantumHardwarePage() {
           activeSignalStep={activeSignalStep}
           signalProgress={signalProgress}
           signalPovMode={signalPovMode}
+          shieldsOpen={shieldsOpen}
+          shieldMode={shieldMode}
           onSelectComponent={handleSelectComponent}
           onHover={setTooltip}
           onResetViewRequest={resetView}
@@ -566,6 +594,31 @@ export default function QuantumHardwarePage() {
             >
               {tourRunning ? "Pause" : "Auto"}
             </button>
+          </div>
+
+          <div className="w-px h-6 bg-white/15 hidden sm:block" />
+
+          {/* Radiation Shields & Cans Controls */}
+          <div className="flex items-center justify-between sm:justify-start gap-2">
+            <span className="font-semibold text-slate-300">Shields:</span>
+            <button
+              onClick={toggleShields}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide transition-all cursor-pointer ${
+                shieldsOpen
+                  ? "bg-amber-600/80 hover:bg-amber-600 text-white"
+                  : "bg-cyan-600/80 hover:bg-cyan-600 text-white"
+              }`}
+            >
+              {shieldsOpen ? "🛡️ Lowered (Chandelier)" : "🛡️ Raised (Shields Up)"}
+            </button>
+            {!shieldsOpen && (
+              <button
+                onClick={() => setShieldMode((m) => (m === "cutaway" ? "closed" : "cutaway"))}
+                className="px-2 py-1 rounded-lg text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-800 hover:bg-cyan-900 cursor-pointer"
+              >
+                {shieldMode === "cutaway" ? "Cutaway View" : "Full Enclosure"}
+              </button>
+            )}
           </div>
 
           <div className="w-px h-6 bg-white/15 hidden sm:block" />
@@ -815,6 +868,19 @@ export default function QuantumHardwarePage() {
             className="hidden sm:flex px-3 h-9 rounded-xl bg-[#1e2227]/90 hover:bg-[#2a3036] text-cyan-300 items-center justify-center font-mono text-xs font-bold border border-cyan-500/30 shadow-lg active:scale-95 cursor-pointer transition-colors"
           >
             {explodeFactor > 0.1 ? "Collapse" : "Explode"}
+          </button>
+
+          {/* Quick Shields View Toggle */}
+          <button
+            onClick={toggleShields}
+            title={shieldsOpen ? "Raise Vacuum Enclosure & Shields" : "Lower Shields to View Interior Chandelier"}
+            className={`hidden sm:flex px-3 h-9 rounded-xl items-center justify-center font-mono text-xs font-bold border shadow-lg active:scale-95 cursor-pointer transition-colors gap-1.5 ${
+              shieldsOpen
+                ? "bg-[#1e2227]/90 hover:bg-[#2a3036] text-amber-300 border-amber-500/30"
+                : "bg-cyan-950/80 hover:bg-cyan-900 border-cyan-500/40 text-cyan-300"
+            }`}
+          >
+            <span>{shieldsOpen ? "🛡️ Shields Down" : "🛡️ Shields Up"}</span>
           </button>
 
           {/* Reset Camera View */}

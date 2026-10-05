@@ -435,15 +435,27 @@ function buildCryostat(root: THREE.Group) {
     shieldGroup.add(portGlass);
   });
 
-  // 50K Radiation Shield Can
+  // 50K Radiation Shield Can (Closed)
   const shield50K = makeCylinder(0.98, 0.98, 4.30, 48, MAT.shield50KCan, true, 0, Math.PI * 2);
   tag(shield50K, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.40, 0), new THREE.Vector3(0, 0.40, 0), "Shield50K");
   shieldGroup.add(shield50K);
 
-  // 4K Radiation Shield Can
+  // 50K Cutaway Radiation Shield Can (matches 140° opening)
+  const cutawayShield50K = makeCylinder(0.98, 0.98, 4.30, 48, MAT.shield50KCan, true, Math.PI * 0.2, Math.PI * 1.6);
+  cutawayShield50K.visible = false;
+  tag(cutawayShield50K, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.40, 0), new THREE.Vector3(0, 0.40, 0), "Shield50KCutaway");
+  shieldGroup.add(cutawayShield50K);
+
+  // 4K Radiation Shield Can (Closed)
   const shield4K = makeCylinder(0.88, 0.88, 3.20, 48, MAT.shield4KCan, true, 0, Math.PI * 2);
   tag(shield4K, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.10, 0), new THREE.Vector3(0, 0.10, 0), "Shield4K");
   shieldGroup.add(shield4K);
+
+  // 4K Cutaway Radiation Shield Can (matches 140° opening)
+  const cutawayShield4K = makeCylinder(0.88, 0.88, 3.20, 48, MAT.shield4KCan, true, Math.PI * 0.2, Math.PI * 1.6);
+  cutawayShield4K.visible = false;
+  tag(cutawayShield4K, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 0.10, 0), new THREE.Vector3(0, 0.10, 0), "Shield4KCutaway");
+  shieldGroup.add(cutawayShield4K);
 
   const topCanRing = makeCylinder(1.12, 1.12, 0.09, 48, MAT.vacCanRing);
   tag(topCanRing, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, 3.42, 0), new THREE.Vector3(0, 4.3, 0), "VacCanTopRing");
@@ -469,7 +481,7 @@ function buildCryostat(root: THREE.Group) {
 
   // Faint Floor Pedestal / Reflection Disc (Stationary on ground)
   const floorDisc = makeDisc(2.2, 0.02, MAT.floorPedestal, 48);
-  tag(floorDisc, "vacuum-enclosure-and-radiation-shields", new THREE.Vector3(0, -2.42, 0), new THREE.Vector3(0, -3.42, 0), "FloorPedestal");
+  tag(floorDisc, "floor-pedestal", new THREE.Vector3(0, -2.42, 0), new THREE.Vector3(0, -3.42, 0), "FloorPedestal");
   root.add(floorDisc);
 
   // ── 3. Room Temperature Flange (~300 K) ───────────────────
@@ -1017,8 +1029,8 @@ export default function CryostatScene({
   onHover,
   cameraPreset = "home",
   renderMode = "presentation",
-  shieldsOpen = false,
-  shieldMode = "closed",
+  shieldsOpen = true,
+  shieldMode = "cutaway",
   vacuumEnclosureVisible = false,
   cutawayMode = false,
   inspectTrigger = 0,
@@ -1061,7 +1073,7 @@ export default function CryostatScene({
   const shieldsOpenRef = useRef<boolean>(shieldsOpen);
   const shieldModeRef = useRef<ShieldMode>(shieldMode);
   const shieldGroupRef = useRef<THREE.Group | null>(null);
-  const shieldYRef = useRef<number>(shieldsOpen ? -5.0 : 0.0);
+  const shieldYRef = useRef<number>(shieldsOpen ? -5.6 : 0.0);
 
   useEffect(() => {
     shieldsOpenRef.current = shieldsOpen;
@@ -1666,22 +1678,25 @@ export default function CryostatScene({
       }
 
       // Smooth animated shield elevator movement (opening/closing)
-      const targetShieldY = shieldsOpenRef.current ? -5.0 : 0.0;
+      const targetShieldY = shieldsOpenRef.current ? -5.6 : 0.0;
       shieldYRef.current += (targetShieldY - shieldYRef.current) * 0.08;
       if (shieldGroupRef.current) {
         shieldGroupRef.current.position.y = shieldYRef.current;
 
+        const isCutaway = shieldModeRef.current === "cutaway";
         const fullCan = shieldGroupRef.current.getObjectByName("OuterVacuumCan");
         const cutawayCan = shieldGroupRef.current.getObjectByName("OuterVacuumCanCutaway");
-        if (fullCan && cutawayCan) {
-          if (shieldModeRef.current === "cutaway") {
-            fullCan.visible = false;
-            cutawayCan.visible = true;
-          } else {
-            fullCan.visible = true;
-            cutawayCan.visible = false;
-          }
-        }
+        const s50 = shieldGroupRef.current.getObjectByName("Shield50K");
+        const cut50 = shieldGroupRef.current.getObjectByName("Shield50KCutaway");
+        const s4 = shieldGroupRef.current.getObjectByName("Shield4K");
+        const cut4 = shieldGroupRef.current.getObjectByName("Shield4KCutaway");
+
+        if (fullCan) fullCan.visible = !isCutaway;
+        if (cutawayCan) cutawayCan.visible = isCutaway;
+        if (s50) s50.visible = !isCutaway;
+        if (cut50) cut50.visible = isCutaway;
+        if (s4) s4.visible = !isCutaway;
+        if (cut4) cut4.visible = isCutaway;
       }
 
       controls.update();
@@ -1771,17 +1786,20 @@ export default function CryostatScene({
     shieldGroupRef.current = shieldGroup;
 
     if (shieldGroup) {
+      const isCutaway = shieldMode === "cutaway";
       const fullCan = shieldGroup.getObjectByName("OuterVacuumCan");
       const cutawayCan = shieldGroup.getObjectByName("OuterVacuumCanCutaway");
-      if (fullCan && cutawayCan) {
-        if (shieldMode === "cutaway") {
-          fullCan.visible = false;
-          cutawayCan.visible = true;
-        } else {
-          fullCan.visible = true;
-          cutawayCan.visible = false;
-        }
-      }
+      const s50 = shieldGroup.getObjectByName("Shield50K");
+      const cut50 = shieldGroup.getObjectByName("Shield50KCutaway");
+      const s4 = shieldGroup.getObjectByName("Shield4K");
+      const cut4 = shieldGroup.getObjectByName("Shield4KCutaway");
+
+      if (fullCan) fullCan.visible = !isCutaway;
+      if (cutawayCan) cutawayCan.visible = isCutaway;
+      if (s50) s50.visible = !isCutaway;
+      if (cut50) cut50.visible = isCutaway;
+      if (s4) s4.visible = !isCutaway;
+      if (cut4) cut4.visible = isCutaway;
     }
   }, [shieldMode, shieldsOpen]);
 
@@ -1805,7 +1823,7 @@ export default function CryostatScene({
 
       if (isSelected) {
         if (canonicalMetaId === "vacuum-enclosure-and-radiation-shields") {
-          if (mesh.name === "OuterVacuumCan") {
+          if (mesh.name === "OuterVacuumCan" || mesh.name === "OuterVacuumCanCutaway") {
             mesh.material = MAT.selectedBlueGlass;
           } else if (origMat) {
             mesh.material = origMat;
