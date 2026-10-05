@@ -3,8 +3,12 @@ import { useParams, Link } from 'react-router-dom';
 import {
   Award, ArrowLeft, Play, RotateCcw, CheckCircle2, AlertTriangle,
   Layers, Code, ShieldCheck, Sparkles, Bug, Eye, Zap, RefreshCw,
-  Cpu, FileCheck
+  Cpu, FileCheck, HelpCircle, Compass, Bot, ChevronDown, ChevronUp,
+  Check, X, Activity, Gauge, Info, ExternalLink, Lightbulb
 } from 'lucide-react';
+import { InlineMath, BlockMath } from 'react-katex';
+import 'katex/dist/katex.min.css';
+
 import {
   getChallenge,
   evaluateChallenge,
@@ -18,19 +22,210 @@ import { useQuantumSession } from '../providers/QuantumSessionProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { fetchProgressSummary, type StudentProgressSummary } from '../api/progress';
 
-const CHALLENGE_GATES: Array<{ gate: SupportedGate; label: string }> = [
-  { gate: 'H', label: 'H' },
-  { gate: 'X', label: 'X' },
-  { gate: 'Y', label: 'Y' },
-  { gate: 'Z', label: 'Z' },
-  { gate: 'S', label: 'S' },
-  { gate: 'T', label: 'T' },
-  { gate: 'CX', label: 'CX' },
-  { gate: 'CZ', label: 'CZ' },
-  { gate: 'SWAP', label: 'SWAP' },
-  { gate: 'MEASURE', label: 'M' },
-  { gate: 'RESET', label: '|0⟩' },
+/* ─── Categorized Tactile Gate Palette Definitions ─────────── */
+interface GatePaletteItem {
+  gate: SupportedGate;
+  label: string;
+  name: string;
+  category: 'Superposition' | 'Pauli' | 'Phase' | 'Entangling' | 'Non-Unitary';
+  desc: string;
+  formula: string;
+  colorBorder: string;
+  colorBg: string;
+  colorText: string;
+  colorGlow: string;
+}
+
+const PALETTE_GATES: GatePaletteItem[] = [
+  {
+    gate: 'H',
+    label: 'H',
+    name: 'Hadamard',
+    category: 'Superposition',
+    desc: 'Creates equal superposition: |0⟩ → (|0⟩+|1⟩)/√2',
+    formula: '1/√2 [[1, 1], [1, -1]]',
+    colorBorder: 'border-cyan-500/50',
+    colorBg: 'bg-cyan-950/40 hover:bg-cyan-900/60',
+    colorText: 'text-cyan-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(6,182,212,0.4)]',
+  },
+  {
+    gate: 'X',
+    label: 'X',
+    name: 'Pauli-X (NOT)',
+    category: 'Pauli',
+    desc: 'Bit-flip: inverts |0⟩ ↔ |1⟩',
+    formula: '[[0, 1], [1, 0]]',
+    colorBorder: 'border-emerald-500/50',
+    colorBg: 'bg-emerald-950/40 hover:bg-emerald-900/60',
+    colorText: 'text-emerald-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(16,185,129,0.4)]',
+  },
+  {
+    gate: 'Y',
+    label: 'Y',
+    name: 'Pauli-Y',
+    category: 'Pauli',
+    desc: 'Bit and phase flip: |0⟩ → i|1⟩, |1⟩ → -i|0⟩',
+    formula: '[[0, -i], [i, 0]]',
+    colorBorder: 'border-emerald-500/50',
+    colorBg: 'bg-emerald-950/40 hover:bg-emerald-900/60',
+    colorText: 'text-emerald-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(16,185,129,0.4)]',
+  },
+  {
+    gate: 'Z',
+    label: 'Z',
+    name: 'Pauli-Z (Phase)',
+    category: 'Pauli',
+    desc: 'Phase-flip: |0⟩ → |0⟩, |1⟩ → -|1⟩ (Flips |Φ⁺⟩ ↔ |Φ⁻⟩)',
+    formula: '[[1, 0], [0, -1]]',
+    colorBorder: 'border-amber-500/50',
+    colorBg: 'bg-amber-950/40 hover:bg-amber-900/60',
+    colorText: 'text-amber-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(245,158,11,0.4)]',
+  },
+  {
+    gate: 'S',
+    label: 'S',
+    name: 'Phase (√Z)',
+    category: 'Phase',
+    desc: 'Quarter phase rotation (π/2): |1⟩ → i|1⟩',
+    formula: 'diag(1, i)',
+    colorBorder: 'border-purple-500/50',
+    colorBg: 'bg-purple-950/40 hover:bg-purple-900/60',
+    colorText: 'text-purple-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(168,85,247,0.4)]',
+  },
+  {
+    gate: 'T',
+    label: 'T',
+    name: 'π/8 (√S)',
+    category: 'Phase',
+    desc: 'Eighth phase rotation (π/4): |1⟩ → e^(iπ/4)|1⟩',
+    formula: 'diag(1, e^(iπ/4))',
+    colorBorder: 'border-purple-500/50',
+    colorBg: 'bg-purple-950/40 hover:bg-purple-900/60',
+    colorText: 'text-purple-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(168,85,247,0.4)]',
+  },
+  {
+    gate: 'CX',
+    label: 'CX',
+    name: 'CNOT',
+    category: 'Entangling',
+    desc: 'Controlled-NOT: inverts target qubit when control is |1⟩',
+    formula: '|0⟩⟨0|⊗I + |1⟩⟨1|⊗X',
+    colorBorder: 'border-indigo-500/50',
+    colorBg: 'bg-indigo-950/40 hover:bg-indigo-900/60',
+    colorText: 'text-indigo-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(99,102,241,0.4)]',
+  },
+  {
+    gate: 'CZ',
+    label: 'CZ',
+    name: 'Controlled-Z',
+    category: 'Entangling',
+    desc: 'Applies phase flip (-1) only to state |11⟩',
+    formula: '|0⟩⟨0|⊗I + |1⟩⟨1|⊗Z',
+    colorBorder: 'border-indigo-500/50',
+    colorBg: 'bg-indigo-950/40 hover:bg-indigo-900/60',
+    colorText: 'text-indigo-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(99,102,241,0.4)]',
+  },
+  {
+    gate: 'SWAP',
+    label: 'SWAP',
+    name: 'Swap',
+    category: 'Entangling',
+    desc: 'Exchanges quantum states between two wires',
+    formula: '[[1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]]',
+    colorBorder: 'border-indigo-500/50',
+    colorBg: 'bg-indigo-950/40 hover:bg-indigo-900/60',
+    colorText: 'text-indigo-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(99,102,241,0.4)]',
+  },
+  {
+    gate: 'MEASURE',
+    label: 'M',
+    name: 'Measure',
+    category: 'Non-Unitary',
+    desc: 'Projective Z-basis collapse into classical register',
+    formula: '{P₀, P₁}',
+    colorBorder: 'border-rose-500/50',
+    colorBg: 'bg-rose-950/40 hover:bg-rose-900/60',
+    colorText: 'text-rose-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(244,63,94,0.4)]',
+  },
+  {
+    gate: 'RESET',
+    label: '|0⟩',
+    name: 'Reset',
+    category: 'Non-Unitary',
+    desc: 'Non-unitary reset: forces qubit back to |0⟩',
+    formula: '|0⟩⟨ψ|',
+    colorBorder: 'border-slate-500/50',
+    colorBg: 'bg-slate-900/60 hover:bg-slate-800/80',
+    colorText: 'text-slate-300',
+    colorGlow: 'shadow-[0_0_12px_rgba(148,163,184,0.4)]',
+  },
 ];
+
+/* ─── Math Formatter for Natural Human Readability ─────────── */
+function FormattedMathText({ text }: { text: string }) {
+  const parts = text.split(/(\|Phi[+-]>|\|Psi[+-]>|\(\|00>\s*[+-]\s*\|11>\)\/sqrt\(2\)|\|[01]{1,2}>)/g);
+  return (
+    <span className="leading-relaxed">
+      {parts.map((part, i) => {
+        if (part === '|Phi+>') {
+          return (
+            <span key={i} className="inline-flex items-center px-1.5 py-0.5 font-mono text-cyan-300 font-bold bg-cyan-950/70 rounded-md border border-cyan-500/40 mx-0.5 text-xs shadow-sm">
+              <InlineMath math="|\Phi^+\rangle" />
+            </span>
+          );
+        }
+        if (part === '|Phi->') {
+          return (
+            <span key={i} className="inline-flex items-center px-1.5 py-0.5 font-mono text-amber-300 font-bold bg-amber-950/70 rounded-md border border-amber-500/40 mx-0.5 text-xs shadow-sm">
+              <InlineMath math="|\Phi^-\rangle" />
+            </span>
+          );
+        }
+        if (part === '|Psi+>') {
+          return (
+            <span key={i} className="inline-flex items-center px-1.5 py-0.5 font-mono text-indigo-300 font-bold bg-indigo-950/70 rounded-md border border-indigo-500/40 mx-0.5 text-xs shadow-sm">
+              <InlineMath math="|\Psi^+\rangle" />
+            </span>
+          );
+        }
+        if (part === '|Psi->') {
+          return (
+            <span key={i} className="inline-flex items-center px-1.5 py-0.5 font-mono text-purple-300 font-bold bg-purple-950/70 rounded-md border border-purple-500/40 mx-0.5 text-xs shadow-sm">
+              <InlineMath math="|\Psi^-\rangle" />
+            </span>
+          );
+        }
+        if (part.includes('/sqrt(2)')) {
+          const isMinus = part.includes('-');
+          return (
+            <span key={i} className="inline-flex items-center px-2 py-0.5 font-mono text-emerald-300 font-bold bg-emerald-950/70 rounded-md border border-emerald-500/40 mx-0.5 text-xs shadow-sm">
+              <InlineMath math={isMinus ? "\\frac{|00\\rangle - |11\\rangle}{\\sqrt{2}}" : "\\frac{|00\\rangle + |11\\rangle}{\\sqrt{2}}"} />
+            </span>
+          );
+        }
+        if (/^\|[01]{1,2}>$/.test(part)) {
+          const bits = part.slice(1, -1);
+          return (
+            <span key={i} className="inline-flex items-center px-1 py-0.5 font-mono text-cyan-200 font-semibold bg-surface-secondary rounded border border-border mx-0.5 text-xs">
+              <InlineMath math={`|${bits}\\rangle`} />
+            </span>
+          );
+        }
+        return <span key={i}>{part}</span>;
+      })}
+    </span>
+  );
+}
 
 export default function ChallengeRunner() {
   const { challengeId } = useParams<{ challengeId: string }>();
@@ -52,6 +247,12 @@ export default function ChallengeRunner() {
   const [nextStep, setNextStep] = useState<StudentProgressSummary['recommendation'] | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // UI Interactive Enhancements
+  const [showHint, setShowHint] = useState<boolean>(false);
+  const [stateTab, setStateTab] = useState<'amplitudes' | 'probabilities' | 'bloch'>('amplitudes');
+  const [selectedBlochQubit, setSelectedBlochQubit] = useState<number>(0);
+  const [dismissAuthBanner, setDismissAuthBanner] = useState<boolean>(false);
+
   // Prediction challenge inputs
   const [predP0, setPredP0] = useState<string>('0.50');
   const [predP1, setPredP1] = useState<string>('0.50');
@@ -65,6 +266,7 @@ export default function ChallengeRunner() {
         setCircuit(JSON.parse(JSON.stringify(ch.starter_circuit)));
         setAssessment(null);
         setNextStep(null);
+        setShowHint(false);
       })
       .catch((err) => setErrorMsg(err.message || 'Challenge not found'));
   }, [challengeId]);
@@ -150,12 +352,34 @@ export default function ChallengeRunner() {
     }
   };
 
+  const handleAskAria = () => {
+    window.dispatchEvent(
+      new CustomEvent('quantum-lens:studio-context', {
+        detail: {
+          circuit,
+          challengeId,
+          challengeTitle: challenge?.title,
+          assessment,
+        },
+      })
+    );
+    window.dispatchEvent(new Event('quantum-lens:open-mentor'));
+  };
+
   if (!challenge) {
     return (
-      <div className="max-w-4xl mx-auto py-16 text-center space-y-4">
-        <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto" />
-        <h2 className="text-xl font-semibold text-text-primary">Challenge Not Found</h2>
-        <Link to="/labs/challenges" className="btn btn-primary inline-flex items-center gap-2 text-xs">
+      <div className="max-w-4xl mx-auto py-20 text-center space-y-6">
+        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto shadow-lg">
+          <AlertTriangle className="w-8 h-8 text-amber-400" />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-2xl font-bold text-white tracking-tight">Challenge Not Found</h2>
+          <p className="text-sm text-slate-400">The requested quantum challenge catalog entry could not be resolved.</p>
+        </div>
+        <Link
+          to="/labs/challenges"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-lg transition-all"
+        >
           <ArrowLeft className="w-4 h-4" />
           <span>Return to Challenge Catalog</span>
         </Link>
@@ -163,101 +387,234 @@ export default function ChallengeRunner() {
     );
   }
 
-  const primaryBlochVector = simResult?.reducedStates?.[0]?.blochVector ?? { x: 0, y: 0, z: 1 };
+  const primaryBlochVector = simResult?.reducedStates?.[selectedBlochQubit]?.blochVector ?? { x: 0, y: 0, z: 1 };
+  const currentPurity = simResult?.reducedStates?.[selectedBlochQubit]?.purity ?? 1.0;
+  const isQubitEntangled = simResult?.reducedStates?.[selectedBlochQubit]?.isEntangled ?? false;
+
   const totalSlots = Math.max(8, circuit.operations.reduce((m, o) => Math.max(m, o.step), 0) + 3);
   const currentGateCount = circuit.operations.length;
   const currentDepth = Math.max(0, ...circuit.operations.map((o) => o.step + 1));
+  const activeGateDef = PALETTE_GATES.find((g) => g.gate === selectedGate) || PALETTE_GATES[0];
 
   return (
-    <div className="max-w-6xl mx-auto py-6 sm:py-8 space-y-6">
-      {/* ── Top Header ────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/labs/challenges"
-            className="p-1.5 rounded-lg border border-border bg-surface-secondary text-text-muted hover:text-text-primary transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-brand font-semibold">
-                Challenge Mode ({challenge.type.toUpperCase()})
-              </span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-secondary text-text-muted border border-border font-mono">
-                {challenge.difficulty}
-              </span>
-            </div>
-            <h1 className="text-lg sm:text-xl font-semibold text-text-primary">{challenge.title}</h1>
-          </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 font-sans">
+      {/* ── Breadcrumb & Top Navigation Bar ───────────────────────────────── */}
+      <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="flex items-center gap-2 font-medium">
+          <Link to="/" className="hover:text-cyan-400 transition-colors">Workspace</Link>
+          <span>›</span>
+          <Link to="/labs/challenges" className="hover:text-cyan-400 transition-colors">Challenges</Link>
+          <span>›</span>
+          <span className="text-white font-semibold truncate max-w-[200px] sm:max-w-none">{challenge.title}</span>
         </div>
 
-        {/* Action Button: Run Evaluation */}
         <button
-          onClick={handleRunEvaluation}
-          disabled={isEvaluating}
-          className="btn btn-primary text-xs px-4 py-2 flex items-center gap-2 shadow-sm disabled:opacity-50"
+          onClick={handleAskAria}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-950/60 hover:bg-purple-900/80 border border-purple-500/40 text-purple-300 font-semibold transition-all shadow-md active:scale-95"
         >
-          {isEvaluating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-          <span>{isEvaluating ? 'Grading Unit Tests...' : 'Run Test Suite & Grade'}</span>
+          <Bot className="w-3.5 h-3.5 text-purple-400" />
+          <span>Ask Aria for a Hint</span>
         </button>
       </div>
 
-      {/* ── Main Two-Column Layout ────────────────────────────────────────── */}
-      {!isAuthenticated && (
-        <div className="p-3 rounded-xl border border-brand/30 bg-brand/10 text-xs text-text-secondary flex items-center justify-between gap-3">
-          <span>Your circuit can be graded anonymously. Sign in to save the verified attempt to your progress.</span>
-          <button className="btn btn-primary text-xs px-3 py-1.5" onClick={() => openAuthModal('login')}>Sign in</button>
+      {/* ── Hero Title & Execution Action Header ─────────────────────────── */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-[#131926] to-[#0c1017] border border-cyan-500/20 shadow-2xl flex flex-wrap items-center justify-between gap-5 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="flex items-start gap-4 z-10">
+          <Link
+            to="/labs/challenges"
+            title="Back to Catalog"
+            className="mt-1 p-2.5 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-mono uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 font-bold">
+                {challenge.type} Challenge
+              </span>
+              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-indigo-950/80 border border-indigo-500/40 text-indigo-300 font-semibold">
+                {challenge.difficulty}
+              </span>
+              <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
+                ID: {challenge.id}
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+              {challenge.title}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300">
+              {challenge.subtitle || "Verify and optimize quantum circuit properties against phase and fidelity bounds."}
+            </p>
+          </div>
+        </div>
+
+        {/* Hero CTA Button: Run Test Suite */}
+        <div className="z-10 flex-shrink-0">
+          <button
+            onClick={handleRunEvaluation}
+            disabled={isEvaluating}
+            className="px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-600 to-teal-500 hover:from-blue-500 hover:to-teal-400 text-white font-black text-xs sm:text-sm tracking-wide flex items-center gap-2.5 shadow-[0_0_25px_rgba(6,182,212,0.4)] hover:shadow-[0_0_35px_rgba(6,182,212,0.6)] active:scale-95 disabled:opacity-50 transition-all cursor-pointer"
+          >
+            {isEvaluating ? (
+              <RefreshCw className="w-4 h-4 animate-spin text-white" />
+            ) : (
+              <ShieldCheck className="w-4 h-4 text-white" />
+            )}
+            <span>{isEvaluating ? 'Grading Unit Tests...' : 'RUN TEST SUITE & GRADE'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ── Anonymous Notice Banner ───────────────────────────────────────── */}
+      {!isAuthenticated && !dismissAuthBanner && (
+        <div className="p-3.5 sm:p-4 rounded-xl border border-cyan-500/30 bg-cyan-950/20 backdrop-blur-md text-xs text-slate-300 flex items-center justify-between gap-3 shadow-lg">
+          <div className="flex items-center gap-2.5">
+            <Info className="w-4 h-4 text-cyan-400 flex-shrink-0" />
+            <span>Your circuit can be graded anonymously. Sign in to save your verified certificate to your learner mastery profile.</span>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              onClick={() => openAuthModal('login')}
+              className="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+            >
+              Sign In
+            </button>
+            <button
+              onClick={() => setDismissAuthBanner(true)}
+              className="p-1 text-slate-400 hover:text-white transition-colors"
+              title="Dismiss"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       )}
+
+      {/* ── Main Two-Column Layout ────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* ── Left Column: Instructions, Constraints & Assessment Results (5 cols) ── */}
+        {/* ════ LEFT COLUMN: Pedagogy, Objective, Constraints & Results (5 cols) ════ */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Instructions Card */}
-          <div className="p-5 rounded-xl bg-surface border border-border shadow-subtle space-y-3">
-            <h2 className="text-sm font-semibold text-text-primary flex items-center gap-1.5">
-              <FileCheck className="w-4 h-4 text-brand" />
-              <span>Challenge Objective</span>
-            </h2>
-            <p className="text-xs text-text-secondary leading-relaxed font-normal">
-              {challenge.instructions}
-            </p>
-            <div className="pt-2 border-t border-border flex justify-between text-[11px] font-mono">
-              <span className="text-text-muted">Target Requirement:</span>
-              <span className="text-brand font-semibold">{challenge.target_description}</span>
+          {/* Challenge Objective Card */}
+          <div className="p-5 rounded-2xl bg-[#111622] border border-white/10 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h2 className="text-sm font-bold text-white flex items-center gap-2 tracking-wide">
+                <FileCheck className="w-4 h-4 text-cyan-400" />
+                <span>Challenge Objective</span>
+              </h2>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300 border border-white/10">
+                Phase-Sensitive
+              </span>
+            </div>
+
+            <div className="text-xs text-slate-200 leading-relaxed font-normal">
+              <FormattedMathText text={challenge.instructions} />
+            </div>
+
+            {/* Target Requirement Callout */}
+            <div className="p-3 rounded-xl bg-[#161d2d] border border-cyan-500/30 space-y-1.5 shadow-inner">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block font-semibold">
+                Target Verification Requirement
+              </span>
+              <p className="text-xs font-bold text-cyan-300 font-mono tracking-tight">
+                {challenge.target_description}
+              </p>
+            </div>
+
+            {/* Collapsible Pedagogical Concept Bridge & Hint */}
+            <div className="pt-1">
+              <button
+                onClick={() => setShowHint((prev) => !prev)}
+                className="w-full flex items-center justify-between p-2.5 rounded-xl bg-purple-950/30 hover:bg-purple-950/50 border border-purple-500/30 text-xs font-bold text-purple-300 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <Lightbulb className="w-4 h-4 text-amber-400" />
+                  <span>Understanding the Physics (Hint)</span>
+                </div>
+                {showHint ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+
+              {showHint && (
+                <div className="mt-2.5 p-3.5 rounded-xl bg-[#151221] border border-purple-500/20 text-xs text-purple-200/90 leading-relaxed space-y-2 animate-in fade-in duration-200">
+                  <p>
+                    <strong className="text-white">Why measurement counts deceive you:</strong> Standard Born rule measurements in the computational basis &#123;|0⟩, |1⟩&#125; only reveal the squared magnitudes |α|² and |β|².
+                  </p>
+                  <p>
+                    Both <span className="text-cyan-300 font-bold font-mono">|Φ⁺⟩ = (|00⟩ + |11⟩)/√2</span> and <span className="text-amber-300 font-bold font-mono">|Φ⁻⟩ = (|00⟩ - |11⟩)/√2</span> produce an identical <strong>50% / 50%</strong> histogram. However, their relative phase difference is <strong className="text-amber-300">180° (π radians)</strong>.
+                  </p>
+                  <p className="text-[11px] text-purple-300/80 italic border-t border-purple-500/20 pt-2">
+                    💡 Hint: Which gate introduces a -1 phase factor only when a qubit is in state |1⟩ without flipping its bit value? Check the Pauli-Z gate!
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Constraints Tracker */}
-          <div className="p-4 rounded-xl bg-surface-secondary border border-border space-y-2 text-xs">
-            <span className="font-semibold text-text-primary block text-[11px] uppercase tracking-wider">
-              Verification Constraints
+          {/* Verification Constraints Card */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#111622] border border-white/10 shadow-xl space-y-3">
+            <span className="font-bold text-white block text-xs tracking-wider uppercase flex items-center justify-between">
+              <span>Verification Constraints</span>
+              <Gauge className="w-3.5 h-3.5 text-cyan-400" />
             </span>
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-              <div className="p-2 rounded bg-surface border border-border">
-                <span className="text-text-muted block text-[10px]">Gate Count</span>
-                <span className={`font-semibold ${challenge.max_gates && currentGateCount > challenge.max_gates ? 'text-rose-600' : 'text-text-primary'}`}>
-                  {currentGateCount} {challenge.max_gates ? `/ max ${challenge.max_gates}` : ''}
-                </span>
+
+            <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+              {/* Gate Count Budget */}
+              <div className="p-3 rounded-xl bg-[#161d2d] border border-white/5 space-y-1.5">
+                <div className="flex justify-between items-center text-[10px]">
+                  <span className="text-slate-400">Gate Count</span>
+                  <span className={`font-bold ${challenge.max_gates && currentGateCount > challenge.max_gates ? 'text-rose-400' : 'text-cyan-300'}`}>
+                    {currentGateCount} / {challenge.max_gates ?? '∞'}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-black/40 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      challenge.max_gates && currentGateCount > challenge.max_gates
+                        ? 'bg-rose-500'
+                        : 'bg-cyan-500'
+                    }`}
+                    style={{
+                      width: `${challenge.max_gates ? Math.min(100, (currentGateCount / challenge.max_gates) * 100) : 40}%`,
+                    }}
+                  />
+                </div>
               </div>
-              <div className="p-2 rounded bg-surface border border-border">
-                <span className="text-text-muted block text-[10px]">Circuit Depth</span>
-                <span className={`font-semibold ${challenge.max_depth && currentDepth > challenge.max_depth ? 'text-rose-600' : 'text-text-primary'}`}>
-                  {currentDepth} {challenge.max_depth ? `/ max ${challenge.max_depth}` : ''}
-                </span>
+
+              {/* Circuit Depth Budget */}
+              <div className="p-3 rounded-xl bg-[#161d2d] border border-white/5 space-y-1.5">
+                <div className="flex justify-between items-center text-[10px]">
+                  <span className="text-slate-400">Circuit Depth</span>
+                  <span className={`font-bold ${challenge.max_depth && currentDepth > challenge.max_depth ? 'text-rose-400' : 'text-indigo-300'}`}>
+                    {currentDepth} / {challenge.max_depth ?? '∞'}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-black/40 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      challenge.max_depth && currentDepth > challenge.max_depth
+                        ? 'bg-rose-500'
+                        : 'bg-indigo-500'
+                    }`}
+                    style={{
+                      width: `${challenge.max_depth ? Math.min(100, (currentDepth / challenge.max_depth) * 100) : 40}%`,
+                    }}
+                  />
+                </div>
               </div>
             </div>
           </div>
 
           {/* Prediction Input Form (For Predict Challenges) */}
           {challenge.type === 'predict' && (
-            <div className="p-4 rounded-xl bg-surface border border-border shadow-subtle space-y-3 text-xs">
-              <span className="font-semibold text-text-primary block text-xs">
-                Submit Measurement Prediction
+            <div className="p-5 rounded-2xl bg-[#111622] border border-white/10 shadow-xl space-y-3 text-xs">
+              <span className="font-bold text-white block text-xs flex items-center gap-1.5">
+                <Compass className="w-4 h-4 text-cyan-400" />
+                <span>Submit Measurement Prediction</span>
               </span>
-              <div className="grid grid-cols-2 gap-3 font-mono text-[11px]">
+              <div className="grid grid-cols-2 gap-3 font-mono text-xs">
                 <div className="space-y-1">
-                  <span className="text-text-muted">P(|0⟩):</span>
+                  <span className="text-slate-400 text-[11px]">P(|0⟩):</span>
                   <input
                     type="number"
                     step="0.05"
@@ -265,11 +622,11 @@ export default function ChallengeRunner() {
                     max="1"
                     value={predP0}
                     onChange={(e) => setPredP0(e.target.value)}
-                    className="w-full p-2 rounded bg-surface-secondary border border-border text-text-primary text-xs"
+                    className="w-full p-2.5 rounded-xl bg-[#161d2d] border border-white/10 text-white font-bold text-xs focus:border-cyan-400 focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1">
-                  <span className="text-text-muted">P(|1⟩):</span>
+                  <span className="text-slate-400 text-[11px]">P(|1⟩):</span>
                   <input
                     type="number"
                     step="0.05"
@@ -277,7 +634,7 @@ export default function ChallengeRunner() {
                     max="1"
                     value={predP1}
                     onChange={(e) => setPredP1(e.target.value)}
-                    className="w-full p-2 rounded bg-surface-secondary border border-border text-text-primary text-xs"
+                    className="w-full p-2.5 rounded-xl bg-[#161d2d] border border-white/10 text-white font-bold text-xs focus:border-cyan-400 focus:outline-none"
                   />
                 </div>
               </div>
@@ -287,55 +644,78 @@ export default function ChallengeRunner() {
           {/* Assessment Grading Results Card */}
           {assessment && (
             <div
-              className={`p-5 rounded-xl border space-y-4 shadow-subtle ${
+              className={`p-5 sm:p-6 rounded-2xl border space-y-4 shadow-2xl transition-all ${
                 assessment.passed
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-950 dark:text-emerald-200'
-                  : 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-200'
+                  ? 'bg-[#0c1f17] border-emerald-500/40 text-emerald-100 shadow-[0_0_30px_rgba(16,185,129,0.2)]'
+                  : 'bg-[#1f1412] border-amber-500/40 text-amber-100 shadow-[0_0_30px_rgba(245,158,11,0.2)]'
               }`}
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   {assessment.passed ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/50 flex items-center justify-center">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                    </div>
                   ) : (
-                    <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                    <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/50 flex items-center justify-center">
+                      <AlertTriangle className="w-5 h-5 text-amber-400" />
+                    </div>
                   )}
-                  <span className="font-bold text-sm">
-                    {assessment.passed ? 'Challenge Passed!' : 'Unit Tests Incomplete'}
+                  <div>
+                    <h3 className="font-black text-sm sm:text-base text-white">
+                      {assessment.passed ? 'Challenge Passed!' : 'Phase Mismatch Detected'}
+                    </h3>
+                    <span className="text-[11px] text-slate-300">
+                      {assessment.passed ? 'Unitary fidelity target achieved.' : 'Circuit counts match, but relative phase is inverted.'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <span className="font-mono text-sm font-black px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 text-white">
+                    {assessment.score}%
                   </span>
                 </div>
-                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-surface border border-border text-text-primary">
-                  Score: {assessment.score}%
-                </span>
               </div>
 
+              {/* State Fidelity Meter */}
               {assessment.fidelity !== null && assessment.fidelity !== undefined && (
-                <div className="text-[11px] font-mono flex justify-between pt-1 border-t border-border/40">
-                  <span>Unitary / State Fidelity:</span>
-                  <span className="font-bold">{(assessment.fidelity * 100).toFixed(2)}%</span>
+                <div className="p-3 rounded-xl bg-black/30 border border-white/10 space-y-1.5">
+                  <div className="flex justify-between items-center text-xs font-mono">
+                    <span className="text-slate-300">Statevector Fidelity:</span>
+                    <span className={`font-bold ${(assessment.fidelity ?? 0) >= 0.99 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      {((assessment.fidelity ?? 0) * 100).toFixed(2)}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-black/60 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${(assessment.fidelity ?? 0) >= 0.99 ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                      style={{ width: `${Math.min(100, (assessment.fidelity ?? 0) * 100)}%` }}
+                    />
+                  </div>
                 </div>
               )}
 
-              {/* Test Cases Table */}
-              <div className="space-y-1.5 pt-2">
-                <span className="text-[10px] font-semibold uppercase tracking-wider block opacity-75">
-                  Unit Test Suite ({assessment.test_cases.length} tests)
+              {/* Unit Test Cases Breakdown */}
+              <div className="space-y-2 pt-1">
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 block">
+                  Unit Test Suite ({assessment.test_cases.length} verification checks)
                 </span>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                   {assessment.test_cases.map((tc, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded bg-surface border border-border text-text-primary text-[11px] space-y-1 font-mono"
+                      className="p-3 rounded-xl bg-[#141a24] border border-white/10 text-white text-xs space-y-1.5 font-mono shadow-sm"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold">{tc.name}</span>
-                        <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${tc.passed ? 'text-emerald-600 bg-emerald-500/10' : 'text-rose-600 bg-rose-500/10'}`}>
+                        <span className="font-bold text-white text-[11px] truncate max-w-[200px]">{tc.name}</span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-black ${tc.passed ? 'text-emerald-300 bg-emerald-950/80 border border-emerald-500/40' : 'text-rose-300 bg-rose-950/80 border border-rose-500/40'}`}>
                           {tc.passed ? 'PASS' : 'FAIL'}
                         </span>
                       </div>
-                      <div className="text-[10px] text-text-muted flex justify-between">
-                        <span>Expected: {tc.expected}</span>
-                        <span>Actual: {tc.actual}</span>
+                      <div className="text-[10px] text-slate-400 flex flex-col gap-0.5 pt-1 border-t border-white/5">
+                        <div className="truncate"><span className="text-slate-500">Expected:</span> {tc.expected}</div>
+                        <div className="truncate"><span className="text-slate-500">Actual:</span> <span className={tc.passed ? 'text-emerald-400' : 'text-rose-400 font-semibold'}>{tc.actual}</span></div>
                       </div>
                     </div>
                   ))}
@@ -344,124 +724,184 @@ export default function ChallengeRunner() {
 
               {/* Feedback messages */}
               {assessment.feedback.length > 0 && (
-                <div className="text-[11px] space-y-1 pt-2 border-t border-border/40 leading-relaxed">
+                <div className="text-xs space-y-1.5 pt-2 border-t border-white/10 text-slate-200">
                   {assessment.feedback.map((f, i) => (
-                    <p key={i}>• {f}</p>
+                    <div key={i} className="flex items-start gap-1.5">
+                      <span className="text-cyan-400">•</span>
+                      <span>{f}</span>
+                    </div>
                   ))}
                 </div>
               )}
             </div>
           )}
+
+          {/* Adaptive Progress Recommendation */}
           {assessment && nextStep && (
-            <div className="p-5 rounded-xl border border-brand/30 bg-brand/10 space-y-3 shadow-subtle" aria-label="Personalized next step">
-              <span className="text-[10px] uppercase tracking-wider text-brand font-bold">
+            <div className="p-5 rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-cyan-950/30 to-blue-950/20 space-y-3 shadow-xl">
+              <span className="text-[10px] uppercase font-mono tracking-widest text-cyan-400 font-bold block">
                 {nextStep.misconception_id
-                  ? `${nextStep.misconception_id} · ${nextStep.stage}`
-                  : 'Evidence-based next step'}
+                  ? `${nextStep.misconception_id} · Targeted Remediation`
+                  : 'Personalized Next Step'}
               </span>
-              <h2 className="text-sm font-semibold text-text-primary">{nextStep.title}</h2>
-              <p className="text-xs leading-relaxed text-text-secondary">{nextStep.reason}</p>
-              <p className="text-[10px] font-mono text-text-muted">Evidence: {nextStep.evidence}</p>
-              <Link to={nextStep.route} className="btn btn-primary text-xs inline-flex items-center gap-2">
-                Continue adaptive journey <ArrowLeft className="w-3 h-3 rotate-180" />
+              <h3 className="text-sm font-bold text-white">{nextStep.title}</h3>
+              <p className="text-xs leading-relaxed text-slate-300">{nextStep.reason}</p>
+              <Link
+                to={nextStep.route}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow-md transition-all active:scale-95"
+              >
+                <span>Continue Adaptive Journey</span>
+                <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
               </Link>
             </div>
           )}
         </div>
 
-        {/* ── Right Column: Interactive Circuit Canvas & Preview (7 cols) ──── */}
+        {/* ════ RIGHT COLUMN: Quantum Circuit Studio & Real-Time Phase Inspector (7 cols) ════ */}
         <div className="lg:col-span-7 space-y-5">
-          {/* Circuit Canvas */}
-          <div className="p-5 rounded-xl bg-surface border border-border shadow-subtle space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+          {/* Circuit Canvas Card */}
+          <div className="p-5 sm:p-6 rounded-2xl bg-[#111622] border border-white/10 shadow-2xl space-y-5">
+            {/* Workbench Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-brand" />
-                <span className="text-xs font-semibold text-text-primary">Challenge Circuit Canvas</span>
+                <Layers className="w-4 h-4 text-cyan-400" />
+                <span className="text-xs sm:text-sm font-bold text-white">Interactive Circuit Workbench</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleResetStarter}
-                  className="btn btn-ghost text-xs px-2.5 py-1 text-text-muted hover:text-text-primary"
+                  className="px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                   title="Reset to starter circuit"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset Starter</span>
                 </button>
                 <button
                   onClick={handleSimulate}
                   disabled={isSimulating}
-                  className="btn btn-primary text-xs px-3 py-1 flex items-center gap-1 shadow-sm"
+                  className="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
                 >
-                  <Play className={`w-3 h-3 fill-current ${isSimulating ? 'animate-spin' : ''}`} />
-                  <span>{isSimulating ? 'Running...' : 'Simulate'}</span>
+                  <Play className={`w-3.5 h-3.5 fill-current ${isSimulating ? 'animate-spin' : ''}`} />
+                  <span>{isSimulating ? 'Simulating...' : 'Simulate'}</span>
                 </button>
               </div>
             </div>
 
-            {/* Gate Palette Bar */}
-            <div className="space-y-1.5">
-              <span className="text-[10px] uppercase tracking-wider text-text-muted font-semibold block">
-                Palette
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {CHALLENGE_GATES.map((g) => (
-                  <button
-                    key={g.gate}
-                    onClick={() => setSelectedGate(g.gate)}
-                    className={`h-7 px-2.5 rounded-md border font-mono text-xs font-medium transition-all ${
-                      selectedGate === g.gate
-                        ? 'border-brand bg-brand-soft text-brand font-semibold shadow-sm'
-                        : 'border-border bg-surface hover:border-brand/40 text-text-primary'
-                    }`}
-                  >
-                    {g.label}
-                  </button>
-                ))}
+            {/* Categorized Tactile Gate Palette */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold block">
+                  Gate Palette · Active Tool: <span className="text-cyan-300">{activeGateDef.name} ({activeGateDef.label})</span>
+                </span>
+                <span className="text-[10px] text-slate-500 font-mono hidden sm:inline">
+                  Click wire cell to insert/remove
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {PALETTE_GATES.map((g) => {
+                  const isSelected = selectedGate === g.gate;
+                  return (
+                    <button
+                      key={g.gate}
+                      onClick={() => setSelectedGate(g.gate)}
+                      title={`${g.name} — ${g.desc}`}
+                      className={`h-9 min-w-9 px-3 rounded-xl border font-mono text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                        isSelected
+                          ? `${g.colorBorder} ${g.colorBg} ${g.colorText} ${g.colorGlow} ring-2 ring-cyan-400/50 scale-105 z-10`
+                          : 'border-white/10 bg-[#161d2d]/80 hover:border-white/30 text-slate-200'
+                      }`}
+                    >
+                      <span className="font-black text-sm">{g.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Active Gate Quick Insight Callout */}
+              <div className="p-2.5 rounded-xl bg-[#161d2d]/60 border border-white/5 flex items-center justify-between text-[11px] text-slate-300">
+                <div className="flex items-center gap-2">
+                  <span className={`w-2 h-2 rounded-full ${activeGateDef.colorText} bg-current`} />
+                  <span className="font-semibold text-white">{activeGateDef.name}:</span>
+                  <span className="text-slate-400">{activeGateDef.desc}</span>
+                </div>
+                <span className="font-mono text-[10px] text-slate-500 hidden sm:inline">{activeGateDef.formula}</span>
               </div>
             </div>
 
-            {/* Wire Board */}
+            {/* Circuit Wire Board with Real Multi-Qubit Vertical Bus Connections */}
             <div className="overflow-x-auto py-2">
-              <div className="min-w-[380px] space-y-3">
+              <div className="min-w-[420px] space-y-4">
+                {/* Step Timeline Indicator Header */}
+                <div className="flex items-center gap-3 pl-14 pr-2">
+                  <div className="w-full flex items-center justify-between font-mono text-[10px] text-slate-500">
+                    {Array.from({ length: totalSlots }).map((_, stepIdx) => (
+                      <span key={stepIdx} className="w-9 text-center">
+                        s{stepIdx}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
                 {Array.from({ length: circuit.qubits }).map((_, qIdx) => (
                   <div key={qIdx} className="flex items-center gap-3 relative group">
-                    <div className="w-8 h-8 rounded-md bg-surface-secondary border border-border flex items-center justify-center text-xs font-mono font-semibold text-text-secondary shadow-sm shrink-0">
-                      q{qIdx}
+                    {/* Qubit Label Pill */}
+                    <div className="w-11 h-11 rounded-xl bg-[#161d2d] border border-white/15 flex flex-col items-center justify-center text-xs font-mono font-black text-cyan-300 shadow-md shrink-0">
+                      <span>q{qIdx}</span>
+                      <span className="text-[9px] text-slate-400 font-normal">|0⟩</span>
                     </div>
 
-                    <div className="flex-1 flex items-center relative h-8">
-                      <div className="absolute inset-x-0 h-[1.5px] bg-border group-hover:bg-brand/30 transition-colors" />
+                    {/* Wire Track */}
+                    <div className="flex-1 flex items-center relative h-11">
+                      {/* Horizontal Wire Line */}
+                      <div className="absolute inset-x-0 h-[2px] bg-slate-700/80 group-hover:bg-cyan-500/40 transition-colors shadow-sm" />
 
-                      <div className="relative w-full flex items-center justify-between gap-1.5">
+                      {/* Slots */}
+                      <div className="relative w-full flex items-center justify-between gap-1">
                         {Array.from({ length: totalSlots }).map((_, stepIdx) => {
                           const op = circuit.operations.find(
                             (o) => o.step === stepIdx && (o.targets.includes(qIdx) || (o.controls && o.controls.includes(qIdx)))
                           );
                           const isControl = op?.controls?.includes(qIdx);
 
+                          // Check if this step is part of a multi-qubit gate (e.g. CNOT control -> target bus)
+                          const multiOp = circuit.operations.find(
+                            (o) => o.step === stepIdx && o.controls && o.controls.length > 0
+                          );
+                          const hasBusLine = multiOp && (multiOp.controls?.includes(qIdx) || multiOp.targets.includes(qIdx));
+                          const isUpperWire = multiOp && Math.min(...(multiOp.controls || []), ...multiOp.targets) === qIdx;
+
+                          const gateDef = op ? PALETTE_GATES.find((g) => g.gate === op.gate) : null;
+
                           return (
-                            <button
-                              key={stepIdx}
-                              onClick={() => handleCellClick(qIdx, stepIdx)}
-                              className={`w-7 h-7 rounded border flex items-center justify-center transition-all z-10 font-mono text-xs font-semibold ${
-                                op
-                                  ? isControl
-                                    ? 'bg-brand text-white border-brand shadow-sm'
-                                    : 'bg-surface border-brand text-brand shadow-sm hover:border-rose-500 hover:text-rose-600'
-                                  : 'border-transparent hover:border-border hover:bg-surface-secondary'
-                              }`}
-                              title={op ? `Remove ${op.gate}` : `Place ${selectedGate}`}
-                            >
-                              {op ? (
-                                isControl ? (
-                                  <div className="w-2 h-2 rounded-full bg-white" />
-                                ) : (
-                                  op.gate
-                                )
-                              ) : (
-                                <span className="opacity-0 hover:opacity-40 text-text-muted text-[10px]">+</span>
+                            <div key={stepIdx} className="relative flex items-center justify-center w-9 h-11">
+                              {/* Vertical bus line connecting control to target */}
+                              {hasBusLine && isUpperWire && (
+                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 w-[2px] h-[48px] bg-indigo-500 z-0 pointer-events-none shadow-[0_0_8px_rgba(99,102,241,0.8)]" />
                               )}
-                            </button>
+
+                              <button
+                                onClick={() => handleCellClick(qIdx, stepIdx)}
+                                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all z-10 font-mono text-xs font-black shadow-md cursor-pointer ${
+                                  op
+                                    ? isControl
+                                      ? 'bg-indigo-600 text-white border-white shadow-[0_0_12px_rgba(99,102,241,0.6)]'
+                                      : `${gateDef?.colorBg ?? 'bg-[#182030]'} ${gateDef?.colorBorder ?? 'border-cyan-500'} ${gateDef?.colorText ?? 'text-cyan-300'} hover:border-rose-500 hover:text-rose-400`
+                                    : 'border-white/5 bg-[#141a26]/40 hover:border-cyan-500/40 hover:bg-[#1a2333]'
+                                }`}
+                                title={op ? `Remove ${op.gate} at step ${stepIdx}` : `Place ${selectedGate} on q${qIdx} at step ${stepIdx}`}
+                              >
+                                {op ? (
+                                  isControl ? (
+                                    <div className="w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_6px_#fff]" />
+                                  ) : (
+                                    <span>{op.gate === 'CX' ? '⊕' : op.gate}</span>
+                                  )
+                                ) : (
+                                  <span className="opacity-0 group-hover:opacity-40 text-slate-500 text-xs font-bold">+</span>
+                                )}
+                              </button>
+                            </div>
                           );
                         })}
                       </div>
@@ -472,45 +912,248 @@ export default function ChallengeRunner() {
             </div>
           </div>
 
-          {/* Real-time State Preview */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Probability Bars */}
-            <div className="p-4 rounded-xl bg-surface border border-border shadow-subtle space-y-3">
-              <span className="text-xs font-semibold text-text-primary block">
-                Born Rule Probabilities
-              </span>
-              {simResult?.probabilities ? (
-                <div className="space-y-2">
-                  {Object.entries(simResult.probabilities).map(([st, prob]) => {
-                    const pct = (prob * 100).toFixed(1);
-                    return (
-                      <div key={st} className="space-y-1">
-                        <div className="flex justify-between text-xs font-mono">
-                          <span className="font-semibold text-text-primary">|{st}⟩</span>
-                          <span className="text-brand font-semibold">{pct}%</span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-surface-secondary border border-border overflow-hidden">
-                          <div className="h-full bg-brand rounded-full transition-all duration-200" style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="py-6 text-center text-xs text-text-muted">Simulate circuit to inspect probabilities.</div>
-              )}
+          {/* ── Multi-View State & Phase Studio (The Core Pedagogical Breakthrough) ── */}
+          <div className="p-5 sm:p-6 rounded-2xl bg-[#111622] border border-white/10 shadow-2xl space-y-4">
+            {/* Tab Selector Header */}
+            <div className="flex flex-wrap items-center justify-between border-b border-white/10 pb-3 gap-2">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-cyan-400" />
+                <span className="text-xs sm:text-sm font-bold text-white">Quantum State & Phase Studio</span>
+              </div>
+
+              {/* View Switcher Pills */}
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/10 text-xs">
+                <button
+                  onClick={() => setStateTab('amplitudes')}
+                  className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                    stateTab === 'amplitudes'
+                      ? 'bg-cyan-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  🔬 Phase Wheel & Amplitudes
+                </button>
+                <button
+                  onClick={() => setStateTab('probabilities')}
+                  className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                    stateTab === 'probabilities'
+                      ? 'bg-cyan-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  📊 Probabilities
+                </button>
+                <button
+                  onClick={() => setStateTab('bloch')}
+                  className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                    stateTab === 'bloch'
+                      ? 'bg-cyan-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  🌐 3D Bloch & Purity
+                </button>
+              </div>
             </div>
 
-            {/* 3D Bloch Sphere */}
-            <div className="p-4 rounded-xl bg-surface border border-border shadow-subtle space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-text-primary">Bloch Sphere State</span>
-                <span className="font-mono text-[10px] text-text-muted">Qubit 0</span>
+            {/* TAB 1: Complex Amplitudes & Phase Dial (Resolves the Bell Phase Mystery!) */}
+            {stateTab === 'amplitudes' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-300">
+                    Statevector Basis Decompositions <span className="text-slate-500 font-mono">(|ψ⟩ = Σ cᵢ|i⟩)</span>
+                  </span>
+                  <span className="text-[11px] font-mono text-cyan-400 font-semibold">
+                    Interactive Phase Clock (θ = arg(cᵢ))
+                  </span>
+                </div>
+
+                {simResult?.statevector ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {simResult.statevector.map((st) => {
+                      const phaseDeg = (st.phase * 180) / Math.PI;
+                      const rad = 11;
+                      const cx = 16;
+                      const cy = 16;
+                      const arrowX = cx + rad * Math.cos(st.phase);
+                      const arrowY = cy - rad * Math.sin(st.phase);
+                      const isZero = st.magnitude < 0.01;
+                      const isNegativePhase = Math.abs(Math.abs(st.phase) - Math.PI) < 0.15;
+
+                      return (
+                        <div
+                          key={st.basis}
+                          className={`p-3.5 rounded-xl border space-y-2.5 transition-all ${
+                            isZero
+                              ? 'bg-[#141a24]/40 border-white/5 opacity-50'
+                              : isNegativePhase
+                              ? 'bg-[#211412] border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.2)]'
+                              : 'bg-[#141a26] border-cyan-500/40 shadow-[0_0_15px_rgba(6,182,212,0.15)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-sm font-black text-white">
+                              |{st.basis}⟩
+                            </span>
+                            <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${isZero ? 'bg-black/40 text-slate-500' : 'bg-cyan-950 text-cyan-300 border border-cyan-800'}`}>
+                              {(st.probability * 100).toFixed(1)}%
+                            </span>
+                          </div>
+
+                          {/* Amplitude & Complex Components */}
+                          <div className="space-y-1 font-mono text-[11px]">
+                            <div className="flex justify-between text-slate-300">
+                              <span className="text-slate-500">Amp:</span>
+                              <span className="font-bold">{st.magnitude.toFixed(3)}</span>
+                            </div>
+                            <div className="flex justify-between text-slate-400 text-[10px]">
+                              <span className="text-slate-500">Re+iIm:</span>
+                              <span className="truncate">
+                                {st.real >= 0 ? '+' : ''}{st.real.toFixed(2)}{st.imag >= 0 ? '+' : ''}{st.imag.toFixed(2)}i
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Circular SVG Phase Dial */}
+                          <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+                            <div className="relative w-8 h-8 rounded-full bg-black/60 border border-white/15 flex items-center justify-center flex-shrink-0">
+                              <svg className="w-8 h-8 pointer-events-none" viewBox="0 0 32 32">
+                                <circle cx="16" cy="16" r="12" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
+                                {!isZero && (
+                                  <>
+                                    <line
+                                      x1="16"
+                                      y1="16"
+                                      x2={arrowX}
+                                      y2={arrowY}
+                                      stroke={isNegativePhase ? '#f59e0b' : '#06b6d4'}
+                                      strokeWidth="2.5"
+                                      strokeLinecap="round"
+                                    />
+                                    <circle cx={arrowX} cy={arrowY} r="2.5" fill={isNegativePhase ? '#f59e0b' : '#06b6d4'} />
+                                  </>
+                                )}
+                              </svg>
+                            </div>
+
+                            <div className="text-right font-mono text-[10px]">
+                              <span className={`font-bold block ${isNegativePhase ? 'text-amber-400' : 'text-cyan-300'}`}>
+                                {isZero ? 'N/A' : `${phaseDeg >= 0 ? '+' : ''}${phaseDeg.toFixed(0)}°`}
+                              </span>
+                              <span className="text-slate-500 text-[9px]">
+                                {isZero ? '0.00' : `${(st.phase / Math.PI).toFixed(2)}π rad`}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="py-8 text-center text-xs text-slate-400 font-mono">
+                    Click "Simulate" to compute statevector amplitudes and phase dials.
+                  </div>
+                )}
               </div>
-              <div className="w-full h-36 bg-surface-secondary rounded-lg border border-border overflow-hidden relative flex items-center justify-center">
-                <BlochSphere3D state={primaryBlochVector} health={100} history={[]} />
+            )}
+
+            {/* TAB 2: Born Rule Probabilities */}
+            {stateTab === 'probabilities' && (
+              <div className="space-y-3">
+                <span className="text-xs text-slate-300 block font-mono">
+                  Measurement Outcome Distribution <span className="text-slate-500">(Z-Basis Projective Statistics)</span>
+                </span>
+                {simResult?.probabilities ? (
+                  <div className="space-y-3">
+                    {Object.entries(simResult.probabilities).map(([st, prob]) => {
+                      const pct = (prob * 100).toFixed(1);
+                      return (
+                        <div key={st} className="p-3 rounded-xl bg-[#141a26] border border-white/5 space-y-1.5">
+                          <div className="flex justify-between text-xs font-mono">
+                            <span className="font-bold text-white flex items-center gap-2">
+                              <span>|{st}⟩</span>
+                              <span className="text-[10px] text-slate-500 font-normal">State Outcome</span>
+                            </span>
+                            <span className="text-cyan-300 font-bold">{pct}%</span>
+                          </div>
+                          <div className="w-full h-2.5 rounded-full bg-black/50 border border-white/10 overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-cyan-600 to-blue-500 rounded-full transition-all duration-300 shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="py-8 text-center text-xs text-slate-400">Simulate circuit to inspect probabilities.</div>
+                )}
               </div>
-            </div>
+            )}
+
+            {/* TAB 3: 3D Bloch Spheres & Entanglement Diagnostics */}
+            {stateTab === 'bloch' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10 text-xs">
+                    {Array.from({ length: circuit.qubits }).map((_, q) => (
+                      <button
+                        key={q}
+                        onClick={() => setSelectedBlochQubit(q)}
+                        className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                          selectedBlochQubit === q
+                            ? 'bg-cyan-600 text-white'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Qubit {q}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2 text-xs font-mono">
+                    <span className="text-slate-400">Purity:</span>
+                    <span className="font-bold text-cyan-300">{currentPurity.toFixed(2)}</span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${isQubitEntangled ? 'bg-purple-950 text-purple-300 border border-purple-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'}`}>
+                      {isQubitEntangled ? 'Maximally Entangled' : 'Pure State'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                  <div className="md:col-span-7 h-56 bg-black/50 rounded-2xl border border-white/10 overflow-hidden relative flex items-center justify-center">
+                    <BlochSphere3D state={primaryBlochVector} health={100} history={[]} />
+                  </div>
+
+                  <div className="md:col-span-5 space-y-2.5 text-xs">
+                    <div className="p-3.5 rounded-xl bg-[#141a26] border border-white/5 space-y-1.5 font-mono">
+                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                        Bloch Coordinates (Qubit {selectedBlochQubit})
+                      </span>
+                      <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                        <div className="p-1.5 rounded bg-black/40">
+                          <span className="text-slate-500 block text-[9px]">X:</span>
+                          <span className="font-bold text-white">{primaryBlochVector.x.toFixed(2)}</span>
+                        </div>
+                        <div className="p-1.5 rounded bg-black/40">
+                          <span className="text-slate-500 block text-[9px]">Y:</span>
+                          <span className="font-bold text-white">{primaryBlochVector.y.toFixed(2)}</span>
+                        </div>
+                        <div className="p-1.5 rounded bg-black/40">
+                          <span className="text-slate-500 block text-[9px]">Z:</span>
+                          <span className="font-bold text-white">{primaryBlochVector.z.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-purple-950/20 border border-purple-500/20 text-[11px] text-purple-300 leading-relaxed">
+                      💡 <strong>Why is the vector length near zero?</strong> When qubits are entangled in a Bell state, single-qubit reduced states are <em>maximally mixed</em> ($\rho = I/2$). The pure state exists only in the correlated two-qubit Hilbert space.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
