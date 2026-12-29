@@ -1,4 +1,6 @@
-# ⚛️ Quantum Lens AI: Next-Generation Quantum Computing Laboratory & Grounded Pedagogical Platform
+# ⚛️ Q-Immerse: Next-Generation Quantum Computing Laboratory & Grounded Pedagogical Platform
+
+> *Formerly working name: **Quantum Lens AI** — Q-Immerse is the official Smart India Hackathon (SIH 2026, PS 26140) name for this platform.*
 
 <p align="center">
   <a href="https://gst-qlp.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-gst--qlp.vercel.app-00DC82?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo Vercel" /></a>
@@ -44,14 +46,14 @@
 
 ## 🏛️ Executive Summary & Problem Statement Alignment
 
-Developed specifically for **Smart India Hackathon (SIH 2026) — Problem Statement 26140 (Smart Education / Quantum Mechanics & Computing Laboratory)**, **Quantum Lens AI** bridges the profound educational chasm between abstract mathematical linear algebra and tangible, noise-dominated physical quantum hardware.
+Developed specifically for **Smart India Hackathon (SIH 2026) — Problem Statement 26140 (Smart Education / Quantum Mechanics & Computing Laboratory)**, **Q-Immerse** bridges the profound educational chasm between abstract mathematical linear algebra and tangible, noise-dominated physical quantum hardware.
 
 Standard quantum educational tools suffer from three fundamental deficiencies:
 1. **The Static Math Trap:** Textbooks present quantum mechanics as static state vectors and closed unitary operators ($U^\dagger U = I$), failing to convey how environmental thermal noise degrades coherence in NISQ-era quantum hardware.
 2. **Evidence without ambiguity:** Learners need to distinguish circuit-derived results from simplified educational models instead of seeing unexplained numbers.
 3. **Absence of Grounded Pedagogy:** Platforms lack cognitive conflict intervention, student misconception diagnostics, and pedagogical tracking grounded in physics.
 
-**Quantum Lens AI** solves this through a **Three-Lens Grounded Learning Architecture**:
+**Q-Immerse** solves this through a **Three-Lens Grounded Learning Architecture**:
 - 📐 **Computation Lens:** Visual circuit synthesis, synchronized OpenQASM 3 editing for the documented supported subset, multi-engine execution (Qiskit Aer, Cirq, PennyLane), and Qiskit code export.
 - 🧮 **Mathematics Lens:** Exact statevector tracking, density matrix evolution ($\rho$), 3D Bloch sphere vector contraction, and Kraus operator decomposition.
 - ❄️ **Hardware / Physics Lens:** Interactive 3D Cryostat (Dilution Refrigerator) thermal stages ($300\text{ K} \to 15\text{ mK}$), transmon QPU coupling, and 60 FPS microwave DRAG pulse synthesis.
@@ -248,7 +250,7 @@ flowchart TB
 
 ## 🧠 Cognitive Mastery & Instructor Analytics
 
-Quantum Lens AI includes a BKT research module, while the learner-facing authoritative mastery score is deliberately simpler and auditable: it is recomputed from persisted, server-graded guided checkpoints and challenges.
+Q-Immerse includes a BKT research module, while the learner-facing authoritative mastery score is deliberately simpler and auditable: it is recomputed from persisted, server-graded guided checkpoints and challenges.
 
 ### 1. The 8 Canonical Misconceptions (M01–M08)
 - **M01: Superposition as Classical Ignorance** (Assuming qubit is simply in state 0 or 1 with unknown probability).
@@ -326,7 +328,7 @@ Access the interactive FastAPI Swagger API documentation at **`http://127.0.0.1:
 
 ## 🐳 Containerized Deployment Baseline
 
-Quantum Lens AI includes local full-stack Docker Compose configuration with persistent SQLite storage and required production secrets:
+Q-Immerse includes local full-stack Docker Compose configuration with persistent SQLite storage and required production secrets:
 
 ```bash
 # Build and run the entire platform with one command

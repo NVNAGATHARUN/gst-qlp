@@ -162,7 +162,7 @@ export default function TelemetryBar() {
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-2">
           {/* Left: Platform badge */}
           <div className="flex items-center gap-2 font-mono text-[10px] text-slate-500">
-            <span className="hidden sm:inline text-slate-600">Quantum Lens AI</span>
+            <span className="hidden sm:inline text-slate-600">Q-Immerse</span>
             <span className="hidden sm:inline text-slate-700">·</span>
             <span className="hidden sm:inline">v3.0</span>
           </div>

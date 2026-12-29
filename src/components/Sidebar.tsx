@@ -71,7 +71,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse }: SidebarProps)
           {!isCollapsed && (
             <div className="min-w-0">
               <span className="block font-bold text-sm tracking-tight text-white truncate" style={{ fontFamily: "'Syne', sans-serif" }}>
-                Quantum Lens
+                Q-Immerse
               </span>
               <span className="block text-[10px] font-mono" style={{ color: '#22D3EE', letterSpacing: '0.08em' }}>
                 SIH 2026 · PS26140

@@ -463,7 +463,7 @@ export default function WhatChangedModal({
 
         {/* Footer */}
         <div className="pt-3 border-t border-slate-800 flex items-center justify-between flex-shrink-0 text-xs text-slate-400">
-          <span>Smart India Hackathon · Quantum Lens AI Pedagogy Engine</span>
+          <span>Smart India Hackathon · Q-Immerse Pedagogy Engine</span>
           <button
             onClick={onClose}
             className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-medium transition-colors"

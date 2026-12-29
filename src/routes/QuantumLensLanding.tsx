@@ -219,7 +219,7 @@ export default function QuantumLensLanding() {
             letterSpacing: "-0.02em",
           }}
         >
-          QuantumLens
+          Q-Immerse
           <br />
           <span
             style={{

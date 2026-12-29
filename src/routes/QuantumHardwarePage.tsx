@@ -423,7 +423,7 @@ export default function QuantumHardwarePage() {
         <div className="flex items-center gap-2 pointer-events-auto bg-[#14171c]/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 shadow-lg">
           <span className="w-2.5 h-2.5 rounded-full border-2 border-[#00c2ff] inline-block shadow-[0_0_10px_rgba(0,194,255,0.7)]" />
           <span className="text-white text-xs sm:text-base font-black tracking-[0.14em] uppercase flex items-center gap-1.5">
-            QUANTUMLENS
+            Q-IMMERSE
             <span className="text-[#00c2ff] text-[10px] sm:text-[11px] font-semibold tracking-normal lowercase border-l border-slate-700 pl-1.5 font-mono hidden sm:inline">
               3d dilution model
             </span>

@@ -1,6 +1,6 @@
-# Quantum Lens AI — PS 26140 Judge Guide
+# Q-Immerse — PS 26140 Judge Guide
 
-Quantum Lens AI is an evidence-first quantum learning platform. Its strongest differentiator is not the number of screens: a learner can predict, build, simulate, receive server grading, and obtain a reasoned next activity while an instructor sees the same persisted evidence.
+Q-Immerse (formerly working name: Quantum Lens AI) is an evidence-first quantum learning platform. Its strongest differentiator is not the number of screens: a learner can predict, build, simulate, receive server grading, and obtain a reasoned next activity while an instructor sees the same persisted evidence.
 
 ## What is real, and what is a teaching model?
 

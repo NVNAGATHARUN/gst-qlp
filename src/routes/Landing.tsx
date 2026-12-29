@@ -41,7 +41,7 @@ export default function Landing() {
       {/* Editorial Principle Strip */}
       <section className="border-t border-border pt-12">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-8">
-          How Quantum Lens Works
+          How Q-Immerse Works
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
