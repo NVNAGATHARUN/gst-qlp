@@ -296,7 +296,7 @@ export default function SternGerlach() {
                 Apparatus Palette
               </span>
               <span className="text-[10px] font-mono text-cyan-400">
-                {stages.length}/{MAX_SLOTS} slots
+                {stages.length}/{MAX_STAGES} slots
               </span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed mb-3">
