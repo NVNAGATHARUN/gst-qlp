@@ -370,7 +370,7 @@ export default function MachZehnder() {
             labSubtitle="Wave-particle duality, relative phase shift φ & which-way decoherence"
             getShareParams={() => ({
               preset: activePresetId,
-              phase: config.phaseShiftDeg,
+              phase: config.phaseDeg,
               sensor: config.whichWayStrength,
               view: viewMode,
             })}
@@ -382,17 +382,17 @@ export default function MachZehnder() {
               if (phase !== null || sensor !== null) {
                 setConfig((prev) => ({
                   ...prev,
-                  ...(phase !== null && Number.isFinite(Number(phase)) ? { phaseShiftDeg: Number(phase) } : {}),
+                  ...(phase !== null && Number.isFinite(Number(phase)) ? { phaseDeg: Number(phase) } : {}),
                   ...(sensor !== null && Number.isFinite(Number(sensor)) ? { whichWayStrength: Math.max(0, Math.min(1, Number(sensor))) } : {}),
                 }));
               }
               const v = sp.get('view');
-              if (v === 'wave' || v === 'laser' || v === 'photon') setViewMode(v);
+              if (v === 'wave' || v === 'beam' || v === 'photon') setViewMode(v);
             }}
             getReportData={() => ({
               params: [
                 { label: 'Preset', value: activePresetId },
-                { label: 'Phase Shift (φ)', value: `${config.phaseShiftDeg}°` },
+                { label: 'Phase Shift (φ)', value: `${config.phaseDeg}°` },
                 { label: 'Which-Way Sensor', value: `${Math.round(config.whichWayStrength * 100)}%` },
                 { label: 'View Mode', value: viewMode },
               ],
