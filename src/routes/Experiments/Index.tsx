@@ -74,6 +74,16 @@ const experiments = [
     color: 'purple',
     concepts: ['Amplitude Amplification', 'Over-Rotation', 'Quadratic Speedup']
   },
+  {
+    id: 'teleportation',
+    title: 'Quantum Teleportation 3D',
+    icon: '🛰️',
+    tag: '3D Protocol · No-Cloning',
+    desc: 'Share an entangled Bell pair between Alice & Bob’s 3D Bloch spheres, collapse Alice’s qubit with a Bell measurement, fire 2 classical bits across the arc, and test the No-FTL trap live!',
+    difficulty: 'Intermediate',
+    color: 'cyan',
+    concepts: ['No-Cloning', 'Bell Measurement', 'No-FTL Relativity']
+  },
 ];
 
 const difficultyColor: Record<string, string> = {
@@ -95,7 +105,7 @@ export default function ExperimentsIndex() {
     <div className="flex flex-col gap-48">
       <PageHeader
         title="Virtual Quantum Labs"
-        subtitle="Seven interactive 3D quantum labs. Each bench combines real-time physics simulation, direct 3D manipulation, Predict-Before-Run checks, and guided learning."
+        subtitle="Eight interactive 3D quantum labs powered by our Studio 3D engine — real-time physics, direct 3D manipulation, Predict-Before-Run checks, and OpenQASM 3 export."
         icon="⚗️"
       />
 

@@ -215,6 +215,10 @@ export default function App() {
                       />
                       <Route path="/experiments/grover" element={<Grover />} />
                       <Route
+                        path="/experiments/teleportation"
+                        element={<Teleportation />}
+                      />
+                      <Route
                         path="/explore/experiments"
                         element={<ExperimentsIndex />}
                       />

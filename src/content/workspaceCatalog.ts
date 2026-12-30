@@ -181,11 +181,11 @@ export const ALGORITHM_RESOURCES: WorkspaceResource[] = [
     art: 1,
   },
   {
-    title: "Quantum teleportation",
+    title: "Quantum Teleportation 3D",
     description:
-      "Step through Bell measurement, two classical bits, and Bob's correction.",
-    question: "How is a state reconstructed elsewhere?",
-    takeaway: "Identify each required resource and correction.",
+      "Share a Bell pair between Alice & Bob’s 3D Bloch spheres, fire 2 classical bits across the arc, and test the No-FTL trap live.",
+    question: "How is a quantum state moved without cloning or FTL messaging?",
+    takeaway: "Verify exact 100% fidelity recovery via Z/X corrections.",
     to: "/explore/algorithms/teleportation",
     category: "Communication",
     level: "Intermediate",

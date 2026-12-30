@@ -42,7 +42,7 @@ test('failed prediction becomes a targeted lesson, retry, and resolved recommend
   await expect(page.getByText('M01 · DETECTED')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Rebuild phase and interference' }).first()).toBeVisible();
   await expect(page.getByText(/Predict Phase Interference: score/i)).toBeVisible();
-  await page.getByRole('button', { name: 'Open Aria AI tutor' }).click();
+  await page.getByRole('button', { name: /Open Aria AI/i }).click();
   await page.getByLabel('Ask your quantum question').fill('What should I correct in my mental model?');
   await page.getByRole('button', { name: 'Send question' }).click();
   await expect(page.getByText(/Personalized from saved evidence \(M01\)/i)).toBeVisible();
