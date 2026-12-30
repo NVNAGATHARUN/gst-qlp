@@ -409,7 +409,7 @@ export default function Navbar({ onOpenCommandPalette }: NavbarProps) {
                   className="font-orbitron font-extrabold text-[16px] tracking-wide text-slate-900 group-hover:text-indigo-600 dark:text-white dark:group-hover:text-cyan-300 transition-colors"
                   style={{ letterSpacing: "0.05em" }}
                 >
-                  Quantum Lens
+                  Q-Immerse
                 </span>
                 <span className="hidden sm:inline-block text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-700 border border-cyan-500/30 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500/30">
                   AI LAB
@@ -511,7 +511,7 @@ export default function Navbar({ onOpenCommandPalette }: NavbarProps) {
               })}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              QuantumLens 3D
+              Q-Immerse 3D
             </NavLink>
 
             <NavLink
@@ -616,7 +616,7 @@ export default function Navbar({ onOpenCommandPalette }: NavbarProps) {
             <div className="flex items-center justify-between px-6 h-[72px] border-b border-slate-200 dark:border-white/10">
               <Link to="/" onClick={() => setMobileOpen(false)} className="flex items-center gap-2">
                 <span className="text-xl">&#9883;</span>
-                <span className="font-orbitron font-bold text-base text-slate-900 dark:text-white">Quantum Lens</span>
+                <span className="font-orbitron font-bold text-base text-slate-900 dark:text-white">Q-Immerse</span>
               </Link>
               <button
                 onClick={() => setMobileOpen(false)}

@@ -317,7 +317,7 @@ export default function LearnerHome() {
                 }}
               >
                 <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                SIH 2026 • PS26140 • QUANTUM LENS AI STUDIO
+                SIH 2026 • PS26140 • Q-IMMERSE STUDIO
               </span>
             </motion.div>
 

@@ -72,6 +72,9 @@ const LearningBySimulation = lazy(
 );
 const ExperimentsIndex = lazy(() => import("./routes/Experiments/Index"));
 const SternGerlach = lazy(() => import("./routes/Experiments/SternGerlach"));
+const MachZehnder = lazy(() => import("./routes/Experiments/MachZehnder"));
+const DoubleSlit = lazy(() => import("./routes/Experiments/DoubleSlit"));
+const BB84 = lazy(() => import("./routes/Experiments/BB84"));
 const BellState = lazy(() => import("./routes/Experiments/BellState"));
 const CavityQed = lazy(() => import("./routes/Experiments/CavityQed"));
 const Grover = lazy(() => import("./routes/Experiments/Grover"));
@@ -191,6 +194,18 @@ export default function App() {
                         element={<SternGerlach />}
                       />
                       <Route
+                        path="/experiments/mach-zehnder"
+                        element={<MachZehnder />}
+                      />
+                      <Route
+                        path="/experiments/double-slit"
+                        element={<DoubleSlit />}
+                      />
+                      <Route
+                        path="/experiments/bb84"
+                        element={<BB84 />}
+                      />
+                      <Route
                         path="/experiments/bell-state"
                         element={<BellState />}
                       />
@@ -200,12 +215,28 @@ export default function App() {
                       />
                       <Route path="/experiments/grover" element={<Grover />} />
                       <Route
+                        path="/experiments/teleportation"
+                        element={<Teleportation />}
+                      />
+                      <Route
                         path="/explore/experiments"
                         element={<ExperimentsIndex />}
                       />
                       <Route
                         path="/explore/experiments/stern-gerlach"
                         element={<SternGerlach />}
+                      />
+                      <Route
+                        path="/explore/experiments/mach-zehnder"
+                        element={<MachZehnder />}
+                      />
+                      <Route
+                        path="/explore/experiments/double-slit"
+                        element={<DoubleSlit />}
+                      />
+                      <Route
+                        path="/explore/experiments/bb84"
+                        element={<BB84 />}
                       />
                       <Route
                         path="/explore/experiments/bell-state"

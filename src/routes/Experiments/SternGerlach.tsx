@@ -1,353 +1,1057 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Card, Badge } from '../../components/UI';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Atom,
+  BookOpen,
+  CheckCircle2,
+  Code2,
+  Copy,
+  Eye,
+  Flame,
+  Layers,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  Volume2,
+  VolumeX,
+  Waves,
+  XCircle,
+  Zap,
+} from 'lucide-react';
 import BlochSphere3D from '../../components/BlochSphere3D';
-import LabShell, { TourStep } from '../../components/LabShell';
+import SternGerlach3DWorkbench, {
+  type CameraPreset,
+  type PhysicsMode,
+  type SternGerlach3DHandle,
+} from '../../components/virtual-lab/SternGerlach3DWorkbench';
+import {
+  LAB_PRESETS,
+  analyzeChain,
+  chainToOpenQASM3,
+  formatAxisLabel,
+  sampleAtomTrajectory,
+  type BlockMode,
+  type MagnetStage,
+} from '../../lib/labs/sternGerlachEngine';
 import { useSound, soundAtomFire, soundSpinUp, soundSpinDown } from '../../hooks/useSound';
-import type { BlochVector } from '../../types/quantum';
 
-type Particle = {
-  id: number; x: number; y: number; vx: number; vy: number;
-  phase: 'source' | 'field' | 'deflecting' | 'done';
-  spin?: 'up' | 'down'; color: string;
-  trail: { x: number; y: number }[];
-};
+type InspectorTab = 'inspect' | 'results' | 'circuit' | 'learn';
 
-const W = 900, H = 400;
-const SRC_X = 60, FIELD_X1 = W * 0.32, FIELD_X2 = W * 0.60, SCREEN_X = W * 0.86, CY = H / 2;
+const MAX_STAGES = 4;
 
-function hexToRgb(hex: string) {
-  return `${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)}`;
-}
+/** Live Born-rule curve P(+) = cos²(Δθ/2), P(−) = sin²(Δθ/2) for the selected stage. */
+function BornRuleCurve({
+  prevAngleDeg,
+  currentAngleDeg,
+  isUnpolarized,
+  pUp,
+  pDown,
+}: {
+  prevAngleDeg: number;
+  currentAngleDeg: number;
+  isUnpolarized: boolean;
+  pUp: number;
+  pDown: number;
+}) {
+  const W = 264;
+  const H = 104;
+  const PL = 26;
+  const PR = 8;
+  const PT = 10;
+  const PB = 20;
+  const iw = W - PL - PR;
+  const ih = H - PT - PB;
+  const toX = (deg: number) => PL + ((deg + 180) / 360) * iw;
+  const toY = (p: number) => PT + (1 - p) * ih;
 
-const TOUR_STEPS: TourStep[] = [
-  { id: 'intro', title: 'Quantum Spin', body: 'Silver atoms have an intrinsic property called spin — like a tiny magnet. But unlike classical magnets, it can only point in two directions: up or down.', duration: 6000 },
-  { id: 'super', title: 'Superposition State', body: 'In the |+⟩ state, the atom simultaneously has spin-up AND spin-down — both, until measured. Notice the pulsing purple halo around atoms before they hit the field.', duration: 6000 },
-  { id: 'field', title: 'The Magnetic Field', body: 'The non-uniform field acts as a "which way?" question. The atom must choose — and the probabilities come from Born\'s rule: P(↑) = |(1+z)/2|.', duration: 6000 },
-  { id: 'collapse', title: 'Wavefunction Collapse', body: 'Hit "Fire Atom" to send a single atom. Watch it split at the field and arrive at only one of two spots on the detector — never anywhere else.', duration: 0 },
-  { id: 'bloch', title: 'Bloch Sphere', body: 'The sphere on the right shows the quantum state vector. When you fire atoms and they\'re measured, the vector snaps to ±Z. That is collapse.', duration: 5000 },
-];
+  const upPts: string[] = [];
+  const dnPts: string[] = [];
+  for (let d = -180; d <= 180; d += 10) {
+    const rad = ((d - prevAngleDeg) * Math.PI) / 180;
+    const u = isUnpolarized ? 0.5 : Math.cos(rad / 2) ** 2;
+    const dn = 1 - u;
+    upPts.push(`${d === -180 ? 'M' : 'L'} ${toX(d).toFixed(1)} ${toY(u).toFixed(1)}`);
+    dnPts.push(`${d === -180 ? 'M' : 'L'} ${toX(d).toFixed(1)} ${toY(dn).toFixed(1)}`);
+  }
 
-export default function SternGerlach() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const particlesRef = useRef<Particle[]>([]);
-  const rafRef = useRef<number>();
-  const autoFireRef = useRef<NodeJS.Timeout | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const { play } = useSound(soundEnabled);
-
-  const [fieldStrength, setFieldStrength] = useState(1.0);
-  const [noise, setNoise] = useState(0.08);
-  const [initState, setInitState] = useState<'super' | 'up' | 'down'>('super');
-  const [stats, setStats] = useState({ up: 0, down: 0 });
-  const [continuous, setContinuous] = useState(false);
-  const [lastSpin, setLastSpin] = useState<'up' | 'down' | null>(null);
-  const [explanation, setExplanation] = useState('Select a spin state and fire atoms into the magnetic field to observe quantization.');
-  const [blochState, setBlochState] = useState<BlochVector>({ x: 1, y: 0, z: 0 });
-  const [blochHealth, setBlochHealth] = useState(100);
-
-  const pUp = initState === 'up' ? 1 - noise * 0.5 : initState === 'down' ? noise * 0.5 : 0.5;
-
-  // Set bloch state from initState
-  useEffect(() => {
-    if (initState === 'super') setBlochState({ x: 1, y: 0, z: 0 });
-    else if (initState === 'up') setBlochState({ x: 0, y: 0, z: 1 });
-    else setBlochState({ x: 0, y: 0, z: -1 });
-    setBlochHealth(100 - noise * 80);
-  }, [initState, noise]);
-
-  const fireParticle = useCallback(() => {
-    play(soundAtomFire);
-    const spin = Math.random() < pUp ? 'up' : 'down';
-    const col = initState === 'super' ? '#a78bfa' : initState === 'up' ? '#22d3ee' : '#ef4444';
-    particlesRef.current.push({
-      id: Date.now() + Math.random(), x: SRC_X + 20, y: CY + (Math.random() - 0.5) * 14,
-      vx: 3.6, vy: 0, phase: 'source', spin, color: col, trail: [],
-    });
-    setExplanation(initState === 'super'
-      ? '⚛️ Atom in superposition |+⟩ — spin-up and spin-down simultaneously until the field measures it.'
-      : initState === 'up' ? '⬆️ Atom prepared in definite |↑⟩ eigenstate.'
-        : '⬇️ Atom prepared in definite |↓⟩ eigenstate.'
-    );
-  }, [initState, pUp, play]);
-
-  useEffect(() => {
-    if (continuous) { autoFireRef.current = setInterval(fireParticle, 300); }
-    else { if (autoFireRef.current) clearInterval(autoFireRef.current); }
-    return () => { if (autoFireRef.current) clearInterval(autoFireRef.current); };
-  }, [continuous, fireParticle]);
-
-  const draw = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const deflectionAngle = fieldStrength * 1.4;
-
-    ctx.fillStyle = '#080c14'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(255,255,255,0.025)'; ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 0; y < H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-
-    // Source
-    const srcGrad = ctx.createLinearGradient(0, CY - 40, 0, CY + 40);
-    srcGrad.addColorStop(0, '#1e3a5f'); srcGrad.addColorStop(1, '#0f2137');
-    ctx.fillStyle = srcGrad; ctx.beginPath(); ctx.roundRect(4, CY - 40, SRC_X + 8, 80, 8); ctx.fill();
-    ctx.strokeStyle = 'rgba(34,211,238,0.3)'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = '#22d3ee'; ctx.fillRect(SRC_X + 8, CY - 6, 10, 12);
-    ctx.fillStyle = 'rgba(100,180,255,0.6)'; ctx.font = 'bold 9px Orbitron, monospace';
-    ctx.textAlign = 'center'; ctx.fillText('Ag', SRC_X / 2, CY - 14); ctx.fillText('SOURCE', SRC_X / 2, CY + 26);
-
-    // Beam guide
-    ctx.setLineDash([8, 10]); ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(SRC_X + 18, CY); ctx.lineTo(FIELD_X1, CY); ctx.stroke();
-    ctx.setLineDash([]);
-
-    // North pole
-    const poleGrad = ctx.createLinearGradient(FIELD_X1, 0, FIELD_X2, 0);
-    poleGrad.addColorStop(0, '#1a1a3e'); poleGrad.addColorStop(1, '#2a2a5e');
-    ctx.fillStyle = poleGrad;
-    ctx.beginPath(); ctx.roundRect(FIELD_X1, 10, FIELD_X2 - FIELD_X1, CY - 65, [6, 6, 0, 0]); ctx.fill();
-    ctx.strokeStyle = 'rgba(99,102,241,0.4)'; ctx.lineWidth = 1.5; ctx.stroke();
-    // South pole (wedge for gradient)
-    ctx.fillStyle = poleGrad;
-    ctx.beginPath(); ctx.moveTo(FIELD_X1, CY + 42); ctx.lineTo(FIELD_X2, CY + 42);
-    ctx.lineTo(FIELD_X2, H - 10); ctx.lineTo(FIELD_X1, H - 10); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(239,68,68,0.4)'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = 'rgba(99,102,241,0.8)'; ctx.font = 'bold 13px Orbitron'; ctx.textAlign = 'center';
-    ctx.fillText('N', (FIELD_X1 + FIELD_X2) / 2, 28);
-    ctx.fillStyle = 'rgba(239,68,68,0.8)'; ctx.fillText('S', (FIELD_X1 + FIELD_X2) / 2, H - 18);
-
-    // Field region
-    const fieldGrad = ctx.createLinearGradient(FIELD_X1, CY - 65, FIELD_X1, CY + 42);
-    fieldGrad.addColorStop(0, 'rgba(99,102,241,0.07)'); fieldGrad.addColorStop(1, 'rgba(239,68,68,0.07)');
-    ctx.fillStyle = fieldGrad; ctx.fillRect(FIELD_X1, CY - 65, FIELD_X2 - FIELD_X1, 107);
-
-    // B-field arrows
-    for (let i = 0; i < 5; i++) {
-      const ax = FIELD_X1 + 20 + i * ((FIELD_X2 - FIELD_X1 - 40) / 4);
-      const alpha = 0.12 + 0.3 * fieldStrength;
-      ctx.strokeStyle = `rgba(34,211,238,${alpha})`; ctx.lineWidth = 1;
-      for (let sy = CY - 55; sy < CY + 30; sy += 20) {
-        ctx.beginPath(); ctx.moveTo(ax, sy + 14); ctx.lineTo(ax, sy + 2);
-        ctx.lineTo(ax - 3, sy + 7); ctx.moveTo(ax, sy + 2); ctx.lineTo(ax + 3, sy + 7); ctx.stroke();
-      }
-    }
-    ctx.fillStyle = 'rgba(34,211,238,0.5)'; ctx.font = '9px Orbitron'; ctx.textAlign = 'left';
-    ctx.fillText(`B = ${(fieldStrength * 1.4).toFixed(1)} T`, FIELD_X1 + 6, CY - 68);
-
-    // Screen
-    ctx.fillStyle = 'rgba(20,30,50,0.9)'; ctx.fillRect(SCREEN_X, 20, 18, H - 40);
-    ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 1; ctx.strokeRect(SCREEN_X, 20, 18, H - 40);
-    const upZoneY = CY - 108 - fieldStrength * 28, downZoneY = CY + 62 + fieldStrength * 14;
-    ctx.fillStyle = 'rgba(34,211,238,0.12)'; ctx.fillRect(SCREEN_X + 1, upZoneY, 16, 38);
-    ctx.fillStyle = 'rgba(239,68,68,0.12)'; ctx.fillRect(SCREEN_X + 1, downZoneY, 16, 38);
-    ctx.fillStyle = 'rgba(34,211,238,0.5)'; ctx.font = '8px Orbitron'; ctx.textAlign = 'left';
-    ctx.fillText('↑', SCREEN_X + 22, upZoneY + 22); ctx.fillStyle = 'rgba(239,68,68,0.5)'; ctx.fillText('↓', SCREEN_X + 22, downZoneY + 22);
-
-    // Update + draw particles
-    particlesRef.current = particlesRef.current.map(p => {
-      let { x, y, vx, vy, phase, spin, color, trail } = p;
-      trail.push({ x, y }); if (trail.length > 24) trail.shift();
-
-      if (phase === 'source' && x >= FIELD_X1) {
-        phase = 'field';
-        setExplanation(spin === 'up'
-          ? '🔵 Spin-↑: magnetic moment aligns with gradient → deflects UPWARD (F = μ∇B).'
-          : '🔴 Spin-↓: opposes gradient → deflects DOWNWARD.');
-        setLastSpin(spin!);
-        vy = spin === 'up' ? -deflectionAngle : deflectionAngle;
-        color = spin === 'up' ? '#22d3ee' : '#ef4444';
-        const newBloch: BlochVector = spin === 'up' ? { x: 0, y: 0, z: 1 } : { x: 0, y: 0, z: -1 };
-        setBlochState(newBloch);
-        if (spin === 'up') play(soundSpinUp); else play(soundSpinDown);
-      }
-      if (phase === 'field' && x >= FIELD_X2) phase = 'deflecting';
-      if (phase === 'deflecting' && x >= SCREEN_X) {
-        phase = 'done';
-        setStats(s => ({ up: s.up + (spin === 'up' ? 1 : 0), down: s.down + (spin === 'down' ? 1 : 0) }));
-        setExplanation(`✅ Wavefunction collapsed → |${spin === 'up' ? '↑⟩ Spin-Up' : '↓⟩ Spin-Down'}. All quantum information about the perpendicular components is destroyed.`);
-        setBlochHealth(h => Math.max(10, h - 3));
-      }
-
-      const jitter = (Math.random() - 0.5) * noise * (phase === 'source' ? 1.5 : 0.5);
-      x += vx; y += vy + jitter;
-      return { ...p, x, y, phase, color, trail, vy };
-    }).filter(p => p.x < W + 30 && p.phase !== 'done');
-
-    particlesRef.current.forEach(p => {
-      // Trail
-      for (let i = 1; i < p.trail.length; i++) {
-        ctx.strokeStyle = `rgba(${hexToRgb(p.color)},${(i / p.trail.length) * 0.35})`;
-        ctx.lineWidth = 2; ctx.beginPath();
-        ctx.moveTo(p.trail[i - 1].x, p.trail[i - 1].y); ctx.lineTo(p.trail[i].x, p.trail[i].y); ctx.stroke();
-      }
-      // Superposition halo
-      if (p.phase === 'source') {
-        const pulse = Math.sin(Date.now() / 130 + p.id) * 0.5 + 0.5;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 10 + pulse * 5, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(167,139,250,${0.12 + pulse * 0.2})`; ctx.lineWidth = 1.5; ctx.stroke();
-      }
-      // Core
-      const grd = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 7);
-      grd.addColorStop(0, p.color); grd.addColorStop(1, 'transparent');
-      ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = grd; ctx.shadowBlur = 14; ctx.shadowColor = p.color; ctx.fill(); ctx.shadowBlur = 0;
-    });
-
-    rafRef.current = requestAnimationFrame(draw);
-  }, [fieldStrength, noise, play]);
-
-  useEffect(() => {
-    rafRef.current = requestAnimationFrame(draw);
-    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-  }, [draw]);
-
-  const total = stats.up + stats.down;
+  const clamped = Math.max(-180, Math.min(180, currentAngleDeg));
+  const mx = toX(clamped);
 
   return (
-    <LabShell tourSteps={TOUR_STEPS} labName="Stern-Gerlach Lab" soundEnabled={soundEnabled} setSoundEnabled={setSoundEnabled}>
-      <div style={{ background: 'linear-gradient(135deg,#080c14 0%,#0d1220 100%)', minHeight: '100vh', padding: '32px 0' }}>
-        <div className="flex flex-col gap-32 max-w-[1100px] mx-auto px-24">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block select-none" aria-label="Born rule probability curve">
+      {[0, 0.5, 1].map((v) => (
+        <g key={v}>
+          <line
+            x1={PL}
+            y1={toY(v)}
+            x2={W - PR}
+            y2={toY(v)}
+            stroke="rgba(148,163,184,0.16)"
+            strokeDasharray={v === 0.5 ? '3 3' : undefined}
+          />
+          <text x={PL - 4} y={toY(v) + 3} fill="#94a3b8" fontSize="7.5" textAnchor="end" fontFamily="monospace">
+            {Math.round(v * 100)}
+          </text>
+        </g>
+      ))}
+      {[-180, -90, 0, 90, 180].map((d) => (
+        <text key={d} x={toX(d)} y={H - 5} fill="#94a3b8" fontSize="7.5" textAnchor="middle" fontFamily="monospace">
+          {d}°
+        </text>
+      ))}
+      <path d={upPts.join(' ')} fill="none" stroke="#22d3ee" strokeWidth="2" strokeLinecap="round" />
+      <path d={dnPts.join(' ')} fill="none" stroke="#fb7185" strokeWidth="2" strokeLinecap="round" />
+      <line x1={mx} y1={PT} x2={mx} y2={H - PB} stroke="#fbbf24" strokeWidth="1.2" strokeDasharray="3 2" />
+      <circle cx={mx} cy={toY(pUp)} r="3.8" fill="#22d3ee" stroke="#070b15" strokeWidth="1.4" />
+      <circle cx={mx} cy={toY(pDown)} r="3.8" fill="#fb7185" stroke="#070b15" strokeWidth="1.4" />
+    </svg>
+  );
+}
 
-          {/* Header */}
-          <div className="flex flex-wrap items-end justify-between gap-16">
-            <div>
-              <div className="flex items-center gap-12 mb-8"><span className="text-3xl">🧲</span>
-                <div className="text-[10px] font-orbitron text-text-muted uppercase tracking-[3px]">Experiment I</div></div>
-              <h1 className="text-4xl font-orbitron font-black tracking-tight"
-                style={{ background: 'linear-gradient(90deg,#22d3ee,#6366f1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                Stern–Gerlach Lab
-              </h1>
-              <p className="text-text-secondary text-sm mt-6 max-w-lg">
-                Fire silver atoms through a non-uniform magnetic field. Quantum spin is quantized — only <strong>two outcomes</strong> are ever possible.
-              </p>
+export default function SternGerlach() {
+  const benchRef = useRef<SternGerlach3DHandle>(null);
+  const streamRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const [activePresetId, setActivePresetId] = useState<string>('surprise');
+  const [ovenMode, setOvenMode] = useState<'unpolarized' | 'up_z' | 'plus_x'>('unpolarized');
+  const [physicsMode, setPhysicsMode] = useState<PhysicsMode>('quantum');
+  const [showBeamPaths, setShowBeamPaths] = useState(true);
+  const [stages, setStages] = useState<MagnetStage[]>(() =>
+    LAB_PRESETS[2].stages.map((s) => ({ ...s }))
+  );
+  const [selectedStageId, setSelectedStageId] = useState<string | null>('s2');
+  const [activeTab, setActiveTab] = useState<InspectorTab>('inspect');
+  const [showMath, setShowMath] = useState(false);
+  const [lowGraphics, setLowGraphics] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const { play } = useSound(soundEnabled);
+
+  const [counts, setCounts] = useState({ up: 0, down: 0, blocked: 0 });
+  const [selectedPrediction, setSelectedPrediction] = useState<string | null>(null);
+  const [predictionRevealed, setPredictionRevealed] = useState(false);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('iso');
+
+  const activePreset = useMemo(
+    () => LAB_PRESETS.find((p) => p.id === activePresetId) ?? LAB_PRESETS[0],
+    [activePresetId]
+  );
+
+  const analysis = useMemo(() => analyzeChain(stages, ovenMode), [stages, ovenMode]);
+  const qasmCode = useMemo(() => chainToOpenQASM3(stages, ovenMode), [stages, ovenMode]);
+
+  const selectedStageIndex = stages.findIndex((s) => s.id === selectedStageId);
+  const selectedStage = selectedStageIndex >= 0 ? stages[selectedStageIndex] : null;
+  const selectedInfo = selectedStageIndex >= 0 ? analysis.stages[selectedStageIndex] : null;
+
+  const blochVector = useMemo(() => {
+    if (selectedInfo) return selectedInfo.blochOut;
+    const last = analysis.stages[analysis.stages.length - 1];
+    if (last) return last.blochOut;
+    if (ovenMode === 'up_z') return { x: 0, y: 0, z: 1 };
+    if (ovenMode === 'plus_x') return { x: 1, y: 0, z: 0 };
+    return { x: 0, y: 0, z: 0 };
+  }, [selectedInfo, analysis.stages, ovenMode]);
+
+  // Previous pure axis for the live Born-rule curve
+  const incomingAngleInfo = useMemo(() => {
+    if (selectedStageIndex <= 0) {
+      if (ovenMode === 'up_z') return { angle: 0, unpolarized: false };
+      if (ovenMode === 'plus_x') return { angle: 90, unpolarized: false };
+      return { angle: 0, unpolarized: true };
+    }
+    const prev = stages[selectedStageIndex - 1];
+    const prevInfo = analysis.stages[selectedStageIndex - 1];
+    if (!prev || !prevInfo || !prevInfo.outgoingState) {
+      return { angle: 0, unpolarized: true };
+    }
+    return {
+      angle: prev.blocked === 'up' ? prev.axisAngleDeg + 180 : prev.axisAngleDeg,
+      unpolarized: false,
+    };
+  }, [selectedStageIndex, stages, analysis.stages, ovenMode]);
+
+  const resetHits = useCallback(() => {
+    setCounts({ up: 0, down: 0, blocked: 0 });
+    benchRef.current?.clearHits();
+  }, []);
+
+  const stopStream = useCallback(() => {
+    if (streamRef.current) {
+      clearInterval(streamRef.current);
+      streamRef.current = null;
+    }
+    setStreaming(false);
+  }, []);
+
+  const fireOne = useCallback(() => {
+    benchRef.current?.spawnAtom(sampleAtomTrajectory(stages, ovenMode));
+    play(soundAtomFire);
+  }, [stages, ovenMode, play]);
+
+  const fireBurst = useCallback(
+    (n: number) => {
+      let fired = 0;
+      const timer = setInterval(() => {
+        benchRef.current?.spawnAtom(sampleAtomTrajectory(stages, ovenMode));
+        fired += 1;
+        if (fired >= n) clearInterval(timer);
+      }, 36);
+    },
+    [stages, ovenMode]
+  );
+
+  const toggleStream = useCallback(() => {
+    if (streaming) {
+      stopStream();
+      return;
+    }
+    setStreaming(true);
+    fireOne();
+    streamRef.current = setInterval(() => {
+      benchRef.current?.spawnAtom(sampleAtomTrajectory(stages, ovenMode));
+    }, 230);
+  }, [streaming, stopStream, fireOne, stages, ovenMode]);
+
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) clearInterval(streamRef.current);
+    };
+  }, []);
+
+  const handleAtomHit = useCallback(
+    (arm: 'up' | 'down', reachedScreen: boolean) => {
+      setCounts((prev) =>
+        reachedScreen
+          ? { ...prev, [arm]: prev[arm] + 1 }
+          : { ...prev, blocked: prev.blocked + 1 }
+      );
+      if (reachedScreen && physicsMode === 'quantum') {
+        play(arm === 'up' ? soundSpinUp : soundSpinDown);
+      }
+    },
+    [play, physicsMode]
+  );
+
+  const applyPreset = (presetId: string) => {
+    const preset = LAB_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    stopStream();
+    setActivePresetId(preset.id);
+    setOvenMode(preset.ovenMode);
+    setPhysicsMode('quantum');
+    const cloned = preset.stages.map((s) => ({ ...s }));
+    setStages(cloned);
+    setSelectedStageId(cloned[cloned.length - 1]?.id ?? null);
+    setSelectedPrediction(null);
+    setPredictionRevealed(false);
+    resetHits();
+  };
+
+  const addMagnet = (angleDeg: number) => {
+    if (stages.length >= MAX_STAGES) return;
+    stopStream();
+    const id = `m-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    setStages((prev) => [...prev, { id, axisAngleDeg: angleDeg, blocked: 'none' }]);
+    setSelectedStageId(id);
+    setActiveTab('inspect');
+    resetHits();
+  };
+
+  const duplicateStage = (stage: MagnetStage) => {
+    if (stages.length >= MAX_STAGES) return;
+    stopStream();
+    const id = `m-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const idx = stages.findIndex((s) => s.id === stage.id);
+    const next = [...stages];
+    next.splice(idx + 1, 0, { ...stage, id });
+    setStages(next);
+    setSelectedStageId(id);
+    resetHits();
+  };
+
+  const moveStage = (id: string, delta: -1 | 1) => {
+    const idx = stages.findIndex((s) => s.id === id);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= stages.length) return;
+    stopStream();
+    const copy = [...stages];
+    const [item] = copy.splice(idx, 1);
+    copy.splice(target, 0, item);
+    setStages(copy);
+    resetHits();
+  };
+
+  const updateStage = (id: string, patch: Partial<MagnetStage>) => {
+    stopStream();
+    setStages((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+    resetHits();
+  };
+
+  const cycleBlocker = useCallback(
+    (id: string) => {
+      const idx = stages.findIndex((s) => s.id === id);
+      if (idx < 0 || idx === stages.length - 1) return;
+      stopStream();
+      const order: BlockMode[] = ['none', 'down', 'up'];
+      setStages((prev) =>
+        prev.map((s) => {
+          if (s.id !== id) return s;
+          const next = order[(order.indexOf(s.blocked) + 1) % order.length];
+          return { ...s, blocked: next };
+        })
+      );
+      setSelectedStageId(id);
+      resetHits();
+    },
+    [stages, stopStream, resetHits]
+  );
+
+  const removeStage = (id: string) => {
+    stopStream();
+    setStages((prev) => {
+      const filtered = prev.filter((s) => s.id !== id);
+      if (selectedStageId === id) {
+        setSelectedStageId(filtered[filtered.length - 1]?.id ?? null);
+      }
+      return filtered;
+    });
+    resetHits();
+  };
+
+  const handleCamera = (preset: CameraPreset) => {
+    setCameraPreset(preset);
+    benchRef.current?.setCameraPreset(preset);
+  };
+
+  const totalDetected = counts.up + counts.down;
+  const expUpPct = totalDetected > 0 ? Math.round((counts.up / totalDetected) * 100) : 0;
+  const expDownPct = totalDetected > 0 ? 100 - expUpPct : 0;
+  const theoryUpPct = Math.round(analysis.finalUpGivenDetected * 100);
+  const theoryDownPct = 100 - theoryUpPct;
+
+  return (
+    <div className="min-h-[calc(100vh-76px)] bg-[#060a13] text-slate-100 flex flex-col">
+      {/* ── Top Tinkercad Toolbar ── */}
+      <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            to="/labs"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium text-slate-300 hover:text-white hover:border-slate-500 transition-colors"
+          >
+            <ArrowLeft size={14} /> Labs
+          </Link>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+              <Atom size={11} /> 3D Virtual Lab
+            </span>
+            <h1 className="text-sm sm:text-base font-bold text-white truncate">
+              Stern–Gerlach Chain Workbench
+            </h1>
+          </div>
+        </div>
+
+        {/* Presets */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {LAB_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => applyPreset(p.id)}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
+                activePresetId === p.id
+                  ? 'bg-indigo-600/90 border-indigo-400 text-white shadow-sm'
+                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+              }`}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Fire Controls */}
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={fireOne}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-colors"
+          >
+            <Flame size={13} /> Fire 1
+          </button>
+          <button
+            onClick={toggleStream}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border ${
+              streaming
+                ? 'bg-rose-600/90 border-rose-400 text-white'
+                : 'bg-slate-800 border-slate-700 text-slate-100 hover:bg-slate-700'
+            }`}
+          >
+            {streaming ? <Pause size={13} /> : <Play size={13} />}
+            {streaming ? 'Stop' : 'Stream'}
+          </button>
+          <button
+            onClick={() => fireBurst(30)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-500/40 text-indigo-200 text-xs font-semibold"
+          >
+            <Zap size={13} /> +30
+          </button>
+          <button
+            onClick={resetHits}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+            title="Clear detector screen"
+          >
+            <RotateCcw size={14} />
+          </button>
+          <button
+            onClick={() => setSoundEnabled((v) => !v)}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+            title={soundEnabled ? 'Mute sound' : 'Enable sound'}
+          >
+            {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+          </button>
+        </div>
+      </header>
+
+      {/* ── Main 3-Column Tinkercad Workbench ── */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[256px_1fr_330px] gap-3 p-3 min-h-0">
+        {/* LEFT: Classical/Quantum Mode + Parts Palette */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3.5 overflow-y-auto">
+          {/* Quantum vs Classical Expectation Toggle */}
+          <div>
+            <span className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+              Physics Hypothesis
+            </span>
+            <div className="grid grid-cols-2 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <button
+                onClick={() => {
+                  setPhysicsMode('quantum');
+                  resetHits();
+                }}
+                className={`py-1.5 rounded-lg text-[10.5px] font-bold transition-colors ${
+                  physicsMode === 'quantum' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Quantum (Spin-½)
+              </button>
+              <button
+                onClick={() => {
+                  setPhysicsMode('classical');
+                  resetHits();
+                  fireBurst(24);
+                }}
+                className={`py-1.5 rounded-lg text-[10.5px] font-bold transition-colors ${
+                  physicsMode === 'classical' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Classical (1922)
+              </button>
             </div>
-            <div className="flex gap-12">
-              <div className="px-20 py-12 rounded-2xl border border-[#22d3ee]/20 bg-[#22d3ee]/5 flex flex-col items-center min-w-[90px]">
-                <span className="text-[9px] font-orbitron text-[#22d3ee]/60 uppercase tracking-widest">Spin ↑</span>
-                <span className="text-3xl font-mono font-black text-[#22d3ee]">{stats.up}</span>
-                <span className="text-[9px] text-text-muted">{total > 0 ? ((stats.up / total) * 100).toFixed(0) : 0}%</span>
-              </div>
-              <div className="px-20 py-12 rounded-2xl border border-[#ef4444]/20 bg-[#ef4444]/5 flex flex-col items-center min-w-[90px]">
-                <span className="text-[9px] font-orbitron text-[#ef4444]/60 uppercase tracking-widest">Spin ↓</span>
-                <span className="text-3xl font-mono font-black text-[#ef4444]">{stats.down}</span>
-                <span className="text-[9px] text-text-muted">{total > 0 ? ((stats.down / total) * 100).toFixed(0) : 0}%</span>
-              </div>
+            <p className="text-[10px] text-slate-400 mt-1.5 leading-relaxed">
+              {physicsMode === 'classical'
+                ? 'Shows the continuous smear physicists expected in 1922 before discovering spin quantization.'
+                : 'Real universe: atoms deflect into two razor-sharp spots (+ and −) with quantized spin arrows.'}
+            </p>
+          </div>
+
+          {/* Parts Palette */}
+          <div className="pt-3 border-t border-slate-800/80">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                Apparatus Palette
+              </span>
+              <span className="text-[10px] font-mono text-cyan-400">
+                {stages.length}/{MAX_STAGES} slots
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <button
+                onClick={() => addMagnet(0)}
+                disabled={stages.length >= MAX_STAGES}
+                className="w-full text-left p-2.5 rounded-xl border border-slate-700/80 bg-slate-900/70 hover:border-cyan-500/60 hover:bg-slate-800/80 disabled:opacity-40 transition-all group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">SG-Z Magnet</span>
+                  <Plus size={14} className="text-cyan-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Vertical basis (0°)</div>
+              </button>
+
+              <button
+                onClick={() => addMagnet(90)}
+                disabled={stages.length >= MAX_STAGES}
+                className="w-full text-left p-2.5 rounded-xl border border-slate-700/80 bg-slate-900/70 hover:border-indigo-500/60 hover:bg-slate-800/80 disabled:opacity-40 transition-all group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">SG-X Magnet</span>
+                  <Plus size={14} className="text-indigo-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Horizontal basis (90°)</div>
+              </button>
+
+              <button
+                onClick={() => addMagnet(45)}
+                disabled={stages.length >= MAX_STAGES}
+                className="w-full text-left p-2.5 rounded-xl border border-slate-700/80 bg-slate-900/70 hover:border-amber-500/60 hover:bg-slate-800/80 disabled:opacity-40 transition-all group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Tilted Magnet (45°)</span>
+                  <Plus size={14} className="text-amber-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Custom angle — rotate freely</div>
+              </button>
             </div>
           </div>
 
-          {/* Canvas */}
-          <div className="rounded-3xl overflow-hidden border border-white/8 relative" style={{ background: '#080c14' }}>
-            <canvas ref={canvasRef} width={W} height={H} className="w-full" style={{ display: 'block' }} />
-            <div className="absolute top-16 left-20 text-[9px] font-orbitron text-white/25 uppercase tracking-widest">Particle Chamber</div>
-            <div className="absolute top-16 right-20 text-[9px] font-orbitron text-white/25 uppercase tracking-widest">Detector Screen</div>
-            <AnimatePresence>
-              {lastSpin && (
-                <motion.div key={lastSpin + total} initial={{ opacity: 0, scale: 0.5, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0 }}
-                  className="absolute bottom-20 left-1/2 -translate-x-1/2 px-16 py-6 rounded-full text-[11px] font-orbitron font-bold uppercase tracking-wider"
-                  style={{ background: lastSpin === 'up' ? 'rgba(34,211,238,0.15)' : 'rgba(239,68,68,0.15)', border: `1px solid ${lastSpin === 'up' ? 'rgba(34,211,238,0.4)' : 'rgba(239,68,68,0.4)'}`, color: lastSpin === 'up' ? '#22d3ee' : '#ef4444' }}>
-                  Collapsed → |{lastSpin === 'up' ? '↑⟩' : '↓⟩'}
-                </motion.div>
-              )}
-            </AnimatePresence>
+          {/* Silver Oven Source */}
+          <div className="pt-3 border-t border-slate-800/80">
+            <span className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+              Silver Oven Source
+            </span>
+            <div className="space-y-1.5">
+              {(
+                [
+                  { id: 'unpolarized', label: 'Thermal Mix (1922)', hint: 'Random 50/50 spin beam' },
+                  { id: 'up_z', label: 'Pure |↑z⟩ State', hint: 'Pre-selected spin-up' },
+                  { id: 'plus_x', label: 'Pure |+x⟩ State', hint: '50/50 superposition in Z' },
+                ] as const
+              ).map((src) => (
+                <button
+                  key={src.id}
+                  onClick={() => {
+                    stopStream();
+                    setOvenMode(src.id);
+                    resetHits();
+                  }}
+                  className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-[11px] transition-colors ${
+                    ovenMode === src.id
+                      ? 'bg-amber-500/15 border-amber-400/60 text-amber-100'
+                      : 'bg-slate-900/50 border-slate-800 text-slate-400 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="font-semibold">{src.label}</div>
+                  <div className="text-[9.5px] opacity-75">{src.hint}</div>
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Main grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr_320px] gap-24">
-            {/* Controls */}
-            <Card className="p-24 flex flex-col gap-20" style={{ background: 'rgba(20,30,50,0.6)', borderColor: 'rgba(255,255,255,0.08)' }}>
-              <div className="text-[10px] font-orbitron uppercase tracking-widest text-text-muted">System Configuration</div>
-              <div className="grid grid-cols-3 gap-8">
-                {(['super', 'up', 'down'] as const).map(s => (
-                  <button key={s} onClick={() => setInitState(s)}
-                    className={`py-12 rounded-xl border text-xs font-orbitron font-bold transition-all ${initState === s
-                      ? s === 'up' ? 'bg-[#22d3ee]/20 border-[#22d3ee] text-[#22d3ee]' : s === 'down' ? 'bg-[#ef4444]/20 border-[#ef4444] text-[#ef4444]' : 'bg-purple-500/20 border-purple-400 text-purple-300'
-                      : 'bg-white/5 border-white/10 text-text-muted hover:border-white/20'}`}>
-                    {s === 'super' ? '|+⟩' : s === 'up' ? '|↑⟩' : '|↓⟩'}
+          {/* Visual Toggles */}
+          <div className="mt-auto pt-3 border-t border-slate-800/80 space-y-2 text-[11px] text-slate-400">
+            <div className="flex items-center justify-between">
+              <span>3D beam paths</span>
+              <button
+                onClick={() => setShowBeamPaths((v) => !v)}
+                className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
+                  showBeamPaths
+                    ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-300'
+                    : 'border-slate-700 bg-slate-900 text-slate-400'
+                }`}
+              >
+                {showBeamPaths ? 'Visible' : 'Hidden'}
+              </button>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Quality mode</span>
+              <button
+                onClick={() => setLowGraphics((v) => !v)}
+                className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
+                  lowGraphics
+                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                    : 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                }`}
+              >
+                {lowGraphics ? 'Eco' : 'Studio 3D'}
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* CENTER: Full 3D Optical Rail Workbench */}
+        <main className="flex flex-col gap-2.5 min-h-[460px]">
+          <div className="relative flex-1 min-h-[410px]">
+            <SternGerlach3DWorkbench
+              ref={benchRef}
+              stages={stages}
+              stageAnalyses={analysis.stages}
+              selectedStageId={selectedStageId}
+              physicsMode={physicsMode}
+              showBeamPaths={showBeamPaths}
+              onSelectStage={(id) => {
+                setSelectedStageId(id);
+                if (id) setActiveTab('inspect');
+              }}
+              onCycleBlocker={cycleBlocker}
+              onAtomHit={handleAtomHit}
+              lowGraphics={lowGraphics}
+            />
+
+            {/* Floating survival flow chain */}
+            <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-slate-950/82 backdrop-blur-md border border-slate-700/70 rounded-xl px-2.5 py-1.5 text-[11px]">
+                <span className="font-bold text-amber-300">Oven 100%</span>
+                {analysis.stages.map((st) => (
+                  <React.Fragment key={st.stage.id}>
+                    <span className="text-slate-500">→</span>
+                    <button
+                      onClick={() => {
+                        setSelectedStageId(st.stage.id);
+                        setActiveTab('inspect');
+                      }}
+                      className={`px-1.5 py-0.5 rounded font-semibold transition-colors ${
+                        st.stage.id === selectedStageId
+                          ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/50'
+                          : 'text-slate-200 hover:bg-slate-800'
+                      }`}
+                    >
+                      {st.label}{' '}
+                      <span className={st.beamDead ? 'text-rose-400' : 'text-cyan-400'}>
+                        {Math.round(st.incomingFraction * 100)}%
+                      </span>
+                    </button>
+                  </React.Fragment>
+                ))}
+                <span className="text-slate-500">→</span>
+                <span className="font-bold text-emerald-300">
+                  {physicsMode === 'classical' ? 'Smear' : `Screen ${Math.round(analysis.finalSurvivalFraction * 100)}%`}
+                </span>
+              </div>
+
+              {/* Tinkercad Camera Presets */}
+              <div className="pointer-events-auto flex items-center gap-1 bg-slate-950/82 backdrop-blur-md border border-slate-700/70 rounded-xl p-1">
+                {(['iso', 'front', 'top', 'side', 'focus'] as const).map((view) => (
+                  <button
+                    key={view}
+                    onClick={() => handleCamera(view)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase transition-colors ${
+                      cameraPreset === view
+                        ? 'bg-cyan-500/25 text-cyan-300'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {view}
                   </button>
                 ))}
               </div>
-              {[
-                { label: 'Field Strength (B)', key: 'B', val: fieldStrength, set: setFieldStrength, min: 0.2, max: 2, step: 0.05, color: '#22d3ee', display: `${(fieldStrength * 1.4).toFixed(1)} T` },
-                { label: 'Thermal Noise (σ)', key: 'n', val: noise, set: setNoise, min: 0, max: 0.6, step: 0.01, color: '#f59e0b', display: `${(noise * 100).toFixed(0)}%` },
-              ].map(({ label, key, val, set, min, max, step, color, display }) => (
-                <div className="flex flex-col gap-6" key={key}>
-                  <div className="flex justify-between text-[10px] font-orbitron text-text-muted uppercase">
-                    <span>{label}</span><span style={{ color }}>{display}</span>
-                  </div>
-                  <input type="range" min={min} max={max} step={step} value={val}
-                    onChange={e => set(+e.target.value)}
-                    className="w-full h-4 rounded-full appearance-none cursor-pointer" style={{ accentColor: color }} />
-                </div>
-              ))}
-              <div className="grid grid-cols-2 gap-10 mt-2">
-                <button onClick={fireParticle} className="py-14 rounded-xl font-orbitron text-xs font-bold uppercase tracking-wider transition-all"
-                  style={{ background: 'linear-gradient(135deg,#22d3ee20,#6366f120)', border: '1px solid rgba(34,211,238,0.35)', color: '#22d3ee' }}>
-                  ⚛ Fire Atom
-                </button>
-                <button onClick={() => setContinuous(c => !c)} className="py-14 rounded-xl font-orbitron text-xs font-bold uppercase tracking-wider transition-all"
-                  style={{ background: continuous ? 'rgba(239,68,68,0.15)' : 'rgba(99,102,241,0.15)', border: `1px solid ${continuous ? 'rgba(239,68,68,0.4)' : 'rgba(99,102,241,0.3)'}`, color: continuous ? '#ef4444' : '#6366f1' }}>
-                  {continuous ? '⏹ Stop' : '▶ Stream'}
-                </button>
-              </div>
-              <button onClick={() => { setStats({ up: 0, down: 0 }); setLastSpin(null); setBlochHealth(100); }}
-                className="py-8 rounded-xl text-[10px] font-orbitron text-text-muted uppercase border border-white/5 hover:border-white/20 transition-all">
-                ↺ Clear Stats
-              </button>
-            </Card>
+            </div>
 
-            {/* Probability Panel */}
-            <Card className="p-24 flex flex-col gap-16" style={{ background: 'rgba(20,30,50,0.6)', borderColor: 'rgba(255,255,255,0.08)' }}>
-              <div className="text-[10px] font-orbitron uppercase tracking-widest text-text-muted">Probability & State</div>
-              <div className="flex flex-col gap-10">
-                {[['P(↑)', pUp, '#22d3ee'], ['P(↓)', 1 - pUp, '#ef4444']].map(([label, val, color]) => (
-                  <div key={label as string} className="flex flex-col gap-5">
-                    <div className="flex justify-between text-[10px] font-orbitron" style={{ color: color as string }}><span>{label as string}</span><span>{((val as number) * 100).toFixed(0)}%</span></div>
-                    <div className="h-10 bg-white/5 rounded-full overflow-hidden">
-                      <motion.div className="h-full rounded-full" animate={{ width: `${(val as number) * 100}%` }} style={{ background: label === 'P(↑)' ? 'linear-gradient(90deg,#22d3ee,#6366f1)' : '#ef4444' }} />
-                    </div>
-                  </div>
-                ))}
+            <div className="absolute bottom-3 left-3 pointer-events-none bg-slate-950/78 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1 text-[10px] text-slate-300">
+              Click magnet to inspect · <strong>Double-click</strong> to cycle blocker · Drag to orbit
+            </div>
+
+            {analysis.isQuantumSurprise && physicsMode === 'quantum' && (
+              <div className="absolute bottom-3 right-3 pointer-events-none inline-flex items-center gap-1.5 bg-indigo-950/90 border border-indigo-400/60 text-indigo-100 rounded-lg px-2.5 py-1 text-[10.5px] font-semibold shadow-lg">
+                <Sparkles size={12} className="text-cyan-300" />
+                Quantum Surprise: blocked ↓ returns after SG-X!
               </div>
-              <div className="p-16 rounded-2xl border border-white/5 text-center" style={{ background: 'rgba(0,0,0,0.3)' }}>
-                <div className="text-[9px] font-orbitron text-text-muted uppercase mb-6">Dirac Notation</div>
-                <div className="text-sm font-mono text-purple-300">|ψ⟩ = {Math.sqrt(pUp).toFixed(2)}|↑⟩ + {Math.sqrt(1 - pUp).toFixed(2)}|↓⟩</div>
-              </div>
-              {total > 0 && (
-                <div className="p-14 rounded-2xl border border-white/5" style={{ background: 'rgba(34,211,238,0.04)' }}>
-                  <div className="text-[9px] font-orbitron text-text-muted uppercase mb-8 text-center">Empirical ({total} shots)</div>
-                  <div className="flex justify-around">
-                    <div className="text-center"><div className="text-lg font-mono font-black text-[#22d3ee]">{((stats.up / total) * 100).toFixed(1)}%</div><div className="text-[8px] text-text-muted">Meas. ↑</div></div>
-                    <div className="text-center"><div className="text-lg font-mono font-black text-[#ef4444]">{((stats.down / total) * 100).toFixed(1)}%</div><div className="text-[8px] text-text-muted">Meas. ↓</div></div>
+            )}
+          </div>
+
+          {/* Predict Before Firing Strip */}
+          {activePreset.prediction && (
+            <section className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex-1 min-w-[240px]">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      <ShieldAlert size={12} /> Predict Before Firing
+                    </span>
+                    <span className="text-[10px] text-slate-500">{activePreset.name}</span>
                   </div>
+                  <p className="text-xs sm:text-[13px] font-medium text-slate-100">
+                    {activePreset.prediction.question}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activePreset.prediction.options.map((opt) => {
+                    const picked = selectedPrediction === opt.id;
+                    let style = 'bg-slate-900 border-slate-700 text-slate-200 hover:border-cyan-500/60';
+                    if (predictionRevealed && opt.isCorrect) {
+                      style = 'bg-emerald-950/80 border-emerald-400 text-emerald-100';
+                    } else if (predictionRevealed && picked && !opt.isCorrect) {
+                      style = 'bg-rose-950/80 border-rose-400 text-rose-100';
+                    }
+                    return (
+                      <button
+                        key={opt.id}
+                        onClick={() => {
+                          setSelectedPrediction(opt.id);
+                          setPredictionRevealed(true);
+                          if (totalDetected === 0) fireBurst(28);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-semibold transition-all ${style}`}
+                      >
+                        {predictionRevealed && opt.isCorrect && <CheckCircle2 size={13} className="text-emerald-400" />}
+                        {predictionRevealed && picked && !opt.isCorrect && <XCircle size={13} className="text-rose-400" />}
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {predictionRevealed && (
+                <div className="mt-2.5 pt-2.5 border-t border-slate-800/80 text-xs text-cyan-100/95 leading-relaxed">
+                  <strong className="text-cyan-300">Physics Reveal:</strong> {activePreset.prediction.reveal}
                 </div>
               )}
+            </section>
+          )}
+        </main>
 
-              {/* Lab Assistant */}
-              <AnimatePresence mode="wait">
-                <motion.div key={explanation} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                  className="text-[11px] text-text-secondary leading-relaxed p-14 rounded-2xl border border-white/5 flex items-center gap-10 mt-2"
-                  style={{ background: 'rgba(0,0,0,0.3)' }}>
-                  <div className="w-6 h-6 rounded-full bg-[#22d3ee] flex-shrink-0 animate-pulse" />
-                  <span>{explanation}</span>
-                </motion.div>
-              </AnimatePresence>
-            </Card>
-
-            {/* Bloch Sphere */}
-            <div className="flex flex-col gap-16">
-              <Card className="p-0 h-[280px] overflow-hidden relative flex-shrink-0" style={{ background: 'rgba(0,0,0,0.5)', borderColor: 'rgba(255,255,255,0.08)' }}>
-                <div className="absolute top-12 left-12 z-10"><Badge color="primary">Bloch Sphere</Badge></div>
-                <BlochSphere3D state={blochState} health={blochHealth} history={[]} />
-                <div className="absolute bottom-10 right-12 z-10 text-[9px] font-mono text-white/25 text-right">
-                  <div>[{blochState.x.toFixed(2)}, {blochState.y.toFixed(2)}, {blochState.z.toFixed(2)}]</div>
-                </div>
-              </Card>
-            </div>
+        {/* RIGHT: 4-Tab Smart Inspector */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3 overflow-y-auto">
+          <div className="grid grid-cols-4 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+            {(
+              [
+                { id: 'inspect', label: 'Inspect', icon: Layers },
+                { id: 'results', label: 'Results', icon: Eye },
+                { id: 'learn', label: 'Learn', icon: BookOpen },
+                { id: 'circuit', label: 'Code', icon: Code2 },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors ${
+                    activeTab === tab.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Icon size={12} /> {tab.label}
+                </button>
+              );
+            })}
           </div>
-        </div>
+
+          {/* ── TAB 1: INSPECT & BORN-RULE CURVE ── */}
+          {activeTab === 'inspect' && (
+            <div className="flex flex-col gap-3">
+              {selectedStage && selectedInfo ? (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
+                        Stage {selectedStageIndex + 1} of {stages.length}
+                      </div>
+                      <h2 className="text-lg font-bold text-white">
+                        {formatAxisLabel(selectedStage.axisAngleDeg)}
+                      </h2>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => moveStage(selectedStage.id, -1)}
+                        disabled={selectedStageIndex <= 0}
+                        className="p-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:text-white disabled:opacity-30"
+                        title="Move left"
+                      >
+                        <ArrowLeft size={12} />
+                      </button>
+                      <button
+                        onClick={() => moveStage(selectedStage.id, 1)}
+                        disabled={selectedStageIndex >= stages.length - 1}
+                        className="p-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:text-white disabled:opacity-30"
+                        title="Move right"
+                      >
+                        <ArrowRight size={12} />
+                      </button>
+                      <button
+                        onClick={() => duplicateStage(selectedStage)}
+                        disabled={stages.length >= MAX_STAGES}
+                        className="p-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:text-white disabled:opacity-30"
+                        title="Duplicate stage"
+                      >
+                        <Copy size={12} />
+                      </button>
+                      <button
+                        onClick={() => removeStage(selectedStage.id)}
+                        className="p-1.5 rounded-lg border border-rose-500/30 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60"
+                        title="Remove stage"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Rotation angle slider */}
+                  <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-200">Magnet Angle (θ)</span>
+                      <span className="font-mono font-bold text-cyan-300">
+                        {Math.round(selectedStage.axisAngleDeg)}°
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-180}
+                      max={180}
+                      step={5}
+                      value={selectedStage.axisAngleDeg}
+                      onChange={(e) =>
+                        updateStage(selectedStage.id, { axisAngleDeg: Number(e.target.value) })
+                      }
+                      className="w-full accent-cyan-400 cursor-pointer"
+                    />
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { label: 'Z (0°)', v: 0 },
+                        { label: '45°', v: 45 },
+                        { label: 'X (90°)', v: 90 },
+                        { label: '−Z', v: 180 },
+                      ].map((q) => (
+                        <button
+                          key={q.v}
+                          onClick={() => updateStage(selectedStage.id, { axisAngleDeg: q.v })}
+                          className={`py-1 rounded text-[10px] font-bold border transition-colors ${
+                            Math.round(selectedStage.axisAngleDeg) === q.v
+                              ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                              : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {q.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Live Born-Rule Curve */}
+                  <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                        Born’s Rule cos²(Δθ/2)
+                      </span>
+                      <span className="text-[9.5px] font-bold flex gap-2">
+                        <span className="text-cyan-300">● +</span>
+                        <span className="text-rose-300">● −</span>
+                      </span>
+                    </div>
+                    <BornRuleCurve
+                      prevAngleDeg={incomingAngleInfo.angle}
+                      currentAngleDeg={selectedStage.axisAngleDeg}
+                      isUnpolarized={incomingAngleInfo.unpolarized}
+                      pUp={selectedInfo.pUpConditional}
+                      pDown={selectedInfo.pDownConditional}
+                    />
+                  </div>
+
+                  {/* Physical Beam Blocker */}
+                  <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+                    <div className="text-xs font-semibold text-slate-200">Physical Beam Blocker</div>
+                    {selectedStageIndex === stages.length - 1 ? (
+                      <p className="text-[11px] text-slate-400">
+                        Final magnet before the screen. Add another magnet to block one spin arm.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(
+                          [
+                            { id: 'none', label: 'Both Open' },
+                            { id: 'down', label: 'Block −' },
+                            { id: 'up', label: 'Block +' },
+                          ] as Array<{ id: BlockMode; label: string }>
+                        ).map((b) => (
+                          <button
+                            key={b.id}
+                            onClick={() => updateStage(selectedStage.id, { blocked: b.id })}
+                            className={`py-1.5 rounded-lg text-[10.5px] font-bold border transition-colors ${
+                              selectedStage.blocked === b.id
+                                ? b.id === 'none'
+                                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                                  : 'bg-rose-500/20 border-rose-400 text-rose-200'
+                                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {b.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Plain English + Progressive Math */}
+                  <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/25 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                        Plain English
+                      </span>
+                      <button
+                        onClick={() => setShowMath((v) => !v)}
+                        className="text-[10px] font-semibold text-cyan-300 hover:underline"
+                      >
+                        {showMath ? 'Hide math' : 'Show math'}
+                      </button>
+                    </div>
+                    <p className="text-[11.5px] text-slate-200 leading-relaxed">
+                      <strong>{Math.round(selectedInfo.incomingFraction * 100)}%</strong> enters this magnet and splits{' '}
+                      <strong className="text-cyan-300">{Math.round(selectedInfo.pUpConditional * 100)}% (+)</strong> /{' '}
+                      <strong className="text-rose-300">{Math.round(selectedInfo.pDownConditional * 100)}% (−)</strong>.
+                    </p>
+                    {showMath && (
+                      <div className="pt-2 border-t border-indigo-500/20 font-mono text-[10px] text-cyan-200 space-y-0.5">
+                        <div>P(+) = |⟨+θ|ψ⟩|² = {selectedInfo.pUpConditional.toFixed(3)}</div>
+                        <div>P(−) = |⟨−θ|ψ⟩|² = {selectedInfo.pDownConditional.toFixed(3)}</div>
+                        <div>
+                          Bloch: ({selectedInfo.blochOut.x.toFixed(2)}, {selectedInfo.blochOut.y.toFixed(2)},{' '}
+                          {selectedInfo.blochOut.z.toFixed(2)})
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-dashed border-slate-700 text-center space-y-2">
+                  <Atom size={24} className="mx-auto text-cyan-400" />
+                  <div className="text-xs font-bold text-white">Empty Optical Rail</div>
+                  <p className="text-[11px] text-slate-400">
+                    Click a magnet from the left palette to snap it onto the rail and watch the beam split.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── TAB 2: LIVE DETECTOR RESULTS ── */}
+          {activeTab === 'results' && (
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
+                  <div className="text-lg font-mono font-bold text-cyan-300">{counts.up}</div>
+                  <div className="text-[10px] text-slate-400">+ Hits</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
+                  <div className="text-lg font-mono font-bold text-rose-300">{counts.down}</div>
+                  <div className="text-[10px] text-slate-400">− Hits</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
+                  <div className="text-lg font-mono font-bold text-amber-300">{counts.blocked}</div>
+                  <div className="text-[10px] text-slate-400">Blocked</div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span>Measured vs Theory</span>
+                  <span className="font-mono text-slate-300">n = {totalDetected}</span>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-[11px] mb-1">
+                    <span className="text-cyan-300 font-semibold">+ Spin</span>
+                    <span className="font-mono text-slate-200">
+                      {totalDetected > 0 ? `${expUpPct}%` : '—'}{' '}
+                      <span className="text-slate-500">({theoryUpPct}%)</span>
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden relative">
+                    <div
+                      className="h-full bg-cyan-400 transition-all duration-300"
+                      style={{ width: `${totalDetected > 0 ? expUpPct : 0}%` }}
+                    />
+                    <div className="absolute top-0 bottom-0 w-0.5 bg-white" style={{ left: `${theoryUpPct}%` }} />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-[11px] mb-1">
+                    <span className="text-rose-300 font-semibold">− Spin</span>
+                    <span className="font-mono text-slate-200">
+                      {totalDetected > 0 ? `${expDownPct}%` : '—'}{' '}
+                      <span className="text-slate-500">({theoryDownPct}%)</span>
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden relative">
+                    <div
+                      className="h-full bg-rose-400 transition-all duration-300"
+                      style={{ width: `${totalDetected > 0 ? expDownPct : 0}%` }}
+                    />
+                    <div className="absolute top-0 bottom-0 w-0.5 bg-white" style={{ left: `${theoryDownPct}%` }} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                  Outgoing Bloch State
+                </div>
+                <div className="h-[195px] w-full rounded-lg overflow-hidden bg-[#060a14]">
+                  <BlochSphere3D vector={blochVector} className="h-full w-full" />
+                </div>
+                <div className="text-[10px] text-center text-slate-400 mt-1.5 font-mono">
+                  (x={blochVector.x.toFixed(2)}, y={blochVector.y.toFixed(2)}, z={blochVector.z.toFixed(2)})
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── TAB 3: COMPLETE CONCEPT GUIDE ("HOW IT WORKS") ── */}
+          {activeTab === 'learn' && (
+            <div className="flex flex-col gap-2.5 text-[11.5px] leading-relaxed">
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                  1922 Frankfurt Experiment
+                </div>
+                <p className="text-slate-300">
+                  Otto Stern &amp; Walther Gerlach heated <strong className="text-white">silver (Ag)</strong> in an oven. Because silver has 1 unpaired outer electron, each atom behaves like a tiny quantum magnet.
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-1">
+                  Why the Sharp Knife-Edge N Pole?
+                </div>
+                <p className="text-slate-300">
+                  A flat uniform magnet only <em>twists</em> a compass needle. The sharp red <strong className="text-white">N wedge</strong> creates a strong <strong className="text-white">field gradient (∂B/∂z)</strong> that physically pushes spin-up and spin-down atoms apart!
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/25 space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                  3 Big Quantum Takeaways
+                </div>
+                <p className="text-slate-200">
+                  <strong className="text-cyan-300">1. Quantization:</strong> Spin comes in only two values (+ħ/2 or −ħ/2) — never a smear. Try the <strong>Classical (1922)</strong> toggle to compare!
+                </p>
+                <p className="text-slate-200">
+                  <strong className="text-rose-300">2. Collapse:</strong> Measuring fixes the spin along that magnet’s axis (watch the tiny 3D arrow inside each atom snap!).
+                </p>
+                <p className="text-slate-200">
+                  <strong className="text-amber-300">3. Incompatible Axes:</strong> Measuring <strong>X</strong> erases prior <strong>Z</strong> memory — so in <code>Z → X → Z</code>, the blocked spin-down atoms come right back!
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* ── TAB 4: CIRCUIT & OPENQASM BRIDGE ── */}
+          {activeTab === 'circuit' && (
+            <div className="flex flex-col gap-3">
+              <p className="text-[11.5px] text-slate-300 leading-relaxed">
+                Each Stern–Gerlach magnet acts like a <strong className="text-cyan-300">basis rotation + measurement</strong> in quantum computing:
+              </p>
+              <pre className="p-3 rounded-xl bg-[#050811] border border-slate-800 text-[10.5px] font-mono text-cyan-200 overflow-x-auto leading-relaxed max-h-[250px]">
+                {qasmCode}
+              </pre>
+              <Link
+                to="/labs/studio"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-colors"
+              >
+                <Code2 size={14} /> Open in Circuit Studio
+              </Link>
+              <Link
+                to="/experiments/mach-zehnder"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-cyan-950/60 hover:bg-cyan-900/70 border border-cyan-500/40 text-cyan-200 text-xs font-semibold transition-colors"
+              >
+                <Waves size={14} /> Try 3D Mach–Zehnder Lab
+              </Link>
+            </div>
+          )}
+        </aside>
       </div>
-    </LabShell>
+    </div>
   );
 }

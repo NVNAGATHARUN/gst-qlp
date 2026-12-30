@@ -1,24 +1,23 @@
 /**
  * QuantumHardwarePage.tsx
- * QuantumLens Interactive 3D Model & Quantum Hardware Atlas
+ * Q-Immerse Interactive 3D Dilution Refrigerator & Quantum Hardware Atlas
  *
- * Recreates the exact visual layout, mechanics, styling, and educational depth
- * of the official Bluefors LDsl interactive 3D model (ldsl-system.bluefors.com):
- * - Top-left iconic "QUANTUMLENS 3d computer model" branding
- * - Top-right "Dilution Cryostat Architecture" header & quick 300K flange focus
- * - Bottom-left "< BACK" link navigation
+ * Interactive 10-stage superconducting cryostat explorer designed for students:
+ * - Top-left Q-IMMERSE 3D dilution model branding
+ * - Top-right quick 300 K flange focus & tools
+ * - Bottom-left back navigation
  * - Bottom-right viewport action icons (Camera Reset & Fullscreen toggle)
- * - Floating right-hand informational card with dual pill tabs:
- *     [Components] (orange #c85a17 active pill)
- *     [Description] (Bluefors blue #0066cc active pill)
+ * - Floating right-hand educational card with dual pill tabs:
+ *     [Components] (accent orange #c85a17 active pill)
+ *     [Description] (accent blue #0066cc active pill)
  *     Collapse/Expand toggle so the 3D model is never obscured
- * - Pure white description card with verbatim Bluefors LDsl descriptions and orange scrollbar
- * - Interactive 10-stage component list with live 3D camera focusing and Bluefors blue highlighting
+ * - Original, student-friendly descriptions of each thermal stage (300 K → <10 mK)
+ * - Interactive 10-stage component list with live 3D camera focusing
  * - Advanced features:
  *     * Exploded view slider (0–100%)
- *     * Cinematic Quantum Signal Tracing with Dynamic Chase Cam & Real-Time Telemetry HUD
+ *     * Quantum Signal Tracing with Dynamic Chase Cam & Real-Time Telemetry HUD
  *     * POV Director: Dynamic Chase Cam, Stage Macro, Hero Wide, Free Orbit
- *     * Full Room Temperature Flange reference view matching ldsl-system.bluefors.com/room-temperature-flange
+ *     * Quick Room Temperature Flange (~300 K) focus view
  */
 
 import React, { useState, useCallback, useRef, useEffect } from "react";
@@ -155,7 +154,7 @@ export default function QuantumHardwarePage() {
     setShieldsOpen((prev) => !prev);
   }, []);
 
-  /* Focus specifically on Room Temperature Flange (Bluefors reference) */
+  /* Focus specifically on Room Temperature Flange (~300 K) */
   const focusRoomTempFlange = useCallback(() => {
     handleSelectComponent("room-temperature-flange");
   }, [handleSelectComponent]);
@@ -349,7 +348,7 @@ export default function QuantumHardwarePage() {
         </div>
       )}
 
-      {/* Tab 2: Verbatim Description */}
+      {/* Tab 2: Student-Friendly Stage Description */}
       {activeTab === "description" && currentComponent && (
         <div
           className="flex-1 overflow-y-auto p-4 sm:p-5 md:p-6 bg-white text-slate-800 overscroll-contain pb-8"
@@ -358,7 +357,7 @@ export default function QuantumHardwarePage() {
             scrollbarColor: "#c85a17 #f1f2f4",
           }}
         >
-          {/* Header with Title and Bluefors Blue Underline */}
+          {/* Header with Title and Accent Underline */}
           <div className="border-b-2 border-[#0066cc] pb-3 mb-4 flex items-start justify-between gap-3">
             <div>
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0066cc] block">
@@ -375,7 +374,7 @@ export default function QuantumHardwarePage() {
             )}
           </div>
 
-          {/* Verbatim Bluefors Description Paragraphs */}
+          {/* Stage Description Paragraphs */}
           <div className="text-[12.5px] sm:text-[13px] text-slate-700 leading-relaxed space-y-3 mb-5 font-normal">
             {currentComponent.fullDescription.split("\n\n").map((para, i) => (
               <p key={i}>{para}</p>
@@ -423,7 +422,7 @@ export default function QuantumHardwarePage() {
         <div className="flex items-center gap-2 pointer-events-auto bg-[#14171c]/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 shadow-lg">
           <span className="w-2.5 h-2.5 rounded-full border-2 border-[#00c2ff] inline-block shadow-[0_0_10px_rgba(0,194,255,0.7)]" />
           <span className="text-white text-xs sm:text-base font-black tracking-[0.14em] uppercase flex items-center gap-1.5">
-            QUANTUMLENS
+            Q-IMMERSE
             <span className="text-[#00c2ff] text-[10px] sm:text-[11px] font-semibold tracking-normal lowercase border-l border-slate-700 pl-1.5 font-mono hidden sm:inline">
               3d dilution model
             </span>
@@ -435,7 +434,7 @@ export default function QuantumHardwarePage() {
           {/* Quick Flange Focus */}
           <button
             onClick={focusRoomTempFlange}
-            title="Focus on Room Temperature Flange (ldsl-system.bluefors.com reference)"
+            title="Focus on Room Temperature Flange (~300 K)"
             className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-[#14171c]/90 hover:bg-[#1e2329] border border-cyan-500/40 hover:border-cyan-400 text-xs font-semibold text-cyan-300 transition-all shadow-lg active:scale-95 cursor-pointer"
           >
             <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />

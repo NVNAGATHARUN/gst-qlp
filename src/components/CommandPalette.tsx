@@ -72,7 +72,7 @@ export default function CommandPalette({
         ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-label="Search Quantum Lens"
+        aria-label="Search Q-Immerse"
         className="ql-search-dialog"
         onClick={(e) => e.stopPropagation()}
       >

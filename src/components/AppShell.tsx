@@ -28,7 +28,7 @@ const navigation = [
   { to: "/learn", label: "Learning path", icon: BookOpen },
   { to: "/labs", label: "Quantum labs", icon: FlaskConical, end: true },
   { to: "/labs/studio", label: "Circuit studio", icon: Code2 },
-  { to: "/quantum-lens", label: "QuantumLens 3D", icon: Atom },
+  { to: "/quantum-lens", label: "Q-Immerse 3D", icon: Atom },
   { to: "/explore", label: "Algorithm library", icon: Compass },
   { to: "/challenges", label: "Challenges", icon: Trophy },
   { to: "/progress", label: "My progress", icon: ChartNoAxesCombined },
@@ -67,7 +67,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   const title =
     (isImmersive
-      ? "QuantumLens 3D Model"
+      ? "Q-Immerse 3D Model"
       : undefined) ||
     (location.pathname.startsWith("/labs/guided/")
       ? "Guided experiment"
@@ -76,7 +76,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMobileOpen(false);
     window.scrollTo(0, 0);
-    document.title = `${title} · Quantum Lens`;
+    document.title = `${title} · Q-Immerse`;
   }, [location.pathname, title]);
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -251,7 +251,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 hover:text-white hover:border-cyan-400 text-xs font-bold transition-all shadow-sm active:scale-95"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              <span>QuantumLens 3D</span>
+              <span>Q-Immerse 3D</span>
             </Link>
 
             <button
@@ -298,7 +298,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <footer className="ql-footer">
             <span>Made for curious minds.</span>
             <span>
-              Quantum Lens <span aria-hidden="true">/</span> Learn. Experiment.
+              Q-Immerse <span aria-hidden="true">/</span> Learn. Experiment.
               Understand.
             </span>
           </footer>

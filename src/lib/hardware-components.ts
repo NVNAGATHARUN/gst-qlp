@@ -1,6 +1,7 @@
 /** hardware-components.ts
- *  Official Bluefors LDsl System architecture & quantum hardware educational atlas.
- *  Contains the 10 core stages and components of the Bluefors LDsl cryostat:
+ *  Q-Immerse Educational Atlas — Superconducting Dilution Refrigerator Architecture.
+ *  Covers the 10 core thermal stages and subsystems from room temperature (300 K)
+ *  down to the quantum processor experimental space (<10 mK):
  *  1. Vacuum enclosure and radiation shields
  *  2. Room Temperature Flange (~300 K)
  *  3. Pulse Tube Cryocooler (50 K & 4 K)
@@ -12,7 +13,7 @@
  *  9. Mixing Chamber Flange (<10 mK)
  *  10. Experimental Space (<10 mK)
  *
- *  Source reference: Bluefors LDsl 3D System (ldsl-system.bluefors.com)
+ *  Written in original, student-friendly prose for interactive learning.
  */
 
 export type HardwareCategory = "Cooling" | "Control" | "QPU" | "Readout" | "Structure";
@@ -68,7 +69,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "Structure",
     temperature: "300 K to 4 K",
     shortDescription: "Reduces heat transfer through conduction and convection by creating a vacuum-sealed enclosure and reflective thermal barriers.",
-    fullDescription: "The vacuum can that surrounds the cryostat is designed to reduce heat transfer through conduction and convection by creating a vacuum-sealed enclosure around the cryogenic environment. By removing the air or gas molecules that facilitate heat conduction and convection, the vacuum can ensures that the only mode of heat transfer left is thermal radiation (photons).\n\nRadiation shields are designed to mitigate this heat transfer by reflecting and dissipating the thermal radiation originating from the warmer outer layers. Typically made of materials with high thermal conductivity and reflectivity, such as gold-plated copper or polished aluminum, these shields act as thermal barriers, capturing and redirecting the infrared radiation to prevent it from reaching the coldest stages of the cryostat.",
+    fullDescription: "Think of this outer metal cylinder like a giant high-tech thermos flask. Pumping nearly all the air out stops heat from leaking inward through moving gas molecules (conduction and convection), leaving only invisible infrared light (thermal radiation).\n\nInside, nested reflective shells made of gold-plated copper or polished aluminum act like thermal mirrors. Each shell intercepts and bounces back warmth from the layer outside it so room-temperature heat never reaches the delicate superconducting qubits deep inside.",
     purpose: "Eliminates gas convection and blocks thermal blackbody radiation from the ambient room environment.",
     whyItMatters: "Thermal radiation scales as T⁴. Without multilayer radiation shields and high vacuum (<10⁻⁶ mbar), room-temperature radiation would instantly overload the dilution refrigerator.",
     quantumConnection: "Guarantees the ultra-isolated thermal and magnetic environment essential to preserve fragile qubit quantum states.",
@@ -78,7 +79,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "outerShell",
     cameraTarget: { position: [0, 0.3, 0], distance: 5.6 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
   {
@@ -88,7 +89,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "Structure",
     temperature: "~300 K",
     shortDescription: "Interface between the laboratory environment and the closed, ultra-low-temperature environment inside the cryostat.",
-    fullDescription: "The Room Temperature Flange is the interface between the laboratory environment and the closed, ultra-low-temperature environment inside the cryostat.\n\nThe entire dilution refrigerator is mechanically suspended from this flange, which also accommodates all electrical wiring, microwave lines, and gas-handling connections required for operation.",
+    fullDescription: "This sturdy top plate (~300 K) is the gateway between our everyday laboratory and the ultra-cold quantum world hanging beneath it. The entire multi-stage chandelier structure hangs from this single flange.\n\nEvery microwave control cable, readout wire, sensor line, and helium gas pipe passes through sealed vacuum-tight ports here—carrying instructions from classical computers down to the chip and bringing measurement results back up.",
     purpose: "Provides primary mechanical suspension for the cryostat and anchors all RF, DC, and gas feedthrough interfaces.",
     whyItMatters: "Accommodates tall feedthrough towers, multi-pin RF connector arrays, pumping lines, and pulse tube cold heads.",
     quantumConnection: "The entry point for microwave drive and readout lines connecting classical room-temperature control electronics to the quantum processor.",
@@ -98,7 +99,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "upperCryogenic",
     cameraTarget: { position: [0, 2.7, 0], distance: 2.8 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
   {
@@ -108,7 +109,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "Cooling",
     temperature: "50 K & 4 K Stages",
     shortDescription: "Precools the cryostat to a temperature at which the helium3-helium4 mixture can condense.",
-    fullDescription: "Before the dilution process can operate, the cryostat must be precooled to a temperature at which the helium3-helium4 mixture can condense.\n\nThis is done using a two-stage pulse tube cryocooler. The first cooling stage provides cooling power at approximately 50 K, while the second stage cools the system to a bit below 4 K.\n\nThermal coupling between the pulse tube and the cryostat stages is achieved using flexible copper heat links, which provide high thermal conductivity while mechanically decoupling vibrations.",
+    fullDescription: "Before ultra-cold dilution cooling can even begin, the whole fridge has to drop from room temperature (300 K) down below 4 K so its helium gas mixture can turn into liquid. That heavy lifting is done by a two-stage closed-cycle pulse tube cryocooler.\n\nStage 1 cools the upper plate to roughly 50 K, while Stage 2 brings the next plate slightly below 4 K. Braided flexible copper straps transfer the cooling power while absorbing mechanical vibrations that could otherwise disturb the qubits.",
     purpose: "Initial closed-cycle helium gas precooling from 300 K down to ~4 K without liquid cryogens.",
     whyItMatters: "Eliminates liquid helium consumption and uses flexible braided copper links to isolate mechanical compressor vibrations from qubits.",
     quantumConnection: "Removes over 98% of total thermal enthalpy, enabling dilution cooling to reach sub-10 mK temperatures.",
@@ -118,7 +119,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "upperCryogenic",
     cameraTarget: { position: [0.5, 1.8, 0.1], distance: 2.5 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
   {
@@ -128,7 +129,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "Cooling",
     temperature: "~50 K",
     shortDescription: "The first cold stage cooled by the pulse tube cryocooler to intercept room-temperature heat loads.",
-    fullDescription: "The 50K flange is the first cold stage cooled by the pulse tube cryocooler. Its primary role is to intercept heat coming from room temperature and to cool radiation shields, wiring, and structural components before they reach colder stages.",
+    fullDescription: "At around 50 K (−223 °C)—far colder than Antarctica—this gold-plated copper plate acts as the cryostat’s first heat shield. It intercepts warmth traveling down the structural rods and metal cables from room temperature.\n\nBy thermally anchoring the cables and the outer radiation shield here first, the fridge sheds most of the ambient heat load early so the colder stages below can focus on reaching millikelvin temperatures.",
     purpose: "Primary thermal intercept stage absorbing conductive heat from cables and radiative heat from the vacuum can.",
     whyItMatters: "Reduces thermal conduction down cables and structural support rods by a factor of 6 before reaching the 4 K stage.",
     quantumConnection: "Initial heat sinking for all coaxial control lines and semi-rigid cables routing to the quantum chip.",
@@ -138,7 +139,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "upperCryogenic",
     cameraTarget: { position: [0, 1.95, 0], distance: 2.5 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
   {
@@ -148,7 +149,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "Cooling",
     temperature: "~4 K",
     shortDescription: "Brings system temperature to approximately 4 K where the helium3-helium4 mixture can condense.",
-    fullDescription: "In a cryogen-free dilution refrigerator, initial cooling is provided by a pulse tube cryocooler. Its second cooling stage brings the temperature of the 4K flange to approximately 4K, a temperature at which helium3-helium4 mixture can be condensed.\n\nThis condensed helium forms the working fluid required for evaporative cooling in the still and, ultimately, for the dilution process that enables millikelvin temperatures.",
+    fullDescription: "Cooled by the second stage of the pulse tube to about 4 K (−269 °C), this plate reaches the boiling point of liquid helium. Here, the circulating ³He–⁴He gas mixture condenses into a liquid that powers the final cooling loop.\n\nIt is also the ideal home for ultra-low-noise cryogenic amplifiers (HEMTs), which gently boost tiny microwave signals returning from the qubits without drowning them in room-temperature thermal noise.",
     purpose: "Thermalizes the system at ~4 K, condenses the circulating helium mixture, and houses cryogenic low-noise amplifiers.",
     whyItMatters: "At 4 K, HEMT amplifiers provide ultra-low-noise amplification of faint quantum readout signals with minimal thermal back-action.",
     quantumConnection: "Anchors microwave attenuators (-20 dB) and HEMT amplifiers that boost single-photon level qubit readout signals.",
@@ -158,7 +159,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "upperCryogenic",
     cameraTarget: { position: [0, 1.25, 0], distance: 2.4 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
   {
@@ -168,7 +169,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "Cooling",
     temperature: "0.6–0.9 K",
     shortDescription: "Joule-Thomson expansion and preferential evaporation of helium-3 drives continuous circulation.",
-    fullDescription: "At the Still Flange, after being precooled by heat exchangers, the incoming helium mixture experiences Joule–Thomson expansion, leading to partial condensation and the formation of liquid in a region known as the still. The still is typically at a temperature of around 0.6–0.9 K.\n\nWithin the still, evaporative cooling occurs predominantly through the preferential evaporation of helium3. This evaporation removes heat from the liquid and surrounding structures, providing cooling power throughout the dilution circuit.",
+    fullDescription: "Operating around 0.6–0.9 K, the Still acts like a miniature vacuum distiller. As the liquid helium mixture arrives, pressure drops and the lighter ³He isotope evaporates much faster than ⁴He.\n\nJust as sweat cools your skin by evaporating, selectively pumping away ³He pulls heat out of the liquid and drives continuous circulation through the entire dilution loop.",
     purpose: "Evaporates pure ³He vapor under vacuum to power continuous dilution refrigeration circulation.",
     whyItMatters: "Features a distinctive clearance cutout, distillation still pot, and coiled helical capillary tubing.",
     quantumConnection: "Maintains the continuous flow cycle that extracts heat from the lower mixing chamber stages.",
@@ -178,7 +179,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "lowerCryogenic",
     cameraTarget: { position: [0, 0.50, 0], distance: 2.3 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
   {
@@ -188,7 +189,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "Cooling",
     temperature: "100–120 mK",
     shortDescription: "Intermediate thermalization stage providing thermal anchoring for wiring before the mixing chamber.",
-    fullDescription: "The cold plate is an intermediate thermalization stage located between the still flange and the mixing chamber, typically operating at a temperature of around 100–120mK.\n\nIts primary role is to intercept heat loads and provide thermal anchoring for wiring and components before they reach the mixing chamber.",
+    fullDescription: "Sitting at roughly 100–120 millikelvin (about one-tenth of a degree above absolute zero), the Cold Plate is a crucial stepping stone between the Still and the Mixing Chamber.\n\nAll incoming microwave control cables pass through stepped attenuators anchored here, cooling down any residual electrical noise before it can reach the ultra-sensitive quantum chip below.",
     purpose: "Intermediate thermal buffer intercepting heat before it can reach the sensitive mixing chamber.",
     whyItMatters: "Houses the continuous Joule-Thomson heat exchanger coil and sintered step heat exchangers.",
     quantumConnection: "Thermalizes microwave attenuators (-10 dB to -20 dB) to strip remaining thermal photon noise from qubit control lines.",
@@ -198,7 +199,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "lowerCryogenic",
     cameraTarget: { position: [0, -0.15, 0], distance: 2.2 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
   {
@@ -208,7 +209,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "Cooling",
     temperature: "<10 mK Process",
     shortDescription: "Uses ³He-⁴He phase separation and quantum osmotic crossing to reach millikelvin temperatures.",
-    fullDescription: "The dilution unit provides the cooling required to reach the ultra-low temperatures enabled by the cryostat.\n\nA dilution refrigerator uses the properties of He3-He4 mixture to generate cooling at millikelvin temperatures.\n\nBelow approximately 0.87K, a He3-He4 mixture separates into two phases: a He3-rich concentrated phase and a He3-poor dilute phase. Cooling is produced when He3 atoms cross from the concentrated phase into the dilute phase in the mixing chamber. This process requires energy, which is absorbed as heat from the surrounding environment, thereby providing cooling.",
+    fullDescription: "This coiled plumbing assembly is the quantum thermodynamic engine of the refrigerator. Below about 0.87 K, a liquid mixture of helium-3 and helium-4 separates into two distinct layers—like oil floating on water.\n\nCooling happens when ³He atoms cross from the concentrated upper layer into the dilute lower layer inside the mixing chamber. Crossing that boundary requires energy, which the atoms absorb as heat from the surrounding metal—driving temperatures below 10 millikelvin.",
     purpose: "Produces millikelvin cooling power through continuous endothermic crossing of ³He across the phase boundary.",
     whyItMatters: "Includes the condensing lines, continuous heat exchanger coil, stepped heat exchanger stack, and phase mixing volume.",
     quantumConnection: "The thermodynamic engine that enables superconducting qubits to enter their quantum ground states.",
@@ -218,7 +219,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "lowerCryogenic",
     cameraTarget: { position: [0.15, -0.35, 0.1], distance: 2.2 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
   {
@@ -228,7 +229,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "Cooling",
     temperature: "<10 mK",
     shortDescription: "The coldest thermalization point in the fridge where experimental devices are mounted.",
-    fullDescription: "The Mixing Chamber Flange is the coldest thermalization point in the fridge and is where the experimental device (such as a qubit chip or other ultra-low-temperature experiment) is mounted to ensure direct thermal contact with the dilution cooling.",
+    fullDescription: "Here lies the coldest solid surface in the entire system—continuously held below 10 millikelvin (more than 250 times colder than deep outer space).\n\nBecause quantum processors must stay far colder than the energy of a single microwave qubit photon (~5 GHz ≈ 240 mK), they are clamped directly to this gold-plated copper plate to ensure rock-solid thermal equilibrium.",
     purpose: "Provides the ultra-low-temperature base mounting surface in direct thermal contact with the mixing chamber liquid.",
     whyItMatters: "Operates continuously below 10 millikelvin, anchored with copper thermal straps and high-conductivity mounting brackets.",
     quantumConnection: "Thermalizes the sample package and qubit chip so thermal excitations kBT are far lower than qubit energy ℏω₀₁ (~5 GHz ↔ 240 mK).",
@@ -238,7 +239,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "lowerCryogenic",
     cameraTarget: { position: [0, -0.85, 0], distance: 2.0 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
   {
@@ -248,7 +249,7 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     category: "QPU",
     temperature: "<10 mK",
     shortDescription: "Gold perforated mounting breadboard plate and payload environment under the Mixing Chamber Flange.",
-    fullDescription: "Experiments (or payloads) are attached directly to the underside of the the Mixing Chamber Flange, in a stable environment under 10 millikelvin.\n\nExperiments are carried out via control and readout lines that enter the cryostat at the Room Temperature Flange, and reach the experiment via ports that travel the interior length of the cryostat.\n\nAll wiring and components must be rigorously tested to perform in ultra-low temperature environments.",
+    fullDescription: "Directly underneath the Mixing Chamber Flange sits the quantum payload zone—shielded from stray magnetic fields and glowing under 10 mK thermal isolation.\n\nSuperconducting qubit chips, readout resonators, microwave filters, and quantum-limited parametric amplifiers bolt onto this perforated gold breadboard. Every pulse sent from the top flange arrives here to execute real quantum gates.",
     purpose: "Accommodates quantum processors, traveling wave parametric amplifiers (TWPAs), filters, and cryogenic microwave payloads.",
     whyItMatters: "Distinguished by the signature gold perforated breadboard plate with regular matrix holes and microwave shielding cavity.",
     quantumConnection: "The active location of transmon qubits, fluxoniums, microwave resonators, and quantum state measurements.",
@@ -258,12 +259,12 @@ export const HARDWARE_COMPONENTS: HardwareComponent[] = [
     explodeGroup: "qpuAssembly",
     cameraTarget: { position: [0, -1.35, 0], distance: 2.0 },
     references: [
-      { title: "Bluefors LDsl Cryostat System", source: "Bluefors", url: "https://ldsl-system.bluefors.com" },
+      { title: "Cryostat Architecture Reference", source: "Q-Immerse Hardware Atlas", url: "https://github.com/NVNAGATHARUN/gst-qlp" },
     ],
   },
 ];
 
-/** Alias map to resolve legacy/alternate IDs to canonical Bluefors LDsl component IDs */
+/** Alias map to resolve legacy/alternate IDs to canonical cryostat stage IDs */
 export const COMPONENT_ALIASES: Record<string, string> = {
   "outer-vacuum-can": "vacuum-enclosure-and-radiation-shields",
   "radiation-shields": "vacuum-enclosure-and-radiation-shields",

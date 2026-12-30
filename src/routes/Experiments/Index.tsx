@@ -6,43 +6,83 @@ import { Card, PageHeader, Badge } from '../../components/UI';
 const experiments = [
   {
     id: 'stern-gerlach',
-    title: 'Stern–Gerlach',
+    title: 'Stern–Gerlach 3D',
     icon: '🧲',
-    tag: 'Particle Physics',
-    desc: 'Fire silver atoms through a non-uniform magnetic field. Watch quantum spin quantization collapse superposition into two discrete, classically-impossible paths.',
+    tag: '3D Virtual Lab · Spin',
+    desc: 'Build a chain of rotatable magnets on a 3D optical rail. Block arms, fire silver atoms, and experience the SG-Z → SG-X → SG-Z quantum surprise.',
     difficulty: 'Beginner',
     color: 'cyan',
     concepts: ['Spin Quantization', 'Measurement Collapse', 'Superposition']
   },
   {
+    id: 'mach-zehnder',
+    title: 'Mach–Zehnder 3D',
+    icon: '🌊',
+    tag: '3D Virtual Lab · Optics',
+    desc: 'Dial optical phase φ on a photorealistic 3D quantum table. Switch between live 3D waves, laser beams, and single photons — then toggle the which-way sensor to watch interference vanish.',
+    difficulty: 'Beginner',
+    color: 'gold',
+    concepts: ['Wave Interference', 'Phase Flip (Z Gate)', 'Observer Effect']
+  },
+  {
+    id: 'double-slit',
+    title: 'Double-Slit 3D',
+    icon: '✨',
+    tag: '3D Wave Tank · Duality',
+    desc: 'Compare bullets, live GPU ripple waves, and single electrons building interference stripes dot-by-dot. Move the slit jaws, shift wavelength color, and click the sensor to collapse the pattern.',
+    difficulty: 'Beginner',
+    color: 'purple',
+    concepts: ['Wave–Particle Duality', 'Diffraction', 'Which-Slit Collapse']
+  },
+  {
+    id: 'bb84',
+    title: 'BB84 QKD 3D',
+    icon: '🔐',
+    tag: '3D Optical Fiber · Crypto',
+    desc: 'Send polarized photons between Alice and Bob across an optical fiber. Drop Eve in the middle directly in 3D, watch photon arrows twist, and catch spying via the 11% QBER alarm.',
+    difficulty: 'Intermediate',
+    color: 'cyan',
+    concepts: ['No-Cloning Theorem', 'Basis Sifting', 'QBER Security']
+  },
+  {
     id: 'cavity-qed',
-    title: 'Cavity QED',
+    title: 'Cavity QED & Polarization 3D',
     icon: '💎',
-    tag: 'Light-Matter',
-    desc: 'Trap a single atom between two perfect mirrors with one photon. Control Rabi oscillations and witness quantum information transferring between light and matter.',
+    tag: '3D Optical Cavity · Malus',
+    desc: 'Trap a glowing two-level atom between concave mirrors with a rotating standing wave. Slide detuning Δ, watch photons leak through a rotatable polarizer wheel, and verify Malus’s Law live!',
     difficulty: 'Intermediate',
     color: 'primary',
-    concepts: ['Rabi Oscillations', 'Jaynes-Cummings Model', 'Decoherence']
+    concepts: ['Rabi Oscillations', 'Malus’s Law', 'Strong Coupling']
   },
   {
     id: 'bell-state',
-    title: 'Bell State',
+    title: 'Bell / CHSH 3D',
     icon: '🔔',
-    tag: 'Entanglement',
-    desc: 'Create and measure a maximally entangled Bell state. Choose Alice and Bob\'s measurement angles to see correlations that defy classical physics.',
-    difficulty: 'Advanced',
+    tag: '3D Entanglement · Nobel 2022',
+    desc: 'Fire entangled photon pairs from a spinning SPDC crystal linked by live wave tethers. Rotate Alice & Bob in 3D, run 1,000-pair CHSH tests, and watch S break the classical limit of 2.0!',
+    difficulty: 'Intermediate',
     color: 'gold',
-    concepts: ['Entanglement', "Bell's Inequality", 'Non-locality']
+    concepts: ['Entanglement', 'CHSH S > 2', 'No-Communication']
   },
   {
     id: 'grover',
-    title: "Grover's Search",
+    title: "Grover's Search 3D",
     icon: '🔍',
-    tag: 'Quantum Algorithm',
-    desc: 'Watch amplitude amplification in action. Configure a 2–4 qubit search space, pick your target state, and see how the Oracle + Diffusion operator geometrically rotates the state toward the answer in √N steps — not brute force.',
+    tag: '3D Arena · √N Speedup',
+    desc: 'Watch signed amplitude pillars plunge below zero on Oracle flips and skyrocket across the glowing mean plane during Diffusion. Click any 3D pillar to mark it, trigger over-rotation, and race classical search!',
     difficulty: 'Intermediate',
     color: 'purple',
-    concepts: ['Amplitude Amplification', 'Quadratic Speedup', 'Misconception M06']
+    concepts: ['Amplitude Amplification', 'Over-Rotation', 'Quadratic Speedup']
+  },
+  {
+    id: 'teleportation',
+    title: 'Quantum Teleportation 3D',
+    icon: '🛰️',
+    tag: '3D Protocol · No-Cloning',
+    desc: 'Share an entangled Bell pair between Alice & Bob’s 3D Bloch spheres, collapse Alice’s qubit with a Bell measurement, fire 2 classical bits across the arc, and test the No-FTL trap live!',
+    difficulty: 'Intermediate',
+    color: 'cyan',
+    concepts: ['No-Cloning', 'Bell Measurement', 'No-FTL Relativity']
   },
 ];
 
@@ -65,7 +105,7 @@ export default function ExperimentsIndex() {
     <div className="flex flex-col gap-48">
       <PageHeader
         title="Virtual Quantum Labs"
-        subtitle="Four foundational quantum experiments. Each lab features real-time Qiskit-verified physics simulation, interactive controls, and guided educational commentary."
+        subtitle="Eight interactive 3D quantum labs powered by our Studio 3D engine — real-time physics, direct 3D manipulation, Predict-Before-Run checks, and OpenQASM 3 export."
         icon="⚗️"
       />
 

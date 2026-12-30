@@ -597,7 +597,7 @@ export default function CircuitStudio() {
         openAuthModal("login");
         return;
       }
-      const savedCircuit = await saveUserCircuit(token, circuitTitle.trim() || "Untitled circuit", "Created in Quantum Lens Circuit Studio", circuit);
+      const savedCircuit = await saveUserCircuit(token, circuitTitle.trim() || "Untitled circuit", "Created in Q-Immerse Circuit Studio", circuit);
       setSavedId(savedCircuit.id);
       setSavedOwnerId(user?.id ?? null);
       setSaved(true);
