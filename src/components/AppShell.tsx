@@ -133,8 +133,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <Atom size={26} strokeWidth={1.5} />
           </span>
           <span>
-            quantum<span className="ql-brand-light">lens</span>
-            <small>THE LEARNING LAB</small>
+            Q-<span className="ql-brand-light">Immerse</span>
+            <small>QUANTUM STUDIO 3D</small>
           </span>
         </Link>
         <button

@@ -94,6 +94,16 @@ const experiments = [
     color: 'gold',
     concepts: ['T₁ / T₂ Decay', 'Purity Tr(ρ²)', 'NISQ Noise']
   },
+  {
+    id: 'vqe',
+    title: 'VQE Energy Landscape 3D',
+    icon: '⛰️',
+    tag: '3D Hybrid NISQ · H₂',
+    desc: 'Roll a variational qubit marble downhill across a glowing 3D molecular energy surface, stretch the H₂ bond length, test shot noise & auto-optimize straight to E₀!',
+    difficulty: 'Intermediate',
+    color: 'gold',
+    concepts: ['Variational Principle', 'Hybrid Optimization', 'Ground State']
+  },
 ];
 
 const difficultyColor: Record<string, string> = {
@@ -115,7 +125,7 @@ export default function ExperimentsIndex() {
     <div className="flex flex-col gap-48">
       <PageHeader
         title="Virtual Quantum Labs"
-        subtitle="Nine interactive 3D quantum labs powered by our Studio 3D engine — Classroom Projector Mode, shareable URLs, printable lab records, and exact physics."
+        subtitle="Ten interactive 3D quantum labs powered by our Studio 3D engine — live Ask Aria AI context, Classroom Projector Mode, shareable URLs, and printable lab records."
         icon="⚗️"
       />
 

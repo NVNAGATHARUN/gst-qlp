@@ -223,6 +223,10 @@ export default function App() {
                         element={<FragilityLab />}
                       />
                       <Route
+                        path="/experiments/vqe"
+                        element={<VQE />}
+                      />
+                      <Route
                         path="/explore/experiments"
                         element={<ExperimentsIndex />}
                       />

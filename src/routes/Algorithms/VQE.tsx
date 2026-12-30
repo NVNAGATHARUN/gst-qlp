@@ -1,467 +1,543 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Play, Zap, BarChart3, Info, CheckCircle2,
-  ArrowLeft, Layers, Shield, Sparkles, Sliders,
-  RefreshCw, Atom, Activity, Target, ChevronRight
+  Activity,
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  Code2,
+  Copy,
+  Mountain,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  XCircle,
 } from 'lucide-react';
-import { Card, Badge } from '../../components/UI';
-import { runVQE, type VQEResult } from '../../api/algorithms';
+import Vqe3DWorkbench, {
+  type Vqe3DHandle,
+  type VqeCameraPreset,
+} from '../../components/virtual-lab/Vqe3DWorkbench';
+import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
+import LabMissionPanel, { type LabMission } from '../../components/virtual-lab/LabMissionPanel';
+import {
+  VQE_PRESETS,
+  buildVqeQasm,
+  computeVqeMetrics,
+  exactGroundEnergy,
+  stepVqeOptimize,
+  type VqeParams,
+} from '../../lib/labs/vqeEngine';
 
-export default function VQELab() {
-  const [bondDistance, setBondDistance] = useState<number>(0.74);
-  const [theta, setTheta] = useState<number>(0.15);
-  const [shots, setShots] = useState<number>(1024);
-  const [result, setResult] = useState<VQEResult | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [activeStep, setActiveStep] = useState<number>(2); // 0 to 3
-  const [activeTab, setActiveTab] = useState<'simulation' | 'dissociation' | 'evolution' | 'theory' | 'code'>('simulation');
+type RightTab = 'optimize' | 'learn' | 'code';
 
-  const handleRun = useCallback(async (optimize = false) => {
-    setIsLoading(true);
-    try {
-      const res = await runVQE({
-        molecule: 'H2',
-        bond_distance: bondDistance,
-        theta,
-        optimize,
-        shots,
-      });
-      setResult(res);
-      if (optimize) {
-        setTheta(res.optimal_theta);
-      }
-    } catch (e: any) {
-      console.error(e);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [bondDistance, theta, shots]);
+function ConvergenceChart({ history, exactE0 }: { history: number[]; exactE0: number }) {
+  const W = 280;
+  const H = 128;
+  const PL = 34;
+  const PR = 10;
+  const PT = 10;
+  const PB = 20;
+  const iw = W - PL - PR;
+  const ih = H - PT - PB;
 
-  useEffect(() => {
-    handleRun(false);
-  }, [bondDistance]);
+  if (history.length < 2) {
+    return (
+      <div className="h-[128px] flex items-center justify-center text-[11px] text-slate-500">
+        Click Auto-Optimize or drag θ/φ to trace convergence…
+      </div>
+    );
+  }
+
+  const maxE = Math.max(exactE0 + 0.25, ...history);
+  const minE = Math.min(exactE0 - 0.05, ...history);
+  const toX = (i: number) => PL + (i / Math.max(1, history.length - 1)) * iw;
+  const toY = (e: number) => PT + (1 - (e - minE) / Math.max(0.05, maxE - minE)) * ih;
+
+  const path = history.map((e, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(e).toFixed(1)}`).join(' ');
 
   return (
-    <div className="algorithm-lab premium-variational-lab al-vqe min-h-screen text-slate-100 p-4 sm:p-6 lg:p-8">
-      {/* Breadcrumb & Header */}
-      <div className="max-w-7xl mx-auto mb-8">
-        <div className="flex items-center gap-2 text-sm text-text-muted mb-4">
-          <Link to="/explore/algorithms" className="hover:text-brand-primary transition-colors flex items-center gap-1">
-            <ArrowLeft className="w-4 h-4" /> Algorithm Labs
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block select-none" aria-label="VQE energy convergence curve">
+      <line x1={PL} y1={toY(exactE0)} x2={W - PR} y2={toY(exactE0)} stroke="#34d399" strokeWidth="1.2" strokeDasharray="3 2" />
+      <text x={PL - 4} y={toY(exactE0) + 3} fill="#34d399" fontSize="7" textAnchor="end" fontFamily="monospace">
+        E₀
+      </text>
+      <path d={path} fill="none" stroke="#fbbf24" strokeWidth="2.1" strokeLinecap="round" />
+      <circle cx={toX(history.length - 1)} cy={toY(history[history.length - 1])} r="3.6" fill="#fbbf24" stroke="#060a14" strokeWidth="1.2" />
+      <text x={W - PR} y={H - 5} fill="#94a3b8" fontSize="7.5" textAnchor="end" fontFamily="monospace">
+        optimizer steps →
+      </text>
+    </svg>
+  );
+}
+
+export default function VQE() {
+  const benchRef = useRef<Vqe3DHandle>(null);
+
+  const [activePresetId, setActivePresetId] = useState<string>('equilibrium');
+  const [params, setParams] = useState<VqeParams>(() => ({ ...VQE_PRESETS[0].params }));
+  const [optimizing, setOptimizing] = useState(false);
+  const [history, setHistory] = useState<number[]>(() => [computeVqeMetrics(VQE_PRESETS[0].params).energyHa]);
+  const [cameraPreset, setCameraPreset] = useState<VqeCameraPreset>('iso');
+  const [rightTab, setRightTab] = useState<RightTab>('optimize');
+  const [lowGraphics, setLowGraphics] = useState(false);
+  const [copiedQasm, setCopiedQasm] = useState(false);
+  const [touchedStretch, setTouchedStretch] = useState(false);
+  const [touchedNoise, setTouchedNoise] = useState(false);
+
+  const [selectedPrediction, setSelectedPrediction] = useState<string | null>(null);
+  const [predictionRevealed, setPredictionRevealed] = useState(false);
+
+  const metrics = useMemo(() => computeVqeMetrics(params), [params]);
+  const activePreset = useMemo(
+    () => VQE_PRESETS.find((p) => p.id === activePresetId) ?? VQE_PRESETS[0],
+    [activePresetId]
+  );
+
+  // Classical gradient-descent optimization loop
+  useEffect(() => {
+    if (!optimizing) return;
+    const id = window.setInterval(() => {
+      setParams((prev) => {
+        const nextBase = stepVqeOptimize(prev, 1800);
+        const jitter = prev.shotNoise > 0 ? (Math.random() - 0.5) * prev.shotNoise : 0;
+        const m = computeVqeMetrics(nextBase);
+        setHistory((h) => {
+          const out = [...h, m.energyHa + jitter];
+          return out.length > 70 ? out.slice(out.length - 70) : out;
+        });
+        if (m.errorMha < 3 && prev.shotNoise === 0) {
+          setOptimizing(false);
+        }
+        return nextBase;
+      });
+    }, 110);
+    return () => window.clearInterval(id);
+  }, [optimizing]);
+
+  const applyPreset = (id: string) => {
+    const p = VQE_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    setOptimizing(false);
+    setActivePresetId(p.id);
+    setParams({ ...p.params });
+    if (p.params.bondLengthA >= 1.2) setTouchedStretch(true);
+    if (p.params.shotNoise > 0.01) setTouchedNoise(true);
+    setHistory([computeVqeMetrics(p.params).energyHa]);
+    benchRef.current?.clearTrail();
+    setSelectedPrediction(null);
+    setPredictionRevealed(false);
+  };
+
+  const updateParam = useCallback((patch: Partial<VqeParams>) => {
+    setOptimizing(false);
+    setParams((prev) => {
+      const next = { ...prev, ...patch };
+      if (next.bondLengthA >= 1.2) setTouchedStretch(true);
+      if (next.shotNoise > 0.01) setTouchedNoise(true);
+      setHistory((h) => {
+        const out = [...h, computeVqeMetrics(next).energyHa];
+        return out.length > 70 ? out.slice(out.length - 70) : out;
+      });
+      return next;
+    });
+  }, []);
+
+  const handleCamera = (preset: VqeCameraPreset) => {
+    setCameraPreset(preset);
+    benchRef.current?.setCameraPreset(preset);
+  };
+
+  const qasmSnippet = useMemo(() => buildVqeQasm(params.thetaDeg, params.phiDeg), [params.thetaDeg, params.phiDeg]);
+  const copyQasm = () => {
+    navigator.clipboard?.writeText(qasmSnippet).catch(() => {});
+    setCopiedQasm(true);
+    window.setTimeout(() => setCopiedQasm(false), 1600);
+  };
+
+  const missions: LabMission[] = useMemo(
+    () => [
+      {
+        id: 'reach-ground',
+        title: 'Reach H₂ ground state (< 15 mHa error)',
+        hint: 'Click Auto-Optimize or roll θ & φ down into the green valley.',
+        done: metrics.converged,
+      },
+      {
+        id: 'stretch-bond',
+        title: 'Stretch the molecule (R ≥ 1.20 Å)',
+        hint: 'Drag the Bond Length R slider to see the Morse curve rise.',
+        done: touchedStretch,
+      },
+      {
+        id: 'nisq-noise',
+        title: 'Test shot-noise jitter on the optimizer',
+        hint: 'Try Preset 3 or raise Shot Noise > 0.01 Ha.',
+        done: touchedNoise,
+      },
+    ],
+    [metrics.converged, touchedStretch, touchedNoise]
+  );
+
+  return (
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+      {/* Top Toolbar */}
+      <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            to="/experiments"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium text-slate-300 hover:text-white hover:border-slate-500 transition-colors"
+          >
+            <ArrowLeft size={14} /> Labs
           </Link>
-          <span>/</span>
-          <span className="text-brand-primary">AL-07</span>
-        </div>
-
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-brand-border">
-          <div>
-            <div className="flex items-center gap-3 mb-2">
-              <h1 className="text-3xl font-orbitron font-bold bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 bg-clip-text text-transparent">
-                VQE: Variational Quantum Eigensolver (AL-07)
-              </h1>
-              <Badge color="green">Quantum Chemistry</Badge>
-              <Badge color="cyan">Molecular H₂ Ground State</Badge>
-            </div>
-            <p className="text-text-secondary text-sm max-w-3xl">
-              Determine the electronic ground state energy of Molecular Hydrogen across the bond dissociation curve.
-              Demonstrates hybrid quantum-classical optimization and captures dynamical electron correlation.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => handleRun(true)}
-              disabled={isLoading}
-              className="btn btn-secondary flex items-center gap-2 !px-4 !py-3 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
-              title="Find optimal variational parameter θ via classical minimization"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-              Run Optimizer (COBYLA)
-            </button>
-            <button
-              onClick={() => handleRun(false)}
-              disabled={isLoading}
-              className="btn btn-primary flex items-center gap-2 !px-6 !py-3 shadow-lg shadow-emerald-500/20 bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-semibold"
-            >
-              <Play className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-              {isLoading ? 'Measuring Paulis...' : 'Evaluate VQE Energy'}
-            </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              <Mountain size={11} /> 3D VQE Lab
+            </span>
+            <h1 className="text-sm sm:text-base font-bold text-white truncate">
+              VQE 3D Molecular Energy Landscape
+            </h1>
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-2 mt-6 border-b border-brand-border/50 pb-2">
-          {(['simulation', 'dissociation', 'evolution', 'theory', 'code'] as const).map(tab => (
+        {/* Presets */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {VQE_PRESETS.map((p) => (
             <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 rounded-lg text-xs font-orbitron tracking-wider uppercase transition-all ${
-                activeTab === tab
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              key={p.id}
+              onClick={() => applyPreset(p.id)}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
+                activePresetId === p.id
+                  ? 'bg-amber-600/90 border-amber-300 text-white shadow-sm'
+                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
               }`}
             >
-              {tab === 'simulation' ? 'Ansatz & Energy' : tab === 'dissociation' ? 'Dissociation Curve' : tab === 'evolution' ? 'State Evolution' : tab === 'theory' ? 'Fermion Mapping' : 'Qiskit Nature Code'}
+              {p.name}
             </button>
           ))}
         </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto">
-        {activeTab === 'simulation' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* Left Column: Molecular Controls */}
-            <div className="lg:col-span-4 space-y-6">
-              <Card className="p-6">
-                <h3 className="text-xs font-orbitron tracking-widest text-text-muted uppercase mb-4 flex items-center gap-2">
-                  <Atom className="w-4 h-4 text-emerald-400" /> Molecular Hydrogen Parameters
-                </h3>
+        {/* Controls + Classroom Bar */}
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setOptimizing((v) => !v)}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border ${
+              optimizing
+                ? 'bg-rose-600/90 border-rose-400 text-white'
+                : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400 text-white'
+            }`}
+          >
+            {optimizing ? <Pause size={13} /> : <Play size={13} />}
+            {optimizing ? 'Stop' : 'Auto-Optimize'}
+          </button>
+          <button
+            onClick={() => applyPreset(activePresetId)}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+            title="Reset marble position"
+          >
+            <RotateCcw size={14} />
+          </button>
+          <LabClassroomBar
+            labTitle="VQE 3D Molecular Energy Landscape"
+            labSubtitle="Variational Principle ⟨ψ|H|ψ⟩ ≥ E₀, H₂ Morse curve & hybrid optimization"
+            getShareParams={() => ({
+              preset: activePresetId,
+              th: Math.round(params.thetaDeg),
+              ph: Math.round(params.phiDeg),
+              r: params.bondLengthA,
+              noise: params.shotNoise,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const num = (k: string) => {
+                const v = sp.get(k);
+                return v !== null && Number.isFinite(Number(v)) ? Number(v) : undefined;
+              };
+              const patch: Partial<VqeParams> = {
+                ...(num('th') !== undefined ? { thetaDeg: num('th')! } : {}),
+                ...(num('ph') !== undefined ? { phiDeg: num('ph')! } : {}),
+                ...(num('r') !== undefined ? { bondLengthA: Math.max(0.4, Math.min(2.4, num('r')!)) } : {}),
+                ...(num('noise') !== undefined ? { shotNoise: Math.max(0, Math.min(0.08, num('noise')!)) } : {}),
+              };
+              if (Object.keys(patch).length > 0) setParams((prev) => ({ ...prev, ...patch }));
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Ansatz θ / φ', value: `${params.thetaDeg.toFixed(0)}° / ${params.phiDeg.toFixed(0)}°` },
+                { label: 'Bond Length (R)', value: `${params.bondLengthA.toFixed(2)} Å` },
+                { label: 'Shot Noise', value: `${params.shotNoise.toFixed(3)} Ha` },
+              ],
+              results: [
+                { label: 'Energy E(θ, φ)', value: `${metrics.energyHa.toFixed(4)} Ha` },
+                { label: 'Exact Ground E₀', value: `${metrics.exactGroundHa.toFixed(4)} Ha` },
+                { label: 'Error ΔE', value: `${metrics.errorMha.toFixed(1)} mHa` },
+                { label: 'Converged?', value: metrics.converged ? 'YES (< 15 mHa)' : 'Keep optimizing' },
+              ],
+            })}
+          />
+        </div>
+      </header>
 
-                {/* Bond Distance Scrubber */}
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-text-secondary font-medium">Interatomic Bond Distance R</span>
-                      <span className="font-mono text-emerald-400 font-bold">{bondDistance.toFixed(2)} Å</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0.3}
-                      max={2.5}
-                      step={0.05}
-                      value={bondDistance}
-                      onChange={e => setBondDistance(Number(e.target.value))}
-                      className="w-full accent-emerald-500 cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] font-mono text-text-muted mt-1">
-                      <span>Compressed (0.3 Å)</span>
-                      <span className="text-emerald-400 font-bold">Equilibrium (0.74 Å)</span>
-                      <span>Dissociated (2.5 Å)</span>
-                    </div>
-                  </div>
-
-                  {/* Variational Parameter Theta */}
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-text-secondary font-medium">Ansatz Parameter θ (Double Excitation)</span>
-                      <span className="font-mono text-cyan-400 font-bold">{theta.toFixed(3)} rad</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0.0}
-                      max={1.57}
-                      step={0.02}
-                      value={theta}
-                      onChange={e => setTheta(Number(e.target.value))}
-                      className="w-full accent-cyan-500 cursor-pointer"
-                    />
-                    <div className="flex justify-between text-[10px] font-mono text-text-muted mt-1">
-                      <span>0.0 (Hartree-Fock)</span>
-                      <span>Optimal: {result?.optimal_theta.toFixed(2) ?? '0.22'} rad</span>
-                      <span>π/2 ≈ 1.57</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2D Molecular Bond Visualizer */}
-                <div className="mt-6 pt-6 border-t border-brand-border/40">
-                  <div className="text-xs text-text-muted font-mono mb-2 uppercase">Molecular Geometry</div>
-                  <div className="h-28 bg-black/40 rounded-xl border border-brand-border flex items-center justify-center relative overflow-hidden">
-                    {/* Two Hydrogen Atoms */}
-                    <div className="flex items-center" style={{ gap: `${Math.max(16, bondDistance * 45)}px` }}>
-                      <motion.div
-                        animate={{ scale: [1, 1.05, 1] }}
-                        transition={{ repeat: Infinity, duration: 2.5 }}
-                        className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 border border-white flex items-center justify-center shadow-[0_0_12px_rgba(16,185,129,0.5)] font-bold text-xs"
-                      >
-                        H₁
-                      </motion.div>
-                      <div className="h-0.5 bg-gradient-to-r from-emerald-400 via-white to-emerald-400 flex-1 relative min-w-[20px]">
-                        <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] font-mono text-emerald-300">
-                          {bondDistance.toFixed(2)} Å
-                        </span>
-                      </div>
-                      <motion.div
-                        animate={{ scale: [1, 1.05, 1] }}
-                        transition={{ repeat: Infinity, duration: 2.5, delay: 0.2 }}
-                        className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 border border-white flex items-center justify-center shadow-[0_0_12px_rgba(16,185,129,0.5)] font-bold text-xs"
-                      >
-                        H₂
-                      </motion.div>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-
-              {/* Energy Comparison Card */}
-              {result && (
-                <Card className="p-6 bg-surface/80 border-brand-border">
-                  <h3 className="text-xs font-orbitron tracking-widest text-text-muted uppercase mb-3 flex items-center gap-2">
-                    <Target className="w-4 h-4 text-emerald-400" /> Quantum Chemical Accuracy
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3 rounded-lg bg-surface border border-brand-border/40">
-                      <div className="text-[10px] font-mono text-text-muted uppercase">VQE Energy</div>
-                      <div className="text-lg font-bold font-mono text-emerald-300 mt-1">
-                        {result.vqe_energy.toFixed(4)} <span className="text-xs text-text-muted">Ha</span>
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-lg bg-surface border border-brand-border/40">
-                      <div className="text-[10px] font-mono text-text-muted uppercase">Fitted reference energy</div>
-                      <div className="text-lg font-bold font-mono text-cyan-400 mt-1">
-                        {result.exact_fci_energy.toFixed(4)} <span className="text-xs text-text-muted">Ha fitted reference</span>
-                      </div>
-                    </div>
-                  </div>
-                  {result.model_provenance && <p className="mt-3 text-[10px] leading-relaxed text-text-muted">Model scope: {result.model_provenance}</p>}
-
-                  <div className="mt-3 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs">
-                    <span className="text-text-secondary">Error vs FCI:</span>
-                    <span className={`font-mono font-bold ${result.error_mhartree < 1.6 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                      {result.error_mhartree.toFixed(2)} mHa {result.error_mhartree < 1.6 && ' (Chemical Accuracy < 1.6 mHa)'}
-                    </span>
-                  </div>
-                </Card>
-              )}
+      {/* Main 3-Column Workbench */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[264px_1fr_330px] gap-3 p-3 min-h-0">
+        {/* LEFT: Variational Controls */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3.5 overflow-y-auto">
+          <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-3">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+              Variational Ansatz Angles
             </div>
-
-            {/* Right Column: Pauli Term Decomposition & State Breakdown */}
-            <div className="lg:col-span-8 space-y-6">
-              {/* Pauli Expectation Values */}
-              {result && (
-                <Card className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-xs font-orbitron tracking-widest text-text-muted uppercase flex items-center gap-2">
-                      <Activity className="w-4 h-4 text-emerald-400" /> Measured Pauli Expectation Values (Aer Simulation)
-                    </h3>
-                    <span className="text-xs font-mono text-text-muted">
-                      {shots} shots per basis
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                    {Object.entries(result.pauli_expectations).map(([pauli, expVal]) => (
-                      <div key={pauli} className="p-3 rounded-xl bg-black/40 border border-brand-border/40 text-center">
-                        <div className="font-mono text-xs text-text-muted uppercase">⟨{pauli}⟩</div>
-                        <div className="font-mono text-base font-bold text-emerald-400 mt-1">
-                          {expVal.toFixed(3)}
-                        </div>
-                        <div className="text-[10px] font-mono text-text-secondary mt-0.5">
-                          coeff: {result.hamiltonian_coeffs[`g${pauli === 'Z0' ? 1 : pauli === 'Z1' ? 2 : pauli === 'Z0Z1' ? 3 : pauli === 'X0X1' ? 4 : 5}`]?.toFixed(3) ?? '0.00'}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
-
-              {/* Energy Convergence History */}
-              {result && (
-                <Card className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-xs font-orbitron tracking-widest text-text-muted uppercase flex items-center gap-2">
-                      <BarChart3 className="w-4 h-4 text-emerald-400" /> Variational Energy vs Ansatz Parameter θ
-                    </h3>
-                    <span className="text-xs font-mono text-emerald-400">
-                      Hartree-Fock: {result.hartree_fock_energy.toFixed(4)} Ha
-                    </span>
-                  </div>
-
-                  <div className="space-y-3">
-                    {result.optimization_history.map(pt => (
-                      <div key={pt.iteration} className="flex items-center justify-between text-xs font-mono p-2.5 rounded-lg bg-surface/50 border border-brand-border/30">
-                        <span className="text-text-muted">Iter {pt.iteration}: θ = {pt.theta.toFixed(3)} rad</span>
-                        <div className="flex items-center gap-3">
-                          <span className="text-emerald-300 font-bold">{pt.energy.toFixed(4)} Ha</span>
-                          <span className="text-[10px] text-text-muted">
-                            ΔE(model) = {(pt.energy - result.exact_fci_energy).toFixed(4)}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-slate-200 font-semibold">Angle θ</span>
+                <span className="font-mono font-bold text-amber-300">{params.thetaDeg.toFixed(0)}°</span>
+              </div>
+              <input
+                type="range" min={0} max={360} step={2} value={params.thetaDeg}
+                onChange={(e) => updateParam({ thetaDeg: Number(e.target.value) })}
+                className="w-full accent-amber-400 cursor-pointer"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-slate-200 font-semibold">Phase φ</span>
+                <span className="font-mono font-bold text-cyan-300">{params.phiDeg.toFixed(0)}°</span>
+              </div>
+              <input
+                type="range" min={0} max={360} step={2} value={params.phiDeg}
+                onChange={(e) => updateParam({ phiDeg: Number(e.target.value) })}
+                className="w-full accent-cyan-400 cursor-pointer"
+              />
             </div>
           </div>
-        )}
 
-        {/* Dissociation Curve Tab */}
-        {activeTab === 'dissociation' && result && (
-          <Card className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-sm font-orbitron font-bold text-emerald-400">
-                  Potential Energy Surface: E(R) Dissociation Profile
-                </h3>
-                <p className="text-xs text-text-secondary mt-1">
-                  Comparison between the fitted teaching reference (green), independently optimized VQE model points (teal), and model Hartree-Fock baseline (red dashed).
-                </p>
+          <div className="p-3 rounded-xl bg-emerald-950/20 border border-emerald-500/30 space-y-3">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">
+              Molecule Geometry (H₂)
+            </div>
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-slate-200 font-semibold">Bond Length R</span>
+                <span className="font-mono font-bold text-emerald-300">{params.bondLengthA.toFixed(2)} Å</span>
+              </div>
+              <input
+                type="range" min={0.4} max={2.2} step={0.05} value={params.bondLengthA}
+                onChange={(e) => updateParam({ bondLengthA: Number(e.target.value) })}
+                className="w-full accent-emerald-400 cursor-pointer"
+              />
+              <div className="text-[10px] text-slate-400 mt-1">
+                Exact E₀ = <span className="font-mono text-emerald-300">{exactGroundEnergy(params.bondLengthA).toFixed(3)} Ha</span>
               </div>
             </div>
-
-            <div className="p-4 rounded-xl bg-black/50 border border-brand-border overflow-x-auto">
-              <table className="w-full text-left text-xs font-mono">
-                <thead>
-                  <tr className="border-b border-brand-border text-text-muted uppercase">
-                    <th className="p-2.5">Bond R (Å)</th>
-                    <th className="p-2.5 text-emerald-400">Fitted reference (Ha)</th>
-                    <th className="p-2.5 text-teal-300">VQE Simulation (Ha)</th>
-                    <th className="p-2.5 text-rose-400">Hartree-Fock (Ha)</th>
-                    <th className="p-2.5 text-amber-300">Correlation Energy</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-brand-border/40">
-                  {result.dissociation_curve.map(pt => {
-                    const isCurrent = Math.abs(pt.r - bondDistance) < 0.08;
-                    const corr = Math.abs(pt.hartree_fock - pt.fci);
-                    return (
-                      <tr
-                        key={pt.r}
-                        className={`hover:bg-surface/50 cursor-pointer ${isCurrent ? 'bg-emerald-500/15 font-bold' : ''}`}
-                        onClick={() => {
-                          setBondDistance(pt.r);
-                          handleRun(false);
-                        }}
-                      >
-                        <td className="p-2.5 flex items-center gap-1.5">
-                          {pt.r.toFixed(2)} {isCurrent && <span className="text-[10px] px-1 rounded bg-emerald-500/30 text-emerald-300">ACTIVE</span>}
-                        </td>
-                        <td className="p-2.5 text-emerald-400">{pt.fci.toFixed(4)}</td>
-                        <td className="p-2.5 text-teal-300">{pt.vqe.toFixed(4)}</td>
-                        <td className="p-2.5 text-rose-400">{pt.hartree_fock.toFixed(4)}</td>
-                        <td className="p-2.5 text-amber-300">{(corr * 1000).toFixed(1)} mHa</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-slate-200 font-semibold">Shot Noise</span>
+                <span className="font-mono font-bold text-rose-300">{params.shotNoise.toFixed(3)} Ha</span>
+              </div>
+              <input
+                type="range" min={0} max={0.08} step={0.005} value={params.shotNoise}
+                onChange={(e) => updateParam({ shotNoise: Number(e.target.value) })}
+                className="w-full accent-rose-400 cursor-pointer"
+              />
             </div>
-          </Card>
-        )}
+          </div>
 
-        {/* State Evolution Tab */}
-        {activeTab === 'evolution' && result && (
-          <div className="space-y-6">
-            <Card className="p-6">
-              <h3 className="text-xs font-orbitron tracking-widest text-text-muted uppercase mb-4 flex items-center gap-2">
-                <Activity className="w-4 h-4 text-emerald-400" /> Algorithmic State Evolution Across VQE Stages
-              </h3>
+          <div className="mt-auto pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Graphics quality</span>
+            <button
+              onClick={() => setLowGraphics((v) => !v)}
+              className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
+                lowGraphics
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                  : 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+              }`}
+            >
+              {lowGraphics ? 'Eco' : 'Studio 3D'}
+            </button>
+          </div>
+        </aside>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-                {result.state_evolution_steps.map((st, i) => (
+        {/* CENTER: Studio 3D Energy Landscape */}
+        <main className="flex flex-col gap-2.5 min-h-[460px]">
+          <div className="relative flex-1 min-h-[420px]">
+            <Vqe3DWorkbench ref={benchRef} params={params} lowGraphics={lowGraphics} />
+
+            {/* Floating HUD */}
+            <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div className="pointer-events-auto flex items-center gap-2 bg-slate-950/86 backdrop-blur-md border border-amber-500/40 rounded-xl px-3 py-1.5 text-[11px] font-bold">
+                <span className="font-mono text-amber-300">E = {metrics.energyHa.toFixed(3)} Ha</span>
+                <span className="text-slate-600">|</span>
+                <span className="font-mono text-emerald-300">E₀ = {metrics.exactGroundHa.toFixed(3)} Ha</span>
+                <span className="text-slate-600">|</span>
+                <span className={`font-mono ${metrics.converged ? 'text-emerald-300' : 'text-rose-300'}`}>
+                  ΔE = {metrics.errorMha.toFixed(0)} mHa
+                </span>
+              </div>
+
+              <div className="pointer-events-auto flex items-center gap-1 bg-slate-950/82 backdrop-blur-md border border-slate-700/70 rounded-xl p-1">
+                {(['iso', 'valley', 'top', 'side'] as const).map((view) => (
                   <button
-                    key={st.step}
-                    onClick={() => setActiveStep(i)}
-                    className={`p-3 rounded-xl border text-left transition-all ${
-                      activeStep === i
-                        ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
-                        : 'bg-surface/60 border-brand-border/40 text-text-muted hover:text-text-primary'
+                    key={view}
+                    onClick={() => handleCamera(view)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase transition-colors ${
+                      cameraPreset === view ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    <div className="text-[10px] font-mono uppercase text-text-muted">Step {st.step}</div>
-                    <div className="font-orbitron font-bold text-xs mt-0.5">{st.name}</div>
+                    {view}
                   </button>
                 ))}
               </div>
+            </div>
 
-              {result.state_evolution_steps[activeStep] && (
-                <div className="p-5 rounded-xl bg-black/40 border border-brand-border space-y-4">
-                  <h4 className="font-orbitron font-bold text-sm text-emerald-300">
-                    Step {result.state_evolution_steps[activeStep].step}: {result.state_evolution_steps[activeStep].name}
-                  </h4>
-                  <p className="text-xs text-text-secondary">
-                    {result.state_evolution_steps[activeStep].desc}
-                  </p>
+            <div className="absolute bottom-3 left-3 pointer-events-none bg-slate-950/78 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1 text-[10px] text-slate-300">
+              Educational minimal-basis H₂ landscape · Hit <strong>Auto-Optimize</strong> to watch the marble descend to <strong>E₀</strong>!
+            </div>
+          </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
-                    {result.state_evolution_steps[activeStep].amplitudes.map(amp => (
-                      <div key={amp.basis} className="p-3 rounded-xl bg-surface border border-brand-border/40 text-center">
-                        <div className="font-mono text-sm font-bold text-text-primary">|{amp.basis}⟩</div>
-                        <div className="text-xs font-mono text-emerald-400 mt-1">
-                          {(amp.probability * 100).toFixed(1)}% prob
-                        </div>
-                        <div className="text-[10px] font-mono text-text-muted mt-0.5">
-                          phase = {amp.phase_rad.toFixed(2)} rad
-                        </div>
-                      </div>
-                    ))}
+          {/* Predict Before Optimizing */}
+          {activePreset.prediction && (
+            <section className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex-1 min-w-[240px]">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      <ShieldAlert size={12} /> Predict Before Optimizing
+                    </span>
+                    <span className="text-[10px] text-slate-500">{activePreset.name}</span>
                   </div>
+                  <p className="text-xs sm:text-[13px] font-medium text-slate-100">
+                    {activePreset.prediction.question}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activePreset.prediction.options.map((opt) => {
+                    const picked = selectedPrediction === opt.id;
+                    let style = 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-400/60';
+                    if (predictionRevealed && opt.isCorrect) style = 'bg-emerald-950/80 border-emerald-400 text-emerald-100';
+                    else if (predictionRevealed && picked && !opt.isCorrect) style = 'bg-rose-950/80 border-rose-400 text-rose-100';
+                    return (
+                      <button
+                        key={opt.id}
+                        onClick={() => { setSelectedPrediction(opt.id); setPredictionRevealed(true); }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-semibold transition-all ${style}`}
+                      >
+                        {predictionRevealed && opt.isCorrect && <CheckCircle2 size={13} className="text-emerald-400" />}
+                        {predictionRevealed && picked && !opt.isCorrect && <XCircle size={13} className="text-rose-400" />}
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {predictionRevealed && (
+                <div className="mt-2.5 pt-2.5 border-t border-slate-800/80 text-xs text-cyan-100/95 leading-relaxed">
+                  <strong className="text-cyan-300">Physics Reveal:</strong> {activePreset.prediction.reveal}
                 </div>
               )}
-            </Card>
+            </section>
+          )}
+        </main>
+
+        {/* RIGHT: 3-Tab Inspector + Interactive Missions */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3 overflow-y-auto">
+          <div className="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+            {(
+              [
+                { id: 'optimize', label: 'Energy', icon: Activity },
+                { id: 'learn', label: 'Learn', icon: BookOpen },
+                { id: 'code', label: 'QASM', icon: Code2 },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setRightTab(tab.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors ${
+                    rightTab === tab.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Icon size={12} /> {tab.label}
+                </button>
+              );
+            })}
           </div>
-        )}
 
-        {/* Theory Tab */}
-        {activeTab === 'theory' && (
-          <div className="max-w-4xl space-y-6">
-            <Card className="p-6 space-y-4">
-              <h3 className="text-lg font-orbitron font-bold text-emerald-400">The Variational Quantum Eigensolver (VQE)</h3>
-              <p className="text-sm text-text-secondary leading-relaxed">
-                By the Rayleigh-Ritz variational theorem, the expectation value of any Hamiltonian H evaluated on a parameterized state |ψ(θ)⟩
-                provides a strict upper bound to the true ground state energy E₀:
-                <code className="block my-2 p-3 rounded bg-black/40 border border-brand-border font-mono text-emerald-300">
-                  ⟨ψ(θ)| H |ψ(θ)⟩ ≥ E₀
-                </code>
-              </p>
+          {rightTab === 'optimize' && (
+            <div className="flex flex-col gap-3">
+              <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Convergence Trace
+                  </span>
+                  <span className="font-mono text-[10px] text-emerald-300">
+                    {metrics.converged ? '✓ Converged' : 'Optimizing'}
+                  </span>
+                </div>
+                <ConvergenceChart history={history} exactE0={metrics.exactGroundHa} />
+              </div>
 
-              <h4 className="text-base font-orbitron font-bold text-cyan-400 pt-2">Fermionic to Qubit Mapping</h4>
-              <p className="text-sm text-text-secondary leading-relaxed">
-                This lab uses a compact two-qubit Hamiltonian whose coefficients are fitted to an educational H₂ reference curve.
-                It preserves the VQE optimization structure without claiming an ab-initio parity mapping:
-                <code className="block my-2 p-3 rounded bg-black/40 border border-brand-border font-mono text-cyan-300">
-                  H(R) = g₀ I + g₁ Z₀ + g₂ Z₁ + g₃ Z₀Z₁ + g₄ X₀X₁ + g₅ Y₀Y₁
-                </code>
-              </p>
-
-              <h4 className="text-base font-orbitron font-bold text-amber-400 pt-2">Why Classical Hartree-Fock Fails at Dissociation</h4>
-              <p className="text-sm text-text-secondary leading-relaxed">
-                A single Slater determinant (|01⟩) forces both electrons into the same bonding spatial orbital σ_g².
-                At large bond distance R, this erroneously predicts a 50% probability of finding H⁺ + H⁻ ions rather than two neutral H· radicals!
-                The two-state ansatz adds the |10⟩ component and illustrates why a variational correlated model can improve on a single-determinant baseline. The plotted limit belongs to this fitted teaching model.
-              </p>
-            </Card>
-          </div>
-        )}
-
-        {/* Code Tab */}
-        {activeTab === 'code' && (
-          <Card className="p-6 max-w-4xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-orbitron font-bold text-emerald-400">Qiskit VQE Implementation</h3>
-              <Badge color="green">Qiskit Aer</Badge>
+              <LabMissionPanel labId="vqe-3d" missions={missions} />
             </div>
-            <pre className="p-4 rounded-xl bg-black/60 border border-brand-border font-mono text-xs text-emerald-300 overflow-x-auto leading-relaxed">
-{`from qiskit import QuantumCircuit, transpile
-from qiskit_aer import AerSimulator
-import numpy as np
+          )}
 
-# Bond distance: ${bondDistance} Å
-theta = ${theta.toFixed(3)}  # Variational parameter
+          {rightTab === 'learn' && (
+            <div className="flex flex-col gap-2.5 text-[11.5px] leading-relaxed">
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                  Hybrid Quantum–Classical Loop
+                </div>
+                <p className="text-slate-300">
+                  The <strong>quantum chip</strong> prepares |ψ(θ, φ)⟩ and measures energy; the <strong>classical CPU</strong> slides (θ, φ) downhill toward the lowest valley E₀!
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
+                  Why Chemistry Loves VQE
+                </div>
+                <p className="text-slate-300">
+                  Finding molecular ground states unlocks battery materials, catalysts, and drug discovery — with shallow circuits suited for today’s noisy NISQ hardware.
+                </p>
+              </div>
+            </div>
+          )}
 
-qc = QuantumCircuit(2)
-# 1. Prepare Hartree-Fock state |01⟩
-qc.x(0)
-
-# 2. Givens rotation double excitation ansatz:
-qc.rx(np.pi / 2, 0)
-qc.h(1)
-qc.cx(0, 1)
-qc.rz(theta, 1)
-qc.cx(0, 1)
-qc.rx(-np.pi / 2, 0)
-qc.h(1)
-
-# 3. Measure in Pauli bases (Z, X, Y)
-# ... evaluate <Z0>, <Z1>, <Z0Z1>, <X0X1>, <Y0Y1> with AerSimulator
-# 4. Energy = sum_i g_i * <P_i>
-# 5. Classical optimizer updates theta until dE < 1e-4`}
-            </pre>
-          </Card>
-        )}
+          {rightTab === 'code' && (
+            <div className="flex flex-col gap-2.5">
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                    OpenQASM 3.0 Ansatz
+                  </span>
+                  <button
+                    onClick={copyQasm}
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-300 hover:text-white"
+                  >
+                    <Copy size={11} /> {copiedQasm ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+                <pre className="text-[9.5px] font-mono text-cyan-100/90 overflow-x-auto max-h-56 leading-relaxed">
+                  {qasmSnippet}
+                </pre>
+              </div>
+              <Link
+                to="/labs/studio"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+              >
+                <Code2 size={14} /> Open in Circuit Studio
+              </Link>
+              <Link
+                to="/experiments/decoherence"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
+              >
+                <Sparkles size={14} /> Noise &amp; Decoherence 3D
+              </Link>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

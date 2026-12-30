@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Check, FileDown, Link2, Maximize2, Minimize2, Camera } from 'lucide-react';
+import { Check, FileDown, Link2, Maximize2, Minimize2, Camera, Sparkles } from 'lucide-react';
 
 export interface LabReportRow {
   label: string;
@@ -249,8 +249,29 @@ export default function LabClassroomBar({
     window.setTimeout(() => setExported(false), 1800);
   };
 
+  const handleAskAria = () => {
+    const { params, results } = getReportData();
+    const pText = params.map((r) => `${r.label}: ${r.value}`).join(', ');
+    const rText = results.map((r) => `${r.label}: ${r.value}`).join(', ');
+    const prompt = `I am experimenting inside ${labTitle}. Current setup — ${pText}. Current results — ${rText}. Can you explain intuitively what is happening and what I should try next?`;
+    window.dispatchEvent(
+      new CustomEvent('quantum-lens:open-mentor', {
+        detail: { prompt },
+      })
+    );
+  };
+
   return (
     <div className="flex items-center gap-1 border-l border-slate-800 pl-2 ml-1">
+      <button
+        onClick={handleAskAria}
+        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-indigo-400/45 bg-indigo-500/15 text-[11px] font-bold text-indigo-200 hover:bg-indigo-500/25 hover:text-white transition-colors"
+        title="Ask Aria AI Co-pilot about this exact lab setup"
+      >
+        <Sparkles size={12} className="text-cyan-300" />
+        <span className="hidden xl:inline">Ask Aria</span>
+      </button>
+
       <button
         onClick={handleShare}
         className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700/80 text-[11px] font-semibold text-slate-200 hover:border-cyan-400/70 hover:text-cyan-200 transition-colors"
