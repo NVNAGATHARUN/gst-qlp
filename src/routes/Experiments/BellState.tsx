@@ -25,6 +25,7 @@ import BellChsh3DWorkbench, {
   type BellChsh3DHandle,
   type BellInteractivePart,
 } from '../../components/virtual-lab/BellChsh3DWorkbench';
+import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import {
   BELL_PRESETS,
   BELL_STATE_META,
@@ -283,7 +284,7 @@ export default function BellState() {
   const samePct = totalPairs > 0 ? Math.round((stats.same / totalPairs) * 100) : 0;
 
   return (
-    <div className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
       {/* ── Top Lab Toolbar ── */}
       <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -361,6 +362,48 @@ export default function BellState() {
           >
             {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
           </button>
+          <LabClassroomBar
+            labTitle="Bell Inequality & CHSH 3D Lab"
+            labSubtitle="SPDC entangled photon pairs, correlation E(θA, θB) & breaking the S ≤ 2 bound"
+            getShareParams={() => ({
+              preset: activePresetId,
+              state: config.bellState,
+              mode: config.physicsMode,
+              a: config.angleA,
+              b: config.angleB,
+              v: config.visibility,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const a = sp.get('a');
+              const b = sp.get('b');
+              const v = sp.get('v');
+              if (a !== null || b !== null || v !== null) {
+                setConfig((prev) => ({
+                  ...prev,
+                  ...(a !== null && Number.isFinite(Number(a)) ? { angleA: Number(a) } : {}),
+                  ...(b !== null && Number.isFinite(Number(b)) ? { angleB: Number(b) } : {}),
+                  ...(v !== null && Number.isFinite(Number(v)) ? { visibility: Math.max(0, Math.min(1, Number(v))) } : {}),
+                }));
+              }
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Bell State', value: config.bellState },
+                { label: 'Model', value: config.physicsMode },
+                { label: 'Alice / Bob Angles', value: `${config.angleA}° / ${config.angleB}°` },
+                { label: 'Visibility (V)', value: `${Math.round(config.visibility * 100)}%` },
+              ],
+              results: [
+                { label: 'Correlation E(θA, θB)', value: analysis.correlationE.toFixed(3) },
+                { label: 'Classical Bound E', value: analysis.classicalE.toFixed(3) },
+                { label: 'P(Same) / P(Diff)', value: `${Math.round(analysis.pSame * 100)}% / ${Math.round(analysis.pDiff * 100)}%` },
+                { label: 'Optimal CHSH S', value: analysis.optimalChshS.toFixed(3) },
+              ],
+            })}
+          />
         </div>
       </header>
 

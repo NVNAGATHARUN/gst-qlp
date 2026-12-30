@@ -18,6 +18,7 @@ import Teleportation3DWorkbench, {
   type Teleport3DHandle,
   type TeleportCameraPreset,
 } from '../../components/virtual-lab/Teleportation3DWorkbench';
+import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import {
   TELEPORT_PRESETS,
   averageUncorrectedFidelity,
@@ -125,7 +126,7 @@ export default function Teleportation() {
             : 'Restart Protocol';
 
   return (
-    <div className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
       {/* Top Toolbar */}
       <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -177,6 +178,40 @@ export default function Teleportation() {
           >
             <RotateCcw size={14} />
           </button>
+          <LabClassroomBar
+            labTitle="Quantum Teleportation 3D Lab"
+            labSubtitle="3-qubit state transfer, Bell measurement, No-Cloning & No-FTL verification"
+            getShareParams={() => ({
+              preset: activePresetId,
+              theta: thetaDeg,
+              phi: phiDeg,
+              classical: sendClassical,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const th = sp.get('theta');
+              const ph = sp.get('phi');
+              const cl = sp.get('classical');
+              if (th !== null && Number.isFinite(Number(th))) setThetaDeg(Math.max(0, Math.min(180, Number(th))));
+              if (ph !== null && Number.isFinite(Number(ph))) setPhiDeg(Math.max(0, Math.min(360, Number(ph))));
+              if (cl === 'true' || cl === 'false') setSendClassical(cl === 'true');
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Alice State (θ, φ)', value: `(${thetaDeg}°, ${phiDeg}°)` },
+                { label: 'Current Step', value: step.toUpperCase() },
+                { label: 'Classical Bits Sent?', value: sendClassical ? 'Yes' : 'Blocked (No-FTL test)' },
+              ],
+              results: [
+                { label: 'Bell Outcome (m₀m₁)', value: `${outcome.m0}${outcome.m1}` },
+                { label: 'Fidelity Before Fix', value: `${(outcome.fidelityBefore * 100).toFixed(1)}%` },
+                { label: 'Fidelity After Step', value: `${(outcome.fidelityAfter * 100).toFixed(1)}%` },
+                { label: 'Avg Uncorrected Fidelity', value: `${(avgUncorrected * 100).toFixed(1)}%` },
+              ],
+            })}
+          />
         </div>
       </header>
 

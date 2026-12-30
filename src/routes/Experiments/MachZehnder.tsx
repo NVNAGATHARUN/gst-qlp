@@ -26,6 +26,7 @@ import MachZehnder3DWorkbench, {
   type MZInteractivePart,
   type MachZehnder3DHandle,
 } from '../../components/virtual-lab/MachZehnder3DWorkbench';
+import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import {
   MZ_PRESETS,
   analyzeMachZehnder,
@@ -285,7 +286,7 @@ export default function MachZehnder() {
   const theoryD1Pct = 100 - theoryD0Pct;
 
   return (
-    <div className="min-h-[calc(100vh-76px)] bg-[#060a13] text-slate-100 flex flex-col">
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#060a13] text-slate-100 flex flex-col">
       {/* ── Top Lab Toolbar ── */}
       <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -364,6 +365,45 @@ export default function MachZehnder() {
           >
             {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
           </button>
+          <LabClassroomBar
+            labTitle="Mach–Zehnder 3D Interferometer"
+            labSubtitle="Wave-particle duality, relative phase shift φ & which-way decoherence"
+            getShareParams={() => ({
+              preset: activePresetId,
+              phase: config.phaseShiftDeg,
+              sensor: config.whichWayStrength,
+              view: viewMode,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const phase = sp.get('phase');
+              const sensor = sp.get('sensor');
+              if (phase !== null || sensor !== null) {
+                setConfig((prev) => ({
+                  ...prev,
+                  ...(phase !== null && Number.isFinite(Number(phase)) ? { phaseShiftDeg: Number(phase) } : {}),
+                  ...(sensor !== null && Number.isFinite(Number(sensor)) ? { whichWayStrength: Math.max(0, Math.min(1, Number(sensor))) } : {}),
+                }));
+              }
+              const v = sp.get('view');
+              if (v === 'wave' || v === 'laser' || v === 'photon') setViewMode(v);
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Phase Shift (φ)', value: `${config.phaseShiftDeg}°` },
+                { label: 'Which-Way Sensor', value: `${Math.round(config.whichWayStrength * 100)}%` },
+                { label: 'View Mode', value: viewMode },
+              ],
+              results: [
+                { label: 'P(Detector D0)', value: `${(analysis.pD0 * 100).toFixed(1)}%` },
+                { label: 'P(Detector D1)', value: `${(analysis.pD1 * 100).toFixed(1)}%` },
+                { label: 'P(Blocked)', value: `${(analysis.pBlocked * 100).toFixed(1)}%` },
+                { label: 'P(D0 | Detected)', value: `${(analysis.pD0GivenDetected * 100).toFixed(1)}%` },
+              ],
+            })}
+          />
         </div>
       </header>
 

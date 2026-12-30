@@ -30,6 +30,7 @@ import SternGerlach3DWorkbench, {
   type PhysicsMode,
   type SternGerlach3DHandle,
 } from '../../components/virtual-lab/SternGerlach3DWorkbench';
+import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import {
   LAB_PRESETS,
   analyzeChain,
@@ -337,7 +338,7 @@ export default function SternGerlach() {
   const theoryDownPct = 100 - theoryUpPct;
 
   return (
-    <div className="min-h-[calc(100vh-76px)] bg-[#060a13] text-slate-100 flex flex-col">
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#060a13] text-slate-100 flex flex-col">
       {/* ── Top Tinkercad Toolbar ── */}
       <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -413,6 +414,37 @@ export default function SternGerlach() {
           >
             {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
           </button>
+          <LabClassroomBar
+            labTitle="Stern–Gerlach 3D Chain Workbench"
+            labSubtitle="Sequential spin-½ quantization, angle projection & Born's rule cos²(Δθ/2)"
+            getShareParams={() => ({
+              preset: activePresetId,
+              mode: physicsMode,
+              oven: ovenMode,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const m = sp.get('mode');
+              if (m === 'quantum' || m === 'classical') setPhysicsMode(m);
+              const o = sp.get('oven');
+              if (o === 'unpolarized' || o === 'up_z' || o === 'plus_x') setOvenMode(o);
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Physics Mode', value: physicsMode },
+                { label: 'Oven Source', value: ovenMode },
+                { label: 'Active Stages', value: String(stages.length) },
+              ],
+              results: [
+                { label: 'Atoms Detected', value: String(totalDetected) },
+                { label: 'Measured ↑ Fraction', value: `${expUpPct}%` },
+                { label: 'Measured ↓ Fraction', value: `${expDownPct}%` },
+                { label: 'Exact Theory ↑', value: `${theoryUpPct}%` },
+              ],
+            })}
+          />
         </div>
       </header>
 

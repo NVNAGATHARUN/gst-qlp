@@ -25,6 +25,7 @@ import BB843DWorkbench, {
   type BB84CameraPreset,
   type BB84InteractivePart,
 } from '../../components/virtual-lab/BB843DWorkbench';
+import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import {
   BB84_PRESETS,
   QBER_THRESHOLD,
@@ -221,7 +222,7 @@ export default function BB84() {
   const StatusIcon = statusConfig.Icon;
 
   return (
-    <div className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
       {/* ── Top Lab Toolbar ── */}
       <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -302,6 +303,36 @@ export default function BB84() {
           >
             {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
           </button>
+          <LabClassroomBar
+            labTitle="BB84 QKD 3D Optical Fiber Bench"
+            labSubtitle="Quantum key distribution, basis sifting & eavesdropper QBER detection"
+            getShareParams={() => ({
+              preset: activePresetId,
+              eve: config.eveInterceptRate,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const eve = sp.get('eve');
+              if (eve !== null && Number.isFinite(Number(eve))) {
+                setConfig((prev) => ({ ...prev, eveInterceptRate: Math.max(0, Math.min(1, Number(eve))) }));
+              }
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Eve Intercept Rate', value: `${Math.round(config.eveInterceptRate * 100)}%` },
+                { label: 'Security Threshold', value: `${Math.round(QBER_THRESHOLD * 100)}%` },
+              ],
+              results: [
+                { label: 'Photons Sent', value: String(stats.totalSent) },
+                { label: 'Sifted Key Bits', value: String(stats.siftedCount) },
+                { label: 'Measured QBER', value: `${(stats.measuredQber * 100).toFixed(1)}%` },
+                { label: 'Expected QBER', value: `${(stats.expectedQber * 100).toFixed(1)}%` },
+                { label: 'Channel Status', value: stats.status.toUpperCase() },
+              ],
+            })}
+          />
         </div>
       </header>
 

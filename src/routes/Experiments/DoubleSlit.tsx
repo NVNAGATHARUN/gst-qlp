@@ -26,6 +26,7 @@ import DoubleSlit3DWorkbench, {
   type DSInteractivePart,
   type DoubleSlit3DHandle,
 } from '../../components/virtual-lab/DoubleSlit3DWorkbench';
+import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import {
   DS_PRESETS,
   analyzeDoubleSlit,
@@ -315,7 +316,7 @@ export default function DoubleSlit() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
       {/* ── Top Lab Toolbar ── */}
       <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -406,6 +407,48 @@ export default function DoubleSlit() {
           >
             {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
           </button>
+          <LabClassroomBar
+            labTitle="Double-Slit 3D Quantum Wave Tank"
+            labSubtitle="Huygens wave interference, visible spectrum wavelength & which-slit observation"
+            getShareParams={() => ({
+              preset: activePresetId,
+              mode: config.mode,
+              slit: config.slitMode,
+              lambda: config.wavelengthNm,
+              det: config.detectorStrength,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const lam = sp.get('lambda');
+              const det = sp.get('det');
+              const slit = sp.get('slit');
+              if (lam !== null || det !== null || slit !== null) {
+                setConfig((prev) => ({
+                  ...prev,
+                  ...(lam !== null && Number.isFinite(Number(lam)) ? { wavelengthNm: Math.max(400, Math.min(680, Number(lam))) } : {}),
+                  ...(det !== null && Number.isFinite(Number(det)) ? { detectorStrength: Math.max(0, Math.min(1, Number(det))) } : {}),
+                  ...(slit === 'both' || slit === 'left' || slit === 'right' ? { slitMode: slit } : {}),
+                }));
+              }
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Mode', value: config.mode },
+                { label: 'Open Slits', value: config.slitMode },
+                { label: 'Wavelength (λ)', value: `${config.wavelengthNm} nm` },
+                { label: 'Slit Separation', value: `${config.slitSeparation.toFixed(2)} µm` },
+                { label: 'Which-Slit Sensor', value: `${Math.round(config.detectorStrength * 100)}%` },
+              ],
+              results: [
+                { label: 'Fringe Visibility (V)', value: `${Math.round(analysis.visibility * 100)}%` },
+                { label: 'Interfering?', value: analysis.isInterfering ? 'Yes' : 'No' },
+                { label: 'Regime', value: analysis.regimeLabel },
+                { label: 'Fringe Spacing', value: analysis.fringeSpacing.toFixed(2) },
+              ],
+            })}
+          />
         </div>
       </header>
 

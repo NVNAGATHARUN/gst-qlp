@@ -23,6 +23,7 @@ import CavityQed3DWorkbench, {
   type CavityInteractivePart,
   type CavityQed3DHandle,
 } from '../../components/virtual-lab/CavityQed3DWorkbench';
+import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import {
   CAVITY_PRESETS,
   malusTransmission,
@@ -223,7 +224,7 @@ export default function CavityQed() {
         : { text: 'Intermediate', cls: 'border-amber-400/50 text-amber-300' };
 
   return (
-    <div className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
       {/* ── Top Lab Toolbar ── */}
       <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -292,6 +293,53 @@ export default function CavityQed() {
           >
             {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
           </button>
+          <LabClassroomBar
+            labTitle="Cavity QED & Polarization 3D"
+            labSubtitle="Jaynes–Cummings Rabi oscillations, detuning Δ, leakage κ & Malus's Law"
+            getShareParams={() => ({
+              preset: activePresetId,
+              g: params.g,
+              det: params.detuning,
+              kappa: params.kappa,
+              gamma: params.gamma,
+              pol: params.photonPolDeg,
+              ana: params.analyzerDeg,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const num = (k: string) => {
+                const v = sp.get(k);
+                return v !== null && Number.isFinite(Number(v)) ? Number(v) : undefined;
+              };
+              const patch = {
+                ...(num('g') !== undefined ? { g: num('g')! } : {}),
+                ...(num('det') !== undefined ? { detuning: num('det')! } : {}),
+                ...(num('kappa') !== undefined ? { kappa: num('kappa')! } : {}),
+                ...(num('gamma') !== undefined ? { gamma: num('gamma')! } : {}),
+                ...(num('pol') !== undefined ? { photonPolDeg: num('pol')! } : {}),
+                ...(num('ana') !== undefined ? { analyzerDeg: num('ana')! } : {}),
+              };
+              if (Object.keys(patch).length > 0) setParams((prev) => ({ ...prev, ...patch }));
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Coupling (g)', value: params.g.toFixed(2) },
+                { label: 'Detuning (Δ)', value: params.detuning.toFixed(2) },
+                { label: 'Mirror Leakage (κ)', value: params.kappa.toFixed(2) },
+                { label: 'Atom Decay (γ)', value: params.gamma.toFixed(2) },
+                { label: 'Polarizer (θp / θa)', value: `${params.photonPolDeg}° / ${params.analyzerDeg}°` },
+              ],
+              results: [
+                { label: 'Regime', value: metrics.regime.toUpperCase() },
+                { label: 'Effective Rabi (Ω)', value: metrics.rabiFreq.toFixed(2) },
+                { label: 'Max Swap Fraction', value: `${Math.round(metrics.maxTransfer * 100)}%` },
+                { label: 'Cooperativity (C)', value: metrics.cooperativity > 999 ? '999+' : metrics.cooperativity.toFixed(2) },
+                { label: 'Malus Transmission', value: `${Math.round(metrics.malusTransmission * 100)}%` },
+              ],
+            })}
+          />
         </div>
       </header>
 

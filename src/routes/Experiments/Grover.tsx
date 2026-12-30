@@ -21,6 +21,7 @@ import Grover3DWorkbench, {
   type Grover3DHandle,
   type GroverCameraPreset,
 } from '../../components/virtual-lab/Grover3DWorkbench';
+import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import {
   GROVER_PRESETS,
   bitstring,
@@ -267,7 +268,7 @@ export default function Grover() {
         : '2. Diffusion Wave';
 
   return (
-    <div className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
       {/* ── Top Lab Toolbar ── */}
       <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -346,6 +347,40 @@ export default function Grover() {
           >
             <RotateCcw size={14} />
           </button>
+          <LabClassroomBar
+            labTitle="Grover's Search 3D Arena"
+            labSubtitle="Amplitude amplification, negative phase flips, mean inversion & over-rotation"
+            getShareParams={() => ({
+              preset: activePresetId,
+              n: numQubits,
+              target: targetIndex,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const n = Number(sp.get('n'));
+              if (n === 2 || n === 3 || n === 4) {
+                setNumQubits(n);
+                const t = Number(sp.get('target'));
+                if (Number.isInteger(t) && t >= 0 && t < (1 << n)) setTargetIndex(t);
+              }
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Search Space (N = 2ⁿ)', value: `${numQubits} qubits (${N} states)` },
+                { label: 'Marked Target |ω⟩', value: `|${bitstring(targetIndex, numQubits)}⟩` },
+                { label: 'Current Iteration (k)', value: String(snapshot.iteration) },
+              ],
+              results: [
+                { label: 'Target Probability', value: `${(snapshot.targetProb * 100).toFixed(1)}%` },
+                { label: 'Optimal Rounds (k*)', value: String(kOpt) },
+                { label: 'Avg Classical Checks', value: avgClassical.toFixed(1) },
+                { label: 'State Mean (μ)', value: snapshot.mean.toFixed(3) },
+                { label: 'Shots Found |ω⟩', value: `${shotsHit} / ${shotsTotal}` },
+              ],
+            })}
+          />
         </div>
       </header>
 

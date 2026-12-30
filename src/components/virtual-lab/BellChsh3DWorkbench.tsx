@@ -282,7 +282,7 @@ const BellChsh3DWorkbench = forwardRef<BellChsh3DHandle, BellChsh3DWorkbenchProp
       camera.position.copy(CAMERA_TARGETS.iso.pos);
       cameraRef.current = camera;
 
-      const renderer = new THREE.WebGLRenderer({ antialias: !lowGraphics, powerPreference: 'high-performance' });
+      const renderer = new THREE.WebGLRenderer({ antialias: !lowGraphics, powerPreference: 'high-performance', preserveDrawingBuffer: true });
       renderer.setPixelRatio(lowGraphics ? 1 : Math.min(window.devicePixelRatio, 2));
       renderer.setSize(width, height);
       renderer.shadowMap.enabled = !lowGraphics;

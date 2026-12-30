@@ -450,6 +450,7 @@ const MachZehnder3DWorkbench = forwardRef<MachZehnder3DHandle, MachZehnder3DWork
       const renderer = new THREE.WebGLRenderer({
         antialias: !lowGraphics,
         powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
       });
       renderer.setPixelRatio(lowGraphics ? 1 : Math.min(window.devicePixelRatio, 2));
       renderer.setSize(width, height);

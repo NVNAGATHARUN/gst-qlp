@@ -281,3 +281,33 @@
   display: flex;
   flex-direction: column;
 }
+
+/* Classroom Projector Mode — shared across all 8 3D virtual quantum labs */
+[data-lab-root="true"][data-projector="true"] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 120 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  margin: 0 !important;
+}
+
+[data-lab-root="true"][data-projector="true"] > div {
+  grid-template-columns: 1fr !important;
+  height: calc(100vh - 58px) !important;
+  padding: 8px !important;
+}
+
+[data-lab-root="true"][data-projector="true"] > div > aside {
+  display: none !important;
+}
+
+[data-lab-root="true"][data-projector="true"] > div > main {
+  height: 100% !important;
+}
+
+[data-lab-root="true"][data-projector="true"] > div > main section {
+  font-size: 1.05rem !important;
+}
+
