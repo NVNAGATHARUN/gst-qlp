@@ -103,6 +103,17 @@ export const LAB_RESOURCES: WorkspaceResource[] = [
     art: 2,
   },
   {
+    title: "Double-Slit 3D wave tank",
+    description:
+      "Watch live GPU ripples and single electrons paint interference stripes.",
+    question: "Why do two open slits create dark bands?",
+    takeaway: "Compare bullets, waves, and observer-collapsed particles.",
+    to: "/experiments/double-slit",
+    category: "Physics",
+    level: "Beginner",
+    art: 1,
+  },
+  {
     title: "Cavity QED",
     description:
       "Investigate how light and matter interact inside a quantum cavity.",

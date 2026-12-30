@@ -25,6 +25,16 @@ const experiments = [
     concepts: ['Wave Interference', 'Phase Flip (Z Gate)', 'Observer Effect']
   },
   {
+    id: 'double-slit',
+    title: 'Double-Slit 3D',
+    icon: '✨',
+    tag: '3D Wave Tank · Duality',
+    desc: 'Compare bullets, live GPU ripple waves, and single electrons building interference stripes dot-by-dot. Move the slit jaws, shift wavelength color, and click the sensor to collapse the pattern.',
+    difficulty: 'Beginner',
+    color: 'purple',
+    concepts: ['Wave–Particle Duality', 'Diffraction', 'Which-Slit Collapse']
+  },
+  {
     id: 'cavity-qed',
     title: 'Cavity QED',
     icon: '💎',
