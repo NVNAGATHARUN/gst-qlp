@@ -125,14 +125,14 @@ export const LAB_RESOURCES: WorkspaceResource[] = [
     art: 3,
   },
   {
-    title: "Cavity QED",
+    title: "Cavity QED & Polarization 3D",
     description:
-      "Investigate how light and matter interact inside a quantum cavity.",
-    question: "How do light and matter exchange energy?",
-    takeaway: "Inspect the dynamics of a cavity model.",
+      "Trap a two-level atom between concave mirrors, tune detuning Δ, watch vacuum Rabi swaps, and filter escaping photons with a rotatable polarizer.",
+    question: "How do light and matter swap energy—and pass a polarizer?",
+    takeaway: "Observe strong vs. weak coupling and verify Malus’s Law live.",
     to: "/experiments/cavity-qed",
     category: "Physics",
-    level: "Advanced",
+    level: "Intermediate",
     art: 3,
   },
 ];

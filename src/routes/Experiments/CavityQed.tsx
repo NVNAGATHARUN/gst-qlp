@@ -1,479 +1,683 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { Card, Badge } from '../../components/UI';
-import LabShell, { TourStep } from '../../components/LabShell';
-import { useSound, soundPhotonPop, soundRabiPeak, startCavityHum, updateCavityHum, stopCavityHum } from '../../hooks/useSound';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Activity,
+  ArrowLeft,
+  Atom,
+  BookOpen,
+  CheckCircle2,
+  Code2,
+  Flame,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  SunMedium,
+  Volume2,
+  VolumeX,
+  XCircle,
+} from 'lucide-react';
+import CavityQed3DWorkbench, {
+  type CavityCameraPreset,
+  type CavityInteractivePart,
+  type CavityQed3DHandle,
+} from '../../components/virtual-lab/CavityQed3DWorkbench';
+import {
+  CAVITY_PRESETS,
+  malusTransmission,
+  polarizationLabel,
+  type CavityMetrics,
+  type CavityParams,
+} from '../../lib/labs/cavityQedEngine';
+import { startCavityHum, updateCavityHum, stopCavityHum } from '../../hooks/useSound';
 
-const W = 900, H = 320;
+type RightTab = 'rabi' | 'malus' | 'learn' | 'link';
+type TracePoint = { t: number; pe: number; pg: number; lost: number };
 
-const TOUR_STEPS: TourStep[] = [
-    { id: 'intro', title: 'Cavity QED Ecosystem', body: 'Step into the realm where light and matter are deeply entangled. A single atom meets a single photon in a perfectly reflective resonator.', duration: 6000 },
-    { id: 'coupling', title: 'The g-Factor', body: 'The coupling "g" defines how fast the atom and photon swap energy. In the "Strong Coupling" regime, this swap is faster than any leakage.', duration: 5000 },
-    { id: 'energy', title: 'Energy Levels', body: 'Notice the Energy Level diagram. The system oscillates between |e,0⟩ (atom excited) and |g,1⟩ (photon in cavity).', duration: 6000 },
-    { id: 'leakage', title: 'Decoherence & Leakage', body: 'Real-world cavities aren\'t perfect. Increase κ (kappa) to see photons escape, or γ (gamma) to see the atom drop state without making a photon.', duration: 0 },
-];
-
-// Component for the Energy Level Diagram
-const EnergyLevelDiagram = ({ Pe, Pg, g }: { Pe: number, Pg: number, g: number }) => {
-    return (
-        <div className="flex flex-col gap-4 h-full justify-center">
-            <div className="text-[9px] font-orbitron text-text-muted uppercase mb-4 text-center">Energy Manifold</div>
-            <div className="relative h-[180px] w-full bg-white/5 rounded-xl border border-white/10 p-12 flex flex-col justify-between overflow-hidden">
-                {/* Visualizing the splitting */}
-                <div className="absolute inset-0 pointer-events-none opacity-20">
-                    <div className="absolute top-1/2 left-0 right-0 h-[1px] bg-white/20 border-t border-dashed" />
-                </div>
-
-                {/* Upper state |e,0> */}
-                <div className="flex flex-col gap-2 relative z-10 transition-all duration-300" style={{ transform: `translateY(${-g * 10}px)` }}>
-                    <div className="flex justify-between items-end">
-                        <span className="text-[8px] font-mono text-amber-400">|e, 0⟩</span>
-                        <div className="w-16 h-2 bg-amber-400/20 rounded-full overflow-hidden">
-                            <div className="h-full bg-amber-400 transition-all duration-75" style={{ width: `${Pe * 100}%` }} />
-                        </div>
-                    </div>
-                    <div className="h-[2px] w-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
-                </div>
-
-                {/* Lower state |g,1> */}
-                <div className="flex flex-col gap-2 relative z-10 transition-all duration-300" style={{ transform: `translateY(${g * 10}px)` }}>
-                    <div className="h-[2px] w-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.6)]" />
-                    <div className="flex justify-between items-start">
-                        <span className="text-[8px] font-mono text-cyan-400">|g, 1⟩</span>
-                        <div className="w-16 h-2 bg-cyan-400/20 rounded-full overflow-hidden">
-                            <div className="h-full bg-cyan-400 transition-all duration-75" style={{ width: `${Pg * 100}%` }} />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Oscillating transition line */}
-                <svg className="absolute inset-0 w-full h-full pointer-events-none">
-                    <line
-                        x1="50%" y1={90 - g * 10}
-                        x2="50%" y2={90 + g * 10}
-                        stroke="rgba(167,139,250,0.4)"
-                        strokeWidth="1.5"
-                        strokeDasharray="4 2"
-                    />
-                    <circle cx="50%" cy={90 + (Pg - Pe) * g * 10} r="3" fill="#a78bfa">
-                        <animate attributeName="r" values="3;5;3" dur="1s" repeatCount="indefinite" />
-                    </circle>
-                </svg>
-            </div>
-            <div className="text-[8px] text-text-muted text-center px-2">Jaynes-Cummings Splitting: 2g</div>
-        </div>
-    );
+const INITIAL_METRICS: CavityMetrics = {
+  pExcited: 1,
+  pPhoton: 0,
+  pLost: 0,
+  rabiFreq: 2.8,
+  maxTransfer: 1,
+  cooperativity: 392,
+  regime: 'strong',
+  malusTransmission: 1,
 };
 
-export default function CavityQed() {
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const rafRef = useRef<number>();
-    const stateRef = useRef({ Pe: 1.0, Pg: 0.0, t: 0.0 });
-    const animRef = useRef({ paused: false });
-    const lastRabiPeakRef = useRef(0);
-    const particleRef = useRef<{ x: number, y: number, vx: number, vy: number, life: number, color: string }[]>([]);
+function RabiOscilloscope({ history }: { history: TracePoint[] }) {
+  const W = 280;
+  const H = 136;
+  const PL = 26;
+  const PR = 10;
+  const PT = 10;
+  const PB = 20;
+  const iw = W - PL - PR;
+  const ih = H - PT - PB;
 
-    const [soundEnabled, setSoundEnabled] = useState(true);
-    const { play } = useSound(soundEnabled);
-    const [params, setParams] = useState({ g: 1.0, gamma: 0.05, kappa: 0.05, speed: 1.0 });
-    const [paused, setPaused] = useState(false);
-    const [chartData, setChartData] = useState<{ t: number; Pe: number; Pg: number }[]>([]);
-    const [regime, setRegime] = useState<'strong' | 'weak'>('strong');
-
-    useEffect(() => {
-        setRegime(params.g > (params.gamma + params.kappa) * 1.5 ? 'strong' : 'weak');
-    }, [params]);
-
-    // Sound: cavity hum driven by Rabi freq
-    useEffect(() => {
-        if (!soundEnabled) { stopCavityHum(); return; }
-        startCavityHum(110 * params.g);
-        return () => stopCavityHum();
-    }, [soundEnabled, params.g]);
-
-    useEffect(() => {
-        if (soundEnabled) updateCavityHum(110 * params.g, stateRef.current.Pe);
-    }, [params.g, soundEnabled]);
-
-    const createLeakageParticle = (x: number, y: number, color: string) => {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = 1 + Math.random() * 2;
-        particleRef.current.push({
-            x, y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            life: 1.0,
-            color
-        });
-    };
-
-    const draw = useCallback(() => {
-        const canvas = canvasRef.current; if (!canvas) return;
-        const ctx = canvas.getContext('2d'); if (!ctx) return;
-
-        // Physics step
-        if (!animRef.current.paused) {
-            const dt = 0.015 * params.speed;
-            const { Pe, Pg, t } = stateRef.current;
-
-            // Jaynes-Cummings dynamics (Simplified Master Eq)
-            const gEff = params.g;
-            const dPe = -gEff * 2 * Math.sqrt(Pe * Pg + 1e-6) * Math.sin(gEff * t * 2) - params.gamma * Pe;
-            const dPg = gEff * 2 * Math.sqrt(Pe * Pg + 1e-6) * Math.sin(gEff * t * 2) - params.kappa * Pg;
-
-            let newPe = Math.max(0, Math.min(1, Pe + dPe * dt));
-            let newPg = Math.max(0, Math.min(1, Pg + dPg * dt));
-
-            // Normalize slightly to prevent drift, but allow decay to reduce total population
-            const total = newPe + newPg;
-            if (total > 1.0) { newPe /= total; newPg /= total; }
-
-            stateRef.current = { Pe: newPe, Pg: newPg, t: t + dt };
-
-            // Emission of leakage particles
-            if (Math.random() < params.gamma * 0.5) createLeakageParticle(W / 2, H / 2, '#fbbf24');
-            if (Math.random() < params.kappa * 0.5) {
-                const mirrorX = Math.random() > 0.5 ? W * 0.15 : W * 0.85;
-                createLeakageParticle(mirrorX, H / 2 + (Math.random() - 0.5) * 100, '#22d3ee');
-            }
-
-            // Rabi peak sound + photon pop
-            if (newPg > 0.92 && lastRabiPeakRef.current < t - 2) {
-                play(() => soundRabiPeak(220 * params.g));
-                lastRabiPeakRef.current = stateRef.current.t;
-            }
-            if (newPe > 0.92 && lastRabiPeakRef.current < t - 2) {
-                play(soundPhotonPop);
-                lastRabiPeakRef.current = stateRef.current.t;
-            }
-
-            setChartData(prev => {
-                const next = [...prev.slice(-120), { t: parseFloat(t.toFixed(2)), Pe: parseFloat(newPe.toFixed(3)), Pg: parseFloat(newPg.toFixed(3)) }];
-                return next;
-            });
-            if (soundEnabled) updateCavityHum(110 * params.g, newPe);
-        }
-
-        const { Pe, Pg, t } = stateRef.current;
-
-        // Background with subtle vacuum noise
-        ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, W, H);
-
-        // Grid lines with depth
-        ctx.strokeStyle = 'rgba(255,255,255,0.015)'; ctx.lineWidth = 1;
-        for (let x = 0; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-        for (let y = 0; y < H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-
-        const cavityX = W * 0.15, cavityW = W * 0.7, cy = H / 2;
-        const endX = cavityX + cavityW;
-
-        // ── Drawing Cavity Environment ────────────────────────────────────────
-
-        // Mirror glow rings (Stronger with photon population)
-        for (let side of [cavityX, endX]) {
-            const gr = ctx.createRadialGradient(side, cy, 0, side, cy, 140);
-            gr.addColorStop(0, `rgba(99,102,241,${0.02 + Pg * 0.08})`);
-            gr.addColorStop(1, 'transparent');
-            ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(side, cy, 140, 0, Math.PI * 2); ctx.fill();
-        }
-
-        // Mirrors — Pseudo 3D effect
-        const drawMirror = (x: number, isRight: boolean) => {
-            const width = 24;
-            const curve = 15;
-
-            // Mirror back
-            ctx.fillStyle = '#111122';
-            ctx.beginPath();
-            if (!isRight) {
-                ctx.moveTo(x, 30); ctx.quadraticCurveTo(x + curve, cy, x, H - 30);
-                ctx.lineTo(x - 5, H - 30); ctx.lineTo(x - 5, 30);
-            } else {
-                ctx.moveTo(x, 30); ctx.quadraticCurveTo(x - curve, cy, x, H - 30);
-                ctx.lineTo(x + 5, H - 30); ctx.lineTo(x + 5, 30);
-            }
-            ctx.fill();
-
-            // Refractive surface
-            const mg = ctx.createLinearGradient(x - (isRight ? 20 : 0), 0, x + (isRight ? 0 : 20), 0);
-            mg.addColorStop(0, 'rgba(99,102,241,0.1)');
-            mg.addColorStop(0.5, 'rgba(255,255,255,0.4)');
-            mg.addColorStop(1, 'rgba(99,102,241,0.1)');
-            ctx.strokeStyle = mg; ctx.lineWidth = 3;
-            ctx.beginPath();
-            if (!isRight) {
-                ctx.moveTo(x, 30); ctx.quadraticCurveTo(x + curve, cy, x, H - 30);
-            } else {
-                ctx.moveTo(x, 30); ctx.quadraticCurveTo(x - curve, cy, x, H - 30);
-            }
-            ctx.stroke();
-
-            // Mirror label
-            ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.font = '7px Orbitron'; ctx.textAlign = 'center';
-            ctx.fillText(isRight ? 'OUTPUT COUPLER' : 'HIGH-Q MIRROR', x + (isRight ? 40 : -40), cy - 130);
-        };
-        drawMirror(cavityX, false);
-        drawMirror(endX, true);
-
-        // ── Standing Wave / Field Intensity ───────────────────────────────────
-        const modes = 3;
-        const waveIntensity = Pg;
-        if (waveIntensity > 0.01) {
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            for (let i = 0; i < modes; i++) {
-                const phase = t * params.g * 2 + i * (Math.PI / 2);
-                const alpha = (0.1 + waveIntensity * 0.4) / modes;
-                ctx.strokeStyle = `rgba(34,211,238,${alpha})`;
-                ctx.lineWidth = 2 + Math.sin(phase) * 1;
-                ctx.beginPath();
-                for (let xi = 0; xi <= cavityW; xi += 5) {
-                    const nx = cavityX + xi;
-                    const envelope = Math.sin((xi / cavityW) * Math.PI);
-                    const wave = Math.sin((xi / cavityW) * Math.PI * 6) * 40 * envelope * Math.sin(phase);
-                    xi === 0 ? ctx.moveTo(nx, cy + wave) : ctx.lineTo(nx, cy + wave);
-                }
-                ctx.stroke();
-            }
-            ctx.restore();
-        }
-
-        // ── Atom ──────────────────────────────────────────────────────────────
-        const atomX = W / 2, atomR = 20 + Pe * 10;
-
-        // Nucleus / Potential well
-        const nclGrd = ctx.createRadialGradient(atomX, cy, 0, atomX, cy, atomR);
-        nclGrd.addColorStop(0, Pe > 0.5 ? '#fbbf24' : '#d97706');
-        nclGrd.addColorStop(1, 'transparent');
-        ctx.fillStyle = nclGrd;
-        ctx.beginPath(); ctx.arc(atomX, cy, atomR, 0, Math.PI * 2); ctx.fill();
-
-        // Excited state halo
-        if (Pe > 0.1) {
-            ctx.shadowBlur = 15 * Pe; ctx.shadowColor = '#fbbf24';
-            ctx.strokeStyle = `rgba(251,191,36,${Pe * 0.5})`; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(atomX, cy, atomR + 5, 0, Math.PI * 2); ctx.stroke();
-            ctx.shadowBlur = 0;
-        }
-
-        // Orbital electron (Smooth interpolation between ground and excited states)
-        const orbRadius = 30 + Pe * 20;
-        const eAngle = t * (4 + Pe * 6);
-        const ex = atomX + Math.cos(eAngle) * orbRadius;
-        const ey = cy + Math.sin(eAngle) * orbRadius * 0.5;
-
-        ctx.strokeStyle = `rgba(251,191,36,${0.1 + Pe * 0.3})`; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.ellipse(atomX, cy, orbRadius, orbRadius * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
-
-        const eGrd = ctx.createRadialGradient(ex, ey, 0, ex, ey, 6);
-        eGrd.addColorStop(0, '#fff'); eGrd.addColorStop(1, 'transparent');
-        ctx.fillStyle = eGrd; ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI * 2); ctx.fill();
-
-        // Atom labels
-        ctx.fillStyle = Pe > 0.5 ? '#fbbf24' : '#94a3b8'; ctx.font = 'bold 10px Orbitron'; ctx.textAlign = 'center';
-        ctx.fillText(Pe > 0.8 ? 'EXCITED' : Pe < 0.2 ? 'GROUND' : 'SUPERPOSITION', atomX, cy - 80);
-
-        // ── Leakage Particles ─────────────────────────────────────────────────
-        particleRef.current.forEach((p, idx) => {
-            p.x += p.vx; p.y += p.vy; p.life -= 0.02;
-            ctx.fillStyle = p.color; ctx.globalAlpha = p.life;
-            ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI * 2); ctx.fill();
-            ctx.globalAlpha = 1.0;
-        });
-        particleRef.current = particleRef.current.filter(p => p.life > 0);
-
-        // UI Metadata
-        ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.font = '8px Orbitron'; ctx.textAlign = 'left';
-        ctx.fillText(`JAYNES-CUMMINGS SIMULATION | SPEED=${params.speed.toFixed(1)}x`, 20, H - 20);
-
-        rafRef.current = requestAnimationFrame(draw);
-    }, [params, play, soundEnabled]);
-
-    useEffect(() => {
-        animRef.current.paused = paused;
-    }, [paused]);
-
-    useEffect(() => {
-        rafRef.current = requestAnimationFrame(draw);
-        return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); stopCavityHum(); };
-    }, [draw]);
-
-    const reset = () => {
-        stateRef.current = { Pe: 1.0, Pg: 0.0, t: 0.0 }; setChartData([]); lastRabiPeakRef.current = 0; particleRef.current = [];
-    };
-
-    const { Pe, Pg } = stateRef.current;
-
+  if (history.length < 2) {
     return (
-        <LabShell tourSteps={TOUR_STEPS} labName="Cavity QED Lab" soundEnabled={soundEnabled} setSoundEnabled={setSoundEnabled}>
-            <div className="min-h-screen bg-background-dark text-text-primary py-32 px-24">
-                <div className="max-w-[1200px] mx-auto flex flex-col gap-24">
-
-                    {/* Top Status Bar */}
-                    <div className="flex flex-wrap items-start justify-between gap-16">
-                        <div className="flex flex-col">
-                            <div className="flex items-center gap-10 mb-4">
-                                <span className="p-8 rounded-lg bg-cyan-500/10 text-cyan-400 text-sm">⚛️</span>
-                                <span className="text-[10px] font-orbitron text-text-muted tracking-[4px] uppercase">Quantum Electrodynamics</span>
-                            </div>
-                            <h1 className="text-4xl font-black font-orbitron tracking-tighter bg-gradient-to-r from-cyan-400 to-indigo-500 bg-clip-text text-transparent italic">
-                                CAVITY QED LAB
-                            </h1>
-                            <p className="text-text-secondary text-xs mt-4 max-w-sm uppercase tracking-widest font-bold opacity-60">
-                                Real-time Jaynes-Cummings Dynamics
-                            </p>
-                        </div>
-
-                        <div className="flex items-center gap-8">
-                            {[
-                                { label: 'Atom Excitation', val: Pe, color: '#fbbf24', icon: '⚡' },
-                                { label: 'Cavity Photons', val: Pg, color: '#22d3ee', icon: '💎' },
-                            ].map(({ label, val, color, icon }) => (
-                                <div key={label} className="bg-white/5 border border-white/10 p-12 rounded-2xl flex items-center gap-12 min-w-[160px]">
-                                    <span className="text-lg">{icon}</span>
-                                    <div className="flex flex-col">
-                                        <span className="text-[8px] font-orbitron text-text-muted uppercase">{label}</span>
-                                        <span className="text-xl font-mono font-black tabular-nums" style={{ color }}>{(val * 100).toFixed(1)}%</span>
-                                    </div>
-                                </div>
-                            ))}
-                            <div className={`p-16 rounded-2xl border transition-all duration-500 flex flex-col items-center justify-center min-w-[120px] ${regime === 'strong' ? 'bg-cyan-500/10 border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.1)]' : 'bg-amber-500/10 border-amber-500/30'}`}>
-                                <span className="text-[8px] font-orbitron font-bold text-text-muted uppercase mb-2">Coupling</span>
-                                <span className="text-xs font-black font-orbitron tracking-widest text-white">{regime === 'strong' ? 'STRONG ⚡' : 'WEAK 〰'}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Main Workspace */}
-                    <div className="grid grid-cols-1 xl:grid-cols-[1fr_260px] gap-20">
-                        <div className="flex flex-col gap-20">
-                            {/* Canvas Section */}
-                            <div className="relative group rounded-3xl overflow-hidden border border-white/10 bg-[#05070a] shadow-2xl">
-                                <div className="absolute top-16 left-16 z-10 flex gap-12 pointer-events-none">
-                                    <Badge color="cyan">QUANTUM VACUUM</Badge>
-                                    <Badge color="purple">Q = 10⁶</Badge>
-                                </div>
-                                <canvas ref={canvasRef} width={W} height={H} className="w-full h-auto block" />
-                                <div className="absolute inset-0 border border-white/5 pointer-events-none rounded-3xl" />
-                            </div>
-
-                            {/* Chart Section */}
-                            <Card className="p-20 bg-black/40 border-white/10">
-                                <div className="flex items-center justify-between mb-16">
-                                    <div className="text-[9px] font-orbitron text-text-muted font-bold tracking-widest uppercase flex items-center gap-8">
-                                        <div className="w-8 h-8 rounded-full bg-cyan-500 animate-pulse" /> Rabi Flopping Signature
-                                    </div>
-                                    <div className="flex gap-12 text-[8px] font-orbitron uppercase">
-                                        <span className="text-amber-400">● Prob(Excited)</span>
-                                        <span className="text-cyan-400">● Prob(Photon)</span>
-                                    </div>
-                                </div>
-                                <div className="h-[180px]">
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <LineChart data={chartData}>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                                            <XAxis dataKey="t" hide />
-                                            <YAxis domain={[0, 1]} tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 8, fontFamily: 'Orbitron' }} axisLine={false} tickLine={false} />
-                                            <Tooltip
-                                                contentStyle={{ background: '#0a0c10', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', padding: '8px' }}
-                                                itemStyle={{ fontSize: '10px', fontFamily: 'monospace' }}
-                                            />
-                                            <Line type="step" dataKey="Pe" stroke="#fbbf24" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-                                            <Line type="step" dataKey="Pg" stroke="#22d3ee" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-                                        </LineChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            </Card>
-                        </div>
-
-                        {/* Sidebar: Diagnostics & Energy Levels */}
-                        <div className="flex flex-col gap-20">
-                            <Card className="p-20 bg-black/40 border-white/10 flex-1">
-                                <EnergyLevelDiagram Pe={Pe} Pg={Pg} g={params.g} />
-
-                                <div className="mt-24 space-y-12">
-                                    <div className="p-12 rounded-xl bg-white/5 border border-white/10">
-                                        <div className="text-[8px] font-orbitron text-cyan-400 uppercase mb-4">Strong Coupling Condition</div>
-                                        <div className="text-[10px] font-mono text-text-secondary leading-tight">
-                                            g ≫ (γ, κ)
-                                            <br />
-                                            <span className={regime === 'strong' ? 'text-green-400' : 'text-red-400'}>
-                                                {regime === 'strong' ? '✓ MET' : '✗ NOT MET'}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <div className="p-12 rounded-xl bg-indigo-500/5 border border-indigo-500/20">
-                                        <div className="text-[8px] font-orbitron text-indigo-400 uppercase mb-4">Hamiltonian</div>
-                                        <div className="text-[9px] font-mono text-text-secondary italic">
-                                            H = g(σ₊a + σ₋a†)
-                                        </div>
-                                    </div>
-                                </div>
-                            </Card>
-
-                            <div className="grid grid-cols-2 gap-8">
-                                <button onClick={() => setPaused(!paused)} className={`p-12 rounded-xl font-orbitron text-[10px] font-bold uppercase transition-all border ${paused ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-400' : 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'}`}>
-                                    {paused ? '▶ Resume' : '⏸ Pause'}
-                                </button>
-                                <button onClick={reset} className="p-12 rounded-xl bg-white/5 border border-white/10 text-white font-orbitron text-[10px] font-bold uppercase hover:bg-white/10 transition-all">
-                                    ↺ Reset
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Controls Footer */}
-                    <Card className="p-24 bg-black/60 border-white/10">
-                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-24">
-                            {[
-                                { label: 'Coupling Strength (g)', key: 'g', min: 0.1, max: 5.0, step: 0.1, color: '#a78bfa', desc: 'Swap speed' },
-                                { label: 'Atomic Decay (γ)', key: 'gamma', min: 0, max: 1.0, step: 0.01, color: '#fbbf24', desc: 'Spontaneous loss' },
-                                { label: 'Photon Leakage (κ)', key: 'kappa', min: 0, max: 1.0, step: 0.01, color: '#22d3ee', desc: 'Mirror loss' },
-                                { label: 'Time Dilation', key: 'speed', min: 0.1, max: 4.0, step: 0.1, color: '#ef4444', desc: 'Sim speed' },
-                            ].map(({ label, key, min, max, step, color, desc }) => (
-                                <div key={key} className="flex flex-col gap-10">
-                                    <div className="flex justify-between items-end">
-                                        <div className="flex flex-col">
-                                            <span className="text-[9px] font-orbitron text-text-muted uppercase font-bold tracking-widest">{label}</span>
-                                            <span className="text-[8px] text-text-muted italic opacity-50">{desc}</span>
-                                        </div>
-                                        <span className="text-sm font-mono font-bold" style={{ color }}>{params[key as keyof typeof params].toFixed(2)}</span>
-                                    </div>
-                                    <input
-                                        type="range" min={min} max={max} step={step}
-                                        value={params[key as keyof typeof params]}
-                                        onChange={e => setParams(p => ({ ...p, [key]: +e.target.value }))}
-                                        className="w-full h-2 bg-white/5 rounded-full appearance-none cursor-pointer border border-white/10"
-                                        style={{ accentColor: color }}
-                                    />
-                                </div>
-                            ))}
-                        </div>
-
-                        <div className="w-full h-[1px] bg-white/5 my-20" />
-
-                        <div className="flex flex-wrap items-center gap-12">
-                            <span className="text-[9px] font-orbitron text-text-muted uppercase mr-8">Presets:</span>
-                            {[
-                                { label: 'Coherent Swap', p: { g: 3.0, gamma: 0.01, kappa: 0.01, speed: 1.0 } },
-                                { label: 'Purcell Regime', p: { g: 0.5, gamma: 0.02, kappa: 1.0, speed: 1.0 } },
-                                { label: 'Decoherence Noise', p: { g: 1.5, gamma: 0.5, kappa: 0.5, speed: 1.0 } },
-                                { label: 'Quantum Zeno', p: { g: 0.2, gamma: 0.9, kappa: 0.1, speed: 2.0 } },
-                            ].map(preset => (
-                                <button
-                                    key={preset.label}
-                                    onClick={() => { setParams(preset.p); reset(); }}
-                                    className="px-16 py-8 rounded-lg text-[9px] font-orbitron text-text-muted border border-white/5 bg-white/2 hover:border-cyan-500/50 hover:text-cyan-400 transition-all uppercase tracking-widest"
-                                >
-                                    {preset.label}
-                                </button>
-                            ))}
-                        </div>
-                    </Card>
-                </div>
-            </div>
-        </LabShell>
+      <div className="h-[136px] flex items-center justify-center text-[11px] text-slate-500">
+        Collecting live Rabi trace…
+      </div>
     );
+  }
+
+  const tMin = history[0].t;
+  const tMax = Math.max(tMin + 0.5, history[history.length - 1].t);
+  const toX = (t: number) => PL + ((t - tMin) / (tMax - tMin)) * iw;
+  const toY = (v: number) => PT + (1 - Math.max(0, Math.min(1, v))) * ih;
+
+  const pePath = history.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.t).toFixed(1)} ${toY(p.pe).toFixed(1)}`).join(' ');
+  const pgPath = history.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.t).toFixed(1)} ${toY(p.pg).toFixed(1)}`).join(' ');
+  const lostPath = history.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.t).toFixed(1)} ${toY(p.lost).toFixed(1)}`).join(' ');
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block select-none" aria-label="Live Rabi oscillations">
+      {[0, 0.5, 1].map((v) => (
+        <g key={v}>
+          <line x1={PL} y1={toY(v)} x2={W - PR} y2={toY(v)} stroke="rgba(148,163,184,0.14)" strokeDasharray={v === 0.5 ? '3 3' : undefined} />
+          <text x={PL - 4} y={toY(v) + 3} fill="#94a3b8" fontSize="7.5" textAnchor="end" fontFamily="monospace">
+            {Math.round(v * 100)}
+          </text>
+        </g>
+      ))}
+      <path d={lostPath} fill="none" stroke="#64748b" strokeWidth="1.4" strokeDasharray="3 2" />
+      <path d={pePath} fill="none" stroke="#fbbf24" strokeWidth="2.1" strokeLinecap="round" />
+      <path d={pgPath} fill="none" stroke="#22d3ee" strokeWidth="2.1" strokeLinecap="round" />
+      <text x={W - PR} y={H - 5} fill="#94a3b8" fontSize="7.5" textAnchor="end" fontFamily="monospace">
+        time t →
+      </text>
+    </svg>
+  );
+}
+
+function MalusChart({ photonPolDeg, analyzerDeg }: { photonPolDeg: number; analyzerDeg: number }) {
+  const W = 280;
+  const H = 132;
+  const PL = 26;
+  const PR = 10;
+  const PT = 12;
+  const PB = 20;
+  const iw = W - PL - PR;
+  const ih = H - PT - PB;
+  const toX = (deg: number) => PL + (deg / 180) * iw;
+  const toY = (t: number) => PT + (1 - t) * ih;
+
+  const pts: string[] = [];
+  for (let d = 0; d <= 180; d += 5) {
+    pts.push(`${d === 0 ? 'M' : 'L'} ${toX(d).toFixed(1)} ${toY(malusTransmission(photonPolDeg, d)).toFixed(1)}`);
+  }
+  const activeT = malusTransmission(photonPolDeg, analyzerDeg);
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block select-none" aria-label="Malus Law transmission curve">
+      {[0, 0.5, 1].map((v) => (
+        <g key={v}>
+          <line x1={PL} y1={toY(v)} x2={W - PR} y2={toY(v)} stroke="rgba(148,163,184,0.14)" strokeDasharray={v === 0.5 ? '3 3' : undefined} />
+          <text x={PL - 4} y={toY(v) + 3} fill="#94a3b8" fontSize="7.5" textAnchor="end" fontFamily="monospace">
+            {Math.round(v * 100)}
+          </text>
+        </g>
+      ))}
+      {[0, 45, 90, 135, 180].map((d) => (
+        <text key={d} x={toX(d)} y={H - 5} fill="#94a3b8" fontSize="7.5" textAnchor="middle" fontFamily="monospace">
+          {d}°
+        </text>
+      ))}
+      <path d={pts.join(' ')} fill="none" stroke="#22d3ee" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1={toX(analyzerDeg)} y1={PT} x2={toX(analyzerDeg)} y2={H - PB} stroke="#fbbf24" strokeWidth="1.2" strokeDasharray="3 2" />
+      <circle cx={toX(analyzerDeg)} cy={toY(activeT)} r="4" fill="#22d3ee" stroke="#060a14" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+export default function CavityQed() {
+  const benchRef = useRef<CavityQed3DHandle>(null);
+
+  const [activePresetId, setActivePresetId] = useState<string>('strong');
+  const [params, setParams] = useState<CavityParams>(() => ({ ...CAVITY_PRESETS[0].params }));
+  const [paused, setPaused] = useState(false);
+  const [metrics, setMetrics] = useState<CavityMetrics>(INITIAL_METRICS);
+  const [history, setHistory] = useState<TracePoint[]>([]);
+  const [cameraPreset, setCameraPreset] = useState<CavityCameraPreset>('iso');
+  const [rightTab, setRightTab] = useState<RightTab>('rabi');
+  const [showMath, setShowMath] = useState(false);
+  const [lowGraphics, setLowGraphics] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+
+  const [selectedPrediction, setSelectedPrediction] = useState<string | null>(null);
+  const [predictionRevealed, setPredictionRevealed] = useState(false);
+
+  const activePreset = useMemo(
+    () => CAVITY_PRESETS.find((p) => p.id === activePresetId) ?? CAVITY_PRESETS[0],
+    [activePresetId]
+  );
+
+  // Subtle ambient harmonic cavity hum (opt-in sound toggle)
+  useEffect(() => {
+    if (!soundEnabled) {
+      stopCavityHum();
+      return;
+    }
+    startCavityHum(110 * params.g);
+    return () => stopCavityHum();
+  }, [soundEnabled, params.g]);
+
+  const handleTelemetry = useCallback(
+    (m: CavityMetrics, t: number) => {
+      setMetrics(m);
+      if (soundEnabled) updateCavityHum(110 * params.g, m.pExcited);
+      setHistory((prev) => {
+        const next = [...prev, { t, pe: m.pExcited, pg: m.pPhoton, lost: m.pLost }];
+        return next.length > 90 ? next.slice(next.length - 90) : next;
+      });
+    },
+    [soundEnabled, params.g]
+  );
+
+  const reExcite = useCallback((excited = true) => {
+    benchRef.current?.resetState(excited);
+    setHistory([]);
+    setPaused(false);
+  }, []);
+
+  const applyPreset = (id: string) => {
+    const preset = CAVITY_PRESETS.find((p) => p.id === id);
+    if (!preset) return;
+    setActivePresetId(preset.id);
+    setParams({ ...preset.params });
+    setSelectedPrediction(null);
+    setPredictionRevealed(false);
+    setRightTab(preset.id === 'crossed-pol' ? 'malus' : 'rabi');
+    reExcite(true);
+  };
+
+  const updateParam = useCallback((patch: Partial<CavityParams>) => {
+    setParams((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handlePartClick = useCallback(
+    (part: CavityInteractivePart) => {
+      if (part === 'atom' || part === 'mirror') {
+        reExcite(true);
+      } else if (part === 'analyzer') {
+        setParams((prev) => ({ ...prev, analyzerDeg: (prev.analyzerDeg + 45) % 180 }));
+        setRightTab('malus');
+      }
+    },
+    [reExcite]
+  );
+
+  const handleCamera = (preset: CavityCameraPreset) => {
+    setCameraPreset(preset);
+    benchRef.current?.setCameraPreset(preset);
+  };
+
+  const regimeBadge =
+    metrics.regime === 'strong'
+      ? { text: 'Strong Coupling', cls: 'border-emerald-400/50 text-emerald-300' }
+      : metrics.regime === 'weak'
+        ? { text: 'Weak / Leaky', cls: 'border-rose-400/50 text-rose-300' }
+        : { text: 'Intermediate', cls: 'border-amber-400/50 text-amber-300' };
+
+  return (
+    <div className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+      {/* ── Top Lab Toolbar ── */}
+      <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            to="/labs"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium text-slate-300 hover:text-white hover:border-slate-500 transition-colors"
+          >
+            <ArrowLeft size={14} /> Labs
+          </Link>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              <SunMedium size={11} /> 3D Cavity + Pol
+            </span>
+            <h1 className="text-sm sm:text-base font-bold text-white truncate">
+              Cavity QED &amp; Polarization Lab
+            </h1>
+          </div>
+        </div>
+
+        {/* Presets */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {CAVITY_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => applyPreset(p.id)}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
+                activePresetId === p.id
+                  ? 'bg-amber-600/90 border-amber-300 text-white shadow-sm'
+                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+              }`}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Playback Controls */}
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => reExcite(true)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold"
+          >
+            <Flame size={13} /> Re-Excite |e,0⟩
+          </button>
+          <button
+            onClick={() => setPaused((v) => !v)}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border ${
+              paused
+                ? 'bg-emerald-600/90 border-emerald-400 text-white'
+                : 'bg-slate-800 border-slate-700 text-slate-100 hover:bg-slate-700'
+            }`}
+          >
+            {paused ? <Play size={13} /> : <Pause size={13} />}
+            {paused ? 'Resume' : 'Pause'}
+          </button>
+          <button
+            onClick={() => reExcite(true)}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+            title="Reset simulation"
+          >
+            <RotateCcw size={14} />
+          </button>
+          <button
+            onClick={() => setSoundEnabled((v) => !v)}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+          >
+            {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+          </button>
+        </div>
+      </header>
+
+      {/* ── Main 3-Column Tinkercad Workbench ── */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[264px_1fr_330px] gap-3 p-3 min-h-0">
+        {/* LEFT: Cavity & Polarization Controls */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3.5 overflow-y-auto">
+          {/* Jaynes-Cummings Cavity Params */}
+          <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-3">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+              Cavity Coupling (Jaynes–Cummings)
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="font-semibold text-slate-200">Coupling (g)</span>
+                <span className="font-mono font-bold text-amber-300">{params.g.toFixed(2)}</span>
+              </div>
+              <input
+                type="range" min={0.1} max={2.5} step={0.05} value={params.g}
+                onChange={(e) => updateParam({ g: Number(e.target.value) })}
+                className="w-full accent-amber-400 cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="font-semibold text-slate-200">Detuning (Δ · Mirror M2)</span>
+                <span className="font-mono font-bold text-cyan-300">{params.detuning.toFixed(2)}</span>
+              </div>
+              <input
+                type="range" min={-2.5} max={2.5} step={0.1} value={params.detuning}
+                onChange={(e) => updateParam({ detuning: Number(e.target.value) })}
+                className="w-full accent-cyan-400 cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="font-semibold text-slate-200">Mirror Leakage (κ)</span>
+                <span className="font-mono font-bold text-cyan-200">{params.kappa.toFixed(2)}</span>
+              </div>
+              <input
+                type="range" min={0} max={2.0} step={0.05} value={params.kappa}
+                onChange={(e) => updateParam({ kappa: Number(e.target.value) })}
+                className="w-full accent-cyan-400 cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="font-semibold text-slate-200">Atom Decay (γ)</span>
+                <span className="font-mono font-bold text-rose-300">{params.gamma.toFixed(2)}</span>
+              </div>
+              <input
+                type="range" min={0} max={1.5} step={0.05} value={params.gamma}
+                onChange={(e) => updateParam({ gamma: Number(e.target.value) })}
+                className="w-full accent-rose-400 cursor-pointer"
+              />
+            </div>
+          </div>
+
+          {/* Photon Polarization & Analyzer (Malus's Law) */}
+          <div className="p-3 rounded-xl bg-cyan-950/20 border border-cyan-500/30 space-y-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">
+              Photon Polarization (Malus’s Law)
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="font-semibold text-slate-200">Cavity Photon (θp)</span>
+                <span className="font-mono font-bold text-cyan-200">{polarizationLabel(params.photonPolDeg)}</span>
+              </div>
+              <input
+                type="range" min={0} max={180} step={5} value={params.photonPolDeg}
+                onChange={(e) => updateParam({ photonPolDeg: Number(e.target.value) })}
+                className="w-full accent-cyan-400 cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="font-semibold text-slate-200">Analyzer Wheel (θa)</span>
+                <span className="font-mono font-bold text-amber-200">{polarizationLabel(params.analyzerDeg)}</span>
+              </div>
+              <input
+                type="range" min={0} max={180} step={5} value={params.analyzerDeg}
+                onChange={(e) => updateParam({ analyzerDeg: Number(e.target.value) })}
+                className="w-full accent-amber-400 cursor-pointer"
+              />
+              <div className="grid grid-cols-4 gap-1 mt-1.5">
+                {[
+                  { l: 'H 0°', v: 0 },
+                  { l: 'D 45°', v: 45 },
+                  { l: 'V 90°', v: 90 },
+                  { l: 'A 135°', v: 135 },
+                ].map((q) => (
+                  <button
+                    key={q.v}
+                    onClick={() => updateParam({ analyzerDeg: q.v })}
+                    className={`py-1 rounded text-[9.5px] font-bold border ${
+                      Math.round(params.analyzerDeg) === q.v
+                        ? 'bg-amber-500/25 border-amber-400 text-amber-100'
+                        : 'bg-slate-950 border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {q.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-auto pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Graphics quality</span>
+            <button
+              onClick={() => setLowGraphics((v) => !v)}
+              className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
+                lowGraphics
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                  : 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+              }`}
+            >
+              {lowGraphics ? 'Eco' : 'Studio 3D'}
+            </button>
+          </div>
+        </aside>
+
+        {/* CENTER: Full 3D Fabry-Perot Cavity & Polarizer Bench */}
+        <main className="flex flex-col gap-2.5 min-h-[460px]">
+          <div className="relative flex-1 min-h-[420px]">
+            <CavityQed3DWorkbench
+              ref={benchRef}
+              params={params}
+              paused={paused}
+              onPartClick={handlePartClick}
+              onTelemetryTick={handleTelemetry}
+              lowGraphics={lowGraphics}
+            />
+
+            {/* Floating Regime + Live Probabilities */}
+            <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div className={`pointer-events-auto flex items-center gap-2 bg-slate-950/86 backdrop-blur-md border rounded-xl px-3 py-1.5 text-[11px] font-bold ${regimeBadge.cls}`}>
+                <Sparkles size={13} />
+                <span>{regimeBadge.text}</span>
+                <span className="text-slate-600">|</span>
+                <span className="font-mono text-amber-300">|e⟩ {Math.round(metrics.pExcited * 100)}%</span>
+                <span className="font-mono text-cyan-300">|g,1⟩ {Math.round(metrics.pPhoton * 100)}%</span>
+                <span className="font-mono text-slate-300">T={Math.round(metrics.malusTransmission * 100)}%</span>
+              </div>
+
+              <div className="pointer-events-auto flex items-center gap-1 bg-slate-950/82 backdrop-blur-md border border-slate-700/70 rounded-xl p-1">
+                {(['iso', 'atom', 'top', 'analyzer'] as const).map((view) => (
+                  <button
+                    key={view}
+                    onClick={() => handleCamera(view)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase transition-colors ${
+                      cameraPreset === view ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {view}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="absolute bottom-3 left-3 pointer-events-none bg-slate-950/78 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1 text-[10px] text-slate-300">
+              Click <strong>Trapped Atom</strong> to re-excite · Click <strong>Polarizer θa</strong> to rotate +45°!
+            </div>
+          </div>
+
+          {/* Predict Before Observing */}
+          {activePreset.prediction && (
+            <section className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex-1 min-w-[240px]">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      <ShieldAlert size={12} /> Predict Before Observing
+                    </span>
+                    <span className="text-[10px] text-slate-500">{activePreset.name}</span>
+                  </div>
+                  <p className="text-xs sm:text-[13px] font-medium text-slate-100">
+                    {activePreset.prediction.question}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activePreset.prediction.options.map((opt) => {
+                    const picked = selectedPrediction === opt.id;
+                    let style = 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-400/60';
+                    if (predictionRevealed && opt.isCorrect) {
+                      style = 'bg-emerald-950/80 border-emerald-400 text-emerald-100';
+                    } else if (predictionRevealed && picked && !opt.isCorrect) {
+                      style = 'bg-rose-950/80 border-rose-400 text-rose-100';
+                    }
+                    return (
+                      <button
+                        key={opt.id}
+                        onClick={() => {
+                          setSelectedPrediction(opt.id);
+                          setPredictionRevealed(true);
+                          reExcite(true);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-semibold transition-all ${style}`}
+                      >
+                        {predictionRevealed && opt.isCorrect && <CheckCircle2 size={13} className="text-emerald-400" />}
+                        {predictionRevealed && picked && !opt.isCorrect && <XCircle size={13} className="text-rose-400" />}
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {predictionRevealed && (
+                <div className="mt-2.5 pt-2.5 border-t border-slate-800/80 text-xs text-cyan-100/95 leading-relaxed">
+                  <strong className="text-cyan-300">Physics Reveal:</strong> {activePreset.prediction.reveal}
+                </div>
+              )}
+            </section>
+          )}
+        </main>
+
+        {/* RIGHT: 4-Tab Smart Inspector */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3 overflow-y-auto">
+          <div className="grid grid-cols-4 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+            {(
+              [
+                { id: 'rabi', label: 'Rabi', icon: Activity },
+                { id: 'malus', label: 'Malus', icon: SunMedium },
+                { id: 'learn', label: 'Learn', icon: BookOpen },
+                { id: 'link', label: 'Link', icon: Code2 },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setRightTab(tab.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors ${
+                    rightTab === tab.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Icon size={12} /> {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {rightTab === 'rabi' && (
+            <div className="flex flex-col gap-3">
+              <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Live Rabi Oscilloscope
+                  </span>
+                  <div className="flex gap-2 text-[9px] font-bold">
+                    <span className="text-amber-300">━ |e,0⟩</span>
+                    <span className="text-cyan-300">━ |g,1⟩</span>
+                  </div>
+                </div>
+                <RabiOscilloscope history={history} />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2 rounded-xl bg-slate-900/75 border border-slate-800">
+                  <div className="text-sm font-mono font-bold text-amber-300">{metrics.rabiFreq.toFixed(2)}</div>
+                  <div className="text-[9px] text-slate-400">Ω_eff</div>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-900/75 border border-slate-800">
+                  <div className="text-sm font-mono font-bold text-cyan-300">{Math.round(metrics.maxTransfer * 100)}%</div>
+                  <div className="text-[9px] text-slate-400">Max Swap</div>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-900/75 border border-slate-800">
+                  <div className="text-sm font-mono font-bold text-emerald-300">
+                    {metrics.cooperativity > 999 ? '999+' : metrics.cooperativity.toFixed(1)}
+                  </div>
+                  <div className="text-[9px] text-slate-400">Coop C</div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/25 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                    Energy Splitting
+                  </span>
+                  <button onClick={() => setShowMath((v) => !v)} className="text-[10px] font-semibold text-cyan-300 hover:underline">
+                    {showMath ? 'Hide math' : 'Show math'}
+                  </button>
+                </div>
+                <p className="text-[11.5px] text-slate-200 leading-relaxed">
+                  The atom swaps energy with the trapped light mode at <strong>Ω = {metrics.rabiFreq.toFixed(2)} rad/s</strong>. Lost energy so far: <strong>{Math.round(metrics.pLost * 100)}%</strong>.
+                </p>
+                {showMath && (
+                  <div className="pt-2 border-t border-indigo-500/20 font-mono text-[10px] text-cyan-200 space-y-0.5">
+                    <div>H_JC = (Δ/2)σz + g(a†σ− + aσ+)</div>
+                    <div>Ω_eff = √(4g² + Δ²) | C = 4g²/(κγ)</div>
+                    <div>Max Swap = 4g² / (4g² + Δ²)</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {rightTab === 'malus' && (
+            <div className="flex flex-col gap-3">
+              <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Malus’s Law T(θa)
+                  </span>
+                  <span className="font-mono text-xs font-bold text-cyan-300">
+                    {Math.round(metrics.malusTransmission * 100)}% pass
+                  </span>
+                </div>
+                <MalusChart photonPolDeg={params.photonPolDeg} analyzerDeg={params.analyzerDeg} />
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800 text-[11.5px] text-slate-200 leading-relaxed space-y-1.5">
+                <div>
+                  Cavity photon leaves polarized at <strong className="text-cyan-300">{polarizationLabel(params.photonPolDeg)}</strong> and hits the rotatable analyzer at <strong className="text-amber-300">{polarizationLabel(params.analyzerDeg)}</strong>.
+                </div>
+                <div className="font-mono text-[10.5px] text-cyan-200">
+                  T = cos²({Math.round(params.photonPolDeg - params.analyzerDeg)}°) = {metrics.malusTransmission.toFixed(3)}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {rightTab === 'learn' && (
+            <div className="flex flex-col gap-2.5 text-[11.5px] leading-relaxed">
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                  Why Cavity QED Matters
+                </div>
+                <p className="text-slate-300">
+                  Putting an atom between mirrors forces it to talk coherently with <strong>one single photon</strong> — the exact physical mechanism behind real superconducting transmon qubits and readout resonators!
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-1">
+                  Strong vs. Weak Coupling
+                </div>
+                <p className="text-slate-300">
+                  When <strong>g</strong> beats leakage (<strong>κ, γ</strong>), energy swaps back and forth cleanly (Rabi oscillations). When mirrors leak fast (<strong>κ ≫ g</strong>), photons escape permanently.
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/25">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
+                  Polarization Filter (Malus’s Law)
+                </div>
+                <p className="text-slate-200">
+                  Photons leaving the cavity obey <code>T = cos²(θp − θa)</code> — identical to Born’s rule for measuring a qubit along a rotated basis!
+                </p>
+              </div>
+            </div>
+          )}
+
+          {rightTab === 'link' && (
+            <div className="flex flex-col gap-2.5">
+              <p className="text-[11.5px] text-slate-300 leading-relaxed">
+                This exact light–matter coupling runs inside superconducting microwave cavities at <strong>15 mK</strong> in the dilution refrigerator!
+              </p>
+              <Link
+                to="/quantum-lens"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/40 text-amber-200 text-xs font-bold"
+              >
+                <Atom size={14} /> Open 3D Dilution Refrigerator
+              </Link>
+              <Link
+                to="/experiments/bell-state"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
+              >
+                <Sparkles size={14} /> Bell / CHSH 3D Lab
+              </Link>
+              <Link
+                to="/labs/studio"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+              >
+                <Code2 size={14} /> Open in Circuit Studio
+              </Link>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
 }

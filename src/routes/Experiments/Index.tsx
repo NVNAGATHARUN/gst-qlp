@@ -46,13 +46,13 @@ const experiments = [
   },
   {
     id: 'cavity-qed',
-    title: 'Cavity QED',
+    title: 'Cavity QED & Polarization 3D',
     icon: '💎',
-    tag: 'Light-Matter',
-    desc: 'Trap a single atom between two perfect mirrors with one photon. Control Rabi oscillations and witness quantum information transferring between light and matter.',
+    tag: '3D Optical Cavity · Malus',
+    desc: 'Trap a glowing two-level atom between concave mirrors with a rotating standing wave. Slide detuning Δ, watch photons leak through a rotatable polarizer wheel, and verify Malus’s Law live!',
     difficulty: 'Intermediate',
     color: 'primary',
-    concepts: ['Rabi Oscillations', 'Jaynes-Cummings Model', 'Decoherence']
+    concepts: ['Rabi Oscillations', 'Malus’s Law', 'Strong Coupling']
   },
   {
     id: 'bell-state',
