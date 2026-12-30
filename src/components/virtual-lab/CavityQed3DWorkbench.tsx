@@ -13,6 +13,15 @@ import {
   type CavityParams,
   type CavityState,
 } from '../../lib/labs/cavityQedEngine';
+import {
+  applyStudioEnvironment,
+  buildInstancedTableBolts,
+  createAmbientFluxParticles,
+  createBreadboardPBR,
+  createStudioComposer,
+  createVolumetricBeamMaterial,
+  type StudioComposerBundle,
+} from './studioPipeline';
 
 export type CavityCameraPreset = 'iso' | 'atom' | 'top' | 'analyzer';
 export type CavityInteractivePart = 'atom' | 'analyzer' | 'mirror';
@@ -72,41 +81,7 @@ function makeBadge(title: string, sub?: string, color = '#38bdf8'): HTMLDivEleme
   return el;
 }
 
-function createBreadboardTex(): THREE.CanvasTexture {
-  const size = 512;
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#121826';
-  ctx.fillRect(0, 0, size, size);
-  for (let y = 0; y < size; y += 2) {
-    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.014)' : 'rgba(0,0,0,0.06)';
-    ctx.fillRect(0, y, size, 1);
-  }
-  const step = 32;
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.06)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= size; i += step) {
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
-  }
-  for (let x = step / 2; x < size; x += step) {
-    for (let y = step / 2; y < size; y += step) {
-      ctx.beginPath(); ctx.arc(x, y, 3.6, 0, Math.PI * 2);
-      ctx.fillStyle = '#070b14'; ctx.fill();
-      ctx.strokeStyle = 'rgba(148,163,184,0.2)'; ctx.stroke();
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(6.2, 3.1);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-/** Build a sculpted concave parabolic Fabry-Pérot mirror using LatheGeometry. */
+/** Build a sculpted concave parabolic Fabry-Pérot mirror using LatheGeometry + PBR dielectric coating. */
 function buildConcaveMirror(facingRight: boolean) {
   const g = new THREE.Group();
   const pts: THREE.Vector2[] = [];
@@ -121,38 +96,41 @@ function buildConcaveMirror(facingRight: boolean) {
   pts.push(new THREE.Vector2(0.01, -0.22));
 
   const body = new THREE.Mesh(
-    new THREE.LatheGeometry(pts, 36),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.28 })
+    new THREE.LatheGeometry(pts, 40),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9, roughness: 0.22 })
   );
   body.rotation.z = facingRight ? -Math.PI / 2 : Math.PI / 2;
   body.castShadow = true;
   g.add(body);
 
-  // Reflective concave dielectric inner surface
+  // Reflective concave dielectric inner surface (with subtle IBL iridescence!)
   const innerPts: THREE.Vector2[] = [];
   for (let i = 0; i <= 12; i++) {
     const r = (i / 12) * 1.08;
     innerPts.push(new THREE.Vector2(r, (r * r) * 0.22 + 0.01));
   }
   const dish = new THREE.Mesh(
-    new THREE.LatheGeometry(innerPts, 36),
+    new THREE.LatheGeometry(innerPts, 40),
     new THREE.MeshPhysicalMaterial({
       color: 0xe0f2fe,
       emissive: 0x0ea5e9,
-      emissiveIntensity: 0.28,
-      metalness: 0.96,
-      roughness: 0.05,
+      emissiveIntensity: 0.42,
+      metalness: 0.98,
+      roughness: 0.04,
       clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      iridescence: 0.5,
+      iridescenceIOR: 1.4,
       side: THREE.DoubleSide,
     })
   );
   dish.rotation.z = facingRight ? -Math.PI / 2 : Math.PI / 2;
   g.add(dish);
 
-  // Brass piezo collar
+  // Machined brass piezo collar
   const collar = new THREE.Mesh(
-    new THREE.TorusGeometry(1.23, 0.05, 12, 36),
-    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.24 })
+    new THREE.TorusGeometry(1.23, 0.055, 14, 42),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.92, roughness: 0.18 })
   );
   collar.rotation.y = Math.PI / 2;
   g.add(collar);
@@ -276,31 +254,67 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
       controls.addEventListener('start', () => { desiredCamRef.current = null; });
       controlsRef.current = controls;
 
+      // Studio 3D IBL (RoomEnvironment softbox reflections across mirrors, brass & posts)
+      const studioEnv = !lowGraphics ? applyStudioEnvironment(renderer, scene, 0.72) : null;
+
+      // HDR Selective Bloom + Color Grading + Vignette Composer (Studio 3D mode)
+      const studioComposer: StudioComposerBundle | null = !lowGraphics
+        ? createStudioComposer(renderer, scene, camera, width, height, {
+            bloomStrength: 0.46,
+            bloomRadius: 0.42,
+            bloomThreshold: 0.84,
+          })
+        : null;
+
       // Studio lighting
-      scene.add(new THREE.AmbientLight(0xdbeafe, 0.45));
-      scene.add(new THREE.HemisphereLight(0xfbbf24, 0x0f172a, 0.5));
-      const key = new THREE.DirectionalLight(0xffffff, 1.35);
+      scene.add(new THREE.AmbientLight(0xdbeafe, lowGraphics ? 0.55 : 0.35));
+      scene.add(new THREE.HemisphereLight(0xfbbf24, 0x0f172a, 0.48));
+      const key = new THREE.DirectionalLight(0xffffff, 1.45);
       key.position.set(7, 13, 10);
       key.castShadow = !lowGraphics;
       key.shadow.mapSize.set(1024, 1024);
       scene.add(key);
-      const rimC = new THREE.DirectionalLight(0x22d3ee, 0.72);
+      const rimC = new THREE.DirectionalLight(0x22d3ee, 0.82);
       rimC.position.set(-9, 5, -7);
       scene.add(rimC);
-      const rimG = new THREE.DirectionalLight(0xf59e0b, 0.48);
+      const rimG = new THREE.DirectionalLight(0xf59e0b, 0.56);
       rimG.position.set(8, 4, -7);
       scene.add(rimG);
 
-      // Optical Breadboard Table
+      // Optical Breadboard Table — Procedural PBR (albedo + normal + roughness maps)
+      const boardPBR = createBreadboardPBR(6.2, 3.1);
+      const boardMat = new THREE.MeshPhysicalMaterial({
+        map: boardPBR.map,
+        normalMap: boardPBR.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: boardPBR.roughnessMap,
+        roughness: 0.48,
+        metalness: 0.62,
+        clearcoat: lowGraphics ? 0 : 0.58,
+        clearcoatRoughness: 0.22,
+        reflectivity: 0.9,
+      });
       const board = new THREE.Mesh(
         new THREE.BoxGeometry(TABLE_W, 0.46, TABLE_D),
-        new THREE.MeshStandardMaterial({ map: createBreadboardTex(), roughness: 0.52, metalness: 0.5 })
+        boardMat
       );
       board.position.set(0, -0.23, 0);
       board.receiveShadow = true;
       scene.add(board);
 
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.28 });
+      // Procedural Instancing: 32+ machined stainless hex fasteners in 1 GPU draw call
+      const tableBolts = buildInstancedTableBolts(TABLE_W, TABLE_D, 0.015);
+      scene.add(tableBolts);
+
+      // GPU Ambient Quantum Flux / Decoherence Dust Particle Shader
+      const fluxParticles = createAmbientFluxParticles(lowGraphics ? 120 : 380, {
+        x: TABLE_W,
+        y: 5.5,
+        z: TABLE_D,
+      });
+      scene.add(fluxParticles.points);
+
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.88, roughness: 0.24 });
       const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 0.16, 0.5, 0.14), trimMat);
       frontTrim.position.set(0, -0.23, TABLE_D / 2);
       scene.add(frontTrim);
@@ -482,27 +496,15 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
       scene.add(analyzerRoot);
       addHit('analyzer', analyzerRoot, new THREE.Vector3(0, BEAM_Y, 0), new THREE.Vector3(1.2, 2.2, 2.0));
 
-      // Leaked beam (M2 → Analyzer) & Transmitted beam (Analyzer → Detector)
-      const leakBeamMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.45,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const leakBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, ANALYZER_X - MIRROR_R_BASE_X, 10), leakBeamMat);
+      // Volumetric Fresnel GLSL Laser Beams (M2 → Analyzer & Analyzer → Detector)
+      const leakBeamMat = createVolumetricBeamMaterial(0x38bdf8, 0.65);
+      const leakBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, ANALYZER_X - MIRROR_R_BASE_X, 18, 1, true), leakBeamMat);
       leakBeam.rotation.z = Math.PI / 2;
       leakBeam.position.set((MIRROR_R_BASE_X + ANALYZER_X) / 2, BEAM_Y, 0);
       scene.add(leakBeam);
 
-      const transBeamMat = new THREE.MeshBasicMaterial({
-        color: 0x22d3ee,
-        transparent: true,
-        opacity: 0.55,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const transBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, DETECTOR_X - ANALYZER_X, 10), transBeamMat);
+      const transBeamMat = createVolumetricBeamMaterial(0x22d3ee, 0.78);
+      const transBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, DETECTOR_X - ANALYZER_X, 18, 1, true), transBeamMat);
       transBeam.rotation.z = Math.PI / 2;
       transBeam.position.set((ANALYZER_X + DETECTOR_X) / 2, BEAM_Y, 0);
       scene.add(transBeam);
@@ -571,21 +573,25 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
           camera.aspect = nw / nh;
           camera.updateProjectionMatrix();
           renderer.setSize(nw, nh);
+          studioComposer?.setSize(nw, nh);
           labelRenderer.setSize(nw, nh);
         }
       });
       resizeObserver.observe(container);
 
+      const upAxis = new THREE.Vector3(0, 1, 0);
       const spawnLeak = (pos: THREE.Vector3, vel: THREE.Vector3, colorHex: number) => {
         const mat = new THREE.MeshBasicMaterial({
           color: colorHex,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.95,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), mat);
+        // Velocity-stretched photon light streak (clean crisp motion trail without blurring UI labels!)
+        const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.24, 4, 8), mat);
         mesh.position.copy(pos);
+        mesh.quaternion.setFromUnitVectors(upAxis, vel.clone().normalize());
         fxGroup.add(mesh);
         leaksRef.current.push({ mesh, vel, life: 0, maxLife: 1.05 });
       };
@@ -680,26 +686,31 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
           p.analyzerDeg
         )} · Click +45°</div>`;
 
-        // Leakage beam & Malus-filtered transmitted beam
-        const leakStrength = Math.min(1, p.kappa * (0.25 + pg * 1.4));
-        leakBeamMat.opacity = 0.08 + leakStrength * 0.65;
+        // Update GPU ambient quantum flux / decoherence dust shader live from γ + κ
+        fluxParticles.update(tSec, (p.gamma + p.kappa) * 0.6);
+
+        // Volumetric Fresnel laser beams (M2 → Analyzer & Malus-filtered → Detector)
+        const leakStrength = Math.min(1.25, p.kappa * (0.3 + pg * 1.6));
+        leakBeamMat.uniforms.uTime.value = tSec;
+        leakBeamMat.uniforms.uIntensity.value = 0.14 + leakStrength * 0.95;
         const transStrength = leakStrength * m.malusTransmission;
-        transBeamMat.opacity = m.malusTransmission > 0.01 ? 0.05 + transStrength * 0.85 : 0;
-        detLedMat.emissiveIntensity = 0.15 + m.malusTransmission * 2.2;
+        transBeamMat.uniforms.uTime.value = tSec;
+        transBeamMat.uniforms.uIntensity.value = m.malusTransmission > 0.01 ? 0.1 + transStrength * 1.15 : 0;
+        detLedMat.emissiveIntensity = 0.18 + m.malusTransmission * 2.5;
         dLabel.element.innerHTML = `DETECTOR<div style="font-size:8.5px;font-weight:700;color:${
           m.malusTransmission > 0.5 ? '#22d3ee' : m.malusTransmission > 0.05 ? '#fbbf24' : '#fb7185'
         }">${Math.round(m.malusTransmission * 100)}% transmitted</div>`;
 
-        // Spawn realistic mirror-leakage & spontaneous-emission photon sparks
+        // Spawn realistic mirror-leakage & spontaneous-emission photon streaks
         if (!pausedRef.current && Math.random() < p.kappa * pg * dt * 12) {
-          spawnLeak(new THREE.Vector3(cavRight + 0.1, BEAM_Y, 0), new THREE.Vector3(3.6, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4), 0x22d3ee);
+          spawnLeak(new THREE.Vector3(cavRight + 0.1, BEAM_Y, 0), new THREE.Vector3(3.8, (Math.random() - 0.5) * 0.32, (Math.random() - 0.5) * 0.32), 0x22d3ee);
         }
         if (!pausedRef.current && Math.random() < p.gamma * pe * dt * 14) {
           const ang = Math.random() * Math.PI * 2;
-          spawnLeak(new THREE.Vector3(cavMid, BEAM_Y, 0), new THREE.Vector3(Math.cos(ang) * 1.2, 1.5 + Math.random(), Math.sin(ang) * 2.2), 0xfbbf24);
+          spawnLeak(new THREE.Vector3(cavMid, BEAM_Y, 0), new THREE.Vector3(Math.cos(ang) * 1.4, 1.8 + Math.random(), Math.sin(ang) * 2.2), 0xfbbf24);
         }
 
-        // Update leakage particles
+        // Update leakage photon streaks
         const lks = leaksRef.current;
         for (let i = lks.length - 1; i >= 0; i--) {
           const lk = lks[i];
@@ -715,7 +726,11 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
           }
         }
 
-        renderer.render(scene, camera);
+        if (studioComposer) {
+          studioComposer.render();
+        } else {
+          renderer.render(scene, camera);
+        }
         labelRenderer.render(scene, camera);
       };
       rafId = requestAnimationFrame(tick);
@@ -727,6 +742,12 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
         renderer.domElement.removeEventListener('pointerdown', onDown);
         renderer.domElement.removeEventListener('pointerup', onUp);
         controls.dispose();
+        studioComposer?.dispose();
+        studioEnv?.dispose();
+        boardPBR.dispose();
+        fluxParticles.dispose();
+        tableBolts.geometry.dispose();
+        (tableBolts.material as THREE.Material).dispose();
         renderer.dispose();
         if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
         if (labelRenderer.domElement.parentNode === container) container.removeChild(labelRenderer.domElement);
