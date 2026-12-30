@@ -12,6 +12,12 @@ from app.quantum.qbraid_adapter import (
 )
 
 
+pytestmark = pytest.mark.skipif(
+    not is_qbraid_available(),
+    reason="Optional qbraid package is not installed in this environment",
+)
+
+
 def test_qbraid_availability():
     assert is_qbraid_available() is True
 
