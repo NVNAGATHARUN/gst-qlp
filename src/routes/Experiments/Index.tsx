@@ -84,6 +84,16 @@ const experiments = [
     color: 'cyan',
     concepts: ['No-Cloning', 'Bell Measurement', 'No-FTL Relativity']
   },
+  {
+    id: 'decoherence',
+    title: 'Noise & Decoherence 3D (T₁ / T₂)',
+    icon: '🫧',
+    tag: '3D Bloch · NISQ Reality',
+    desc: 'Watch a glowing Bloch vector spiral inward and shrink toward ρ = I/2 under live T₁ energy loss, T₂ pure dephasing & depolarizing noise — enforcing T₂ ≤ 2T₁ in real time!',
+    difficulty: 'Intermediate',
+    color: 'gold',
+    concepts: ['T₁ / T₂ Decay', 'Purity Tr(ρ²)', 'NISQ Noise']
+  },
 ];
 
 const difficultyColor: Record<string, string> = {
@@ -105,7 +115,7 @@ export default function ExperimentsIndex() {
     <div className="flex flex-col gap-48">
       <PageHeader
         title="Virtual Quantum Labs"
-        subtitle="Eight interactive 3D quantum labs powered by our Studio 3D engine — real-time physics, direct 3D manipulation, Predict-Before-Run checks, and OpenQASM 3 export."
+        subtitle="Nine interactive 3D quantum labs powered by our Studio 3D engine — Classroom Projector Mode, shareable URLs, printable lab records, and exact physics."
         icon="⚗️"
       />
 

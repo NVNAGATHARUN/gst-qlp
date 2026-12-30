@@ -1,429 +1,571 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import BlochSphere3D from '../components/BlochSphere3D';
-import type { BlochSphere3DHandle } from '../components/BlochSphere3D';
-import DecoherenceGraph from '../components/DecoherenceGraph';
-import TimeMachine from '../components/TimeMachine';
-import { Card, PageHeader, SectionHeader, Badge, InfoBox, Divider } from '../components/UI';
-import { useTimeEvolution } from '../hooks/useTimeEvolution';
-import { useSound } from '../hooks/useSound';
-import { PRESET_VECTORS } from '../types/quantum';
-import type { BlochVector, NoiseParams, PresetState } from '../types/quantum';
-import { useTour } from '../providers/GuidedTourProvider';
-import ShotVisualizer from '../components/ShotVisualizer';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Activity,
+  ArrowLeft,
+  Atom,
+  BookOpen,
+  CheckCircle2,
+  Code2,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  XCircle,
+} from 'lucide-react';
+import Decoherence3DWorkbench, {
+  type Decoherence3DHandle,
+  type DecoherenceCameraPreset,
+} from '../components/virtual-lab/Decoherence3DWorkbench';
+import LabClassroomBar from '../components/virtual-lab/LabClassroomBar';
+import {
+  DECOHERENCE_PRESETS,
+  clampT2,
+  evaluateBlochAt,
+  sampleDecayCurve,
+  type BlochState3D,
+  type DecoherenceParams,
+} from '../lib/labs/decoherenceEngine';
 
-const NOISE_CHANNELS = [
-  { id: 'depolarizing', label: 'Depolarizing', desc: 'Random Pauli errors in all directions.' },
-  { id: 'phaseFlip', label: 'Phase Flip', desc: 'Random Z flips, destroys phase coherence.' },
-  { id: 'bitFlip', label: 'Bit Flip', desc: 'Random X flips, bit-flip errors.' },
-  { id: 'amplitudeDamping', label: 'Amp. Damping (T₁)', desc: 'Energy loss, decay toward ground state.' },
-];
+type RightTab = 'decay' | 'learn' | 'link';
 
-const PRESETS: Record<string, Partial<NoiseParams>> = {
-  clean: { depolarizing: 0, phaseFlip: 0, bitFlip: 0, amplitudeDamping: 0 },
-  noisy: { depolarizing: 0.3, phaseFlip: 0.2, bitFlip: 0.1, amplitudeDamping: 0.1 },
-  t1_only: { amplitudeDamping: 0.6, depolarizing: 0, phaseFlip: 0, bitFlip: 0 },
-  t2_like: { phaseFlip: 0.6, depolarizing: 0, amplitudeDamping: 0, bitFlip: 0 },
-};
+const INITIAL_STATE: BlochState3D = evaluateBlochAt(DECOHERENCE_PRESETS[2].params, 0);
+
+function DecayOscilloscope({ params, currentTimeUs }: { params: DecoherenceParams; currentTimeUs: number }) {
+  const W = 280;
+  const H = 142;
+  const PL = 28;
+  const PR = 10;
+  const PT = 10;
+  const PB = 20;
+  const iw = W - PL - PR;
+  const ih = H - PT - PB;
+  const tMax = 30;
+
+  const curve = useMemo(() => sampleDecayCurve(params, tMax, 75), [params]);
+  const toX = (t: number) => PL + (Math.min(tMax, Math.max(0, t)) / tMax) * iw;
+  const toY = (v: number) => PT + (1 - Math.max(0, Math.min(1, v))) * ih;
+
+  const purityPath = curve.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.tUs).toFixed(1)} ${toY(p.purity).toFixed(1)}`).join(' ');
+  const cohPath = curve.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.tUs).toFixed(1)} ${toY(p.coherence).toFixed(1)}`).join(' ');
+  const pOnePath = curve.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.tUs).toFixed(1)} ${toY(p.pOne).toFixed(1)}`).join(' ');
+  const playX = toX(currentTimeUs % tMax);
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block select-none" aria-label="T1 T2 purity and coherence decay curves">
+      {[0, 0.5, 1].map((v) => (
+        <g key={v}>
+          <line x1={PL} y1={toY(v)} x2={W - PR} y2={toY(v)} stroke="rgba(148,163,184,0.14)" strokeDasharray={v === 0.5 ? '3 3' : undefined} />
+          <text x={PL - 4} y={toY(v) + 3} fill="#94a3b8" fontSize="7.5" textAnchor="end" fontFamily="monospace">
+            {v.toFixed(1)}
+          </text>
+        </g>
+      ))}
+      <path d={pOnePath} fill="none" stroke="#fb7185" strokeWidth="1.6" strokeDasharray="3 2" />
+      <path d={cohPath} fill="none" stroke="#22d3ee" strokeWidth="2.0" strokeLinecap="round" />
+      <path d={purityPath} fill="none" stroke="#fbbf24" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1={playX} y1={PT} x2={playX} y2={H - PB} stroke="#e2e8f0" strokeWidth="1.1" strokeDasharray="2 2" opacity="0.7" />
+      <text x={W - PR} y={H - 5} fill="#94a3b8" fontSize="7.5" textAnchor="end" fontFamily="monospace">
+        time t (0 → {tMax} µs)
+      </text>
+    </svg>
+  );
+}
 
 export default function FragilityLab() {
-  const [noise, setNoise] = useState<NoiseParams>({
-    depolarizing: 0,
-    phaseFlip: 0,
-    bitFlip: 0,
-    amplitudeDamping: 0,
-    speed: 1,
-  });
+  const benchRef = useRef<Decoherence3DHandle>(null);
 
-  const [preset, setPreset] = useState<PresetState>('plus');
-  const [history, setHistory] = useState<BlochVector[]>([]);
-  const [graphData, setGraphData] = useState<any[]>([]);
-  const [stepCount, setStepCount] = useState(0);
-  const [visibleLines, setVisibleLines] = useState({ health: true, x: true, y: true, z: true });
-  const [snapshots, setSnapshots] = useState<{ id: string; state: BlochVector; timestamp: number; imageUrl: string }[]>([]);
-  const [audioEnabled, setAudioEnabled] = useState(false);
-  const [samplingMode, setSamplingMode] = useState(false);
+  const [activePresetId, setActivePresetId] = useState<string>('t2-dephase');
+  const [params, setParams] = useState<DecoherenceParams>(() => ({ ...DECOHERENCE_PRESETS[2].params }));
+  const [paused, setPaused] = useState(false);
+  const [liveState, setLiveState] = useState<BlochState3D>(INITIAL_STATE);
+  const [cameraPreset, setCameraPreset] = useState<DecoherenceCameraPreset>('iso');
+  const [rightTab, setRightTab] = useState<RightTab>('decay');
+  const [showMath, setShowMath] = useState(false);
+  const [lowGraphics, setLowGraphics] = useState(false);
 
-  const blochRef = useRef<BlochSphere3DHandle>(null);
-  const { startTour } = useTour();
+  const [selectedPrediction, setSelectedPrediction] = useState<string | null>(null);
+  const [predictionRevealed, setPredictionRevealed] = useState(false);
 
-  const lastGraphUpdate = useRef(0);
-  const { updateHealth, resumeAudio } = useSound(true);
+  const activePreset = useMemo(
+    () => DECOHERENCE_PRESETS.find((p) => p.id === activePresetId) ?? DECOHERENCE_PRESETS[0],
+    [activePresetId]
+  );
 
-  const { state, history: evoHistory, running, setRunning, resetTo, scrubToIndex, getShot } = useTimeEvolution({
-    initialState: PRESET_VECTORS[preset],
-    noise,
-  });
+  const { effectiveT2, clamped, tPhiRate } = useMemo(
+    () => clampT2(params.t1Us, params.t2Us),
+    [params.t1Us, params.t2Us]
+  );
 
-  // Update graph from state
-  useEffect(() => {
-    if (running) {
-      setStepCount(s => s + 1);
+  const restartEvolution = useCallback(() => {
+    benchRef.current?.resetTime();
+    setPaused(false);
+  }, []);
 
-      const now = Date.now();
-      if (now - lastGraphUpdate.current > 200) {
-        const r = Math.sqrt(state.x ** 2 + state.y ** 2 + state.z ** 2);
-        const coherence = Math.sqrt(state.x ** 2 + state.y ** 2);
-        const purity = (1 + r ** 2) / 2;
-        const p0 = (state.z + 1) / 2;
-        setGraphData(prev => [...prev.slice(-100), {
-          time: stepCount,
-          r,
-          coherence,
-          purity,
-          x: state.x,
-          y: state.y,
-          z: state.z,
-          p0,
-          p1: 1 - p0
-        }]);
-        lastGraphUpdate.current = now;
-      }
-    }
-  }, [state, running, stepCount]);
-
-  // Handle Sonification
-  useEffect(() => {
-    const health = Math.sqrt(state.x ** 2 + state.y ** 2 + state.z ** 2) * 100;
-    updateHealth(health, audioEnabled && running);
-    return () => updateHealth(0, false);
-  }, [state, audioEnabled, running, updateHealth]);
-
-  const r = Math.sqrt(state.x ** 2 + state.y ** 2 + state.z ** 2);
-  const transverseCoherence = Math.sqrt(state.x ** 2 + state.y ** 2);
-  const purity = (1 + r ** 2) / 2;
-  const p0 = (state.z + 1) / 2;
-
-  const takeSnapshot = () => {
-    const imageUrl = blochRef.current?.capture() ?? '';
-    setSnapshots(prev => [
-      { id: Math.random().toString(36).substr(2, 9), state: { ...state }, timestamp: Date.now(), imageUrl },
-      ...prev,
-    ].slice(0, 5));
+  const applyPreset = (id: string) => {
+    const p = DECOHERENCE_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    setActivePresetId(p.id);
+    setParams({ ...p.params });
+    setSelectedPrediction(null);
+    setPredictionRevealed(false);
+    benchRef.current?.resetTime();
+    setPaused(false);
   };
 
-  const applyPreset = (p: keyof typeof PRESETS) => {
-    setNoise(prev => ({ ...prev, ...PRESETS[p] }));
+  const updateParam = useCallback((patch: Partial<DecoherenceParams>) => {
+    setParams((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleCamera = (preset: DecoherenceCameraPreset) => {
+    setCameraPreset(preset);
+    benchRef.current?.setCameraPreset(preset);
   };
 
-  const resetSimulation = () => {
-    setRunning(false);
-    resetTo(PRESET_VECTORS[preset]);
-    setHistory([]);
-    setGraphData([]);
-    setStepCount(0);
-    // Reset all noises to 0
-    setNoise({
-      depolarizing: 0,
-      phaseFlip: 0,
-      bitFlip: 0,
-      amplitudeDamping: 0,
-      speed: 1,
-    });
-  };
-
-  const startResearchTour = () => {
-    startTour("Decoherence Discovery", [
-      {
-        target: "state-init",
-        content: "Welcome, researcher. Let's begin by initializing our qubit in the |+⟩ state (superposition).",
-        action: () => {
-          setPreset('plus');
-          resetTo(PRESET_VECTORS['plus']);
-          setNoise(prev => ({ ...prev, depolarizing: 0, phaseFlip: 0, bitFlip: 0, amplitudeDamping: 0 }));
-        }
-      },
-      {
-        target: "noise-phase",
-        content: "Now, watch carefully as we introduce 'Phase Flip' noise. Notice how the Bloch vector shrinks towards the Z-axis, destroying phase coherence.",
-        action: () => setNoise(prev => ({ ...prev, phaseFlip: 0.6 }))
-      },
-      {
-        target: "sonification",
-        content: "Listen to the 'Sonification'. The clean tone becomes distorted as entropy increases. This is the audible signal of information leakage.",
-        action: () => setAudioEnabled(true)
-      },
-      {
-        target: "time-machine",
-        content: "We can use the 'Time Machine' to rewind and see exactly when the coherence was lost. Research complete.",
-        action: () => setRunning(false)
-      }
-    ]);
+  const applyQuickState = (thetaDeg: number, phiDeg: number) => {
+    updateParam({ thetaDeg, phiDeg });
+    restartEvolution();
   };
 
   return (
-    <div className="ql-fragility flex flex-col gap-24">
-      <div className="ql-fragility-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-12">
-        <PageHeader
-          title="Fragility Lab"
-          subtitle="Explore how environmental interactions destroy quantum coherence through real-time noise simulation."
-          icon="🔬"
-        />
-        <div className="flex items-center gap-8 self-end sm:self-auto">
-          <div className="hidden md:flex items-center gap-6 px-12 py-6 rounded-lg bg-cyan-950/40 border border-cyan-500/30 text-[10px] font-mono text-cyan-300">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span>Qiskit Aer · Kraus model</span>
-          </div>
-          <button
-            onClick={startResearchTour}
-            className="btn btn-ghost !px-12 !py-6 border border-brand-primary/30 hover:bg-brand-primary/10 flex items-center gap-6 transition-all"
+    <div data-lab-root="true" className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+      {/* ── Top Lab Toolbar ── */}
+      <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            to="/experiments"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium text-slate-300 hover:text-white hover:border-slate-500 transition-colors"
           >
-            <span className="font-orbitron text-[9px] font-bold tracking-widest uppercase opacity-90">Start guided tour</span>
+            <ArrowLeft size={14} /> Labs
+          </Link>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/35 text-[10px] font-bold uppercase tracking-wider text-rose-300">
+              <Activity size={11} /> 3D Decoherence
+            </span>
+            <h1 className="text-sm sm:text-base font-bold text-white truncate">
+              Noise &amp; Decoherence Bench (T₁ / T₂)
+            </h1>
+          </div>
+        </div>
+
+        {/* Presets */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {DECOHERENCE_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => applyPreset(p.id)}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
+                activePresetId === p.id
+                  ? 'bg-rose-600/90 border-rose-300 text-white shadow-sm'
+                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+              }`}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Playback + Classroom Controls */}
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setPaused((v) => !v)}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border ${
+              paused
+                ? 'bg-emerald-600/90 border-emerald-400 text-white'
+                : 'bg-slate-800 border-slate-700 text-slate-100 hover:bg-slate-700'
+            }`}
+          >
+            {paused ? <Play size={13} /> : <Pause size={13} />}
+            {paused ? 'Resume' : 'Pause'}
           </button>
+          <button
+            onClick={restartEvolution}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+            title="Restart from t = 0 µs"
+          >
+            <RotateCcw size={14} />
+          </button>
+          <LabClassroomBar
+            labTitle="3D Noise & Decoherence Bench (T1 / T2)"
+            labSubtitle="Open-system Bloch relaxation, pure dephasing, T2 ≤ 2T1 & purity decay"
+            getShareParams={() => ({
+              preset: activePresetId,
+              t1: params.t1Us,
+              t2: params.t2Us,
+              dep: params.depolRate,
+              w: params.precessionFreq,
+              th: params.thetaDeg,
+              ph: params.phiDeg,
+            })}
+            onRestoreParams={(sp) => {
+              const p = sp.get('preset');
+              if (p) applyPreset(p);
+              const num = (k: string) => {
+                const v = sp.get(k);
+                return v !== null && Number.isFinite(Number(v)) ? Number(v) : undefined;
+              };
+              const patch: Partial<DecoherenceParams> = {
+                ...(num('t1') !== undefined ? { t1Us: Math.max(1, Math.min(200, num('t1')!)) } : {}),
+                ...(num('t2') !== undefined ? { t2Us: Math.max(1, Math.min(400, num('t2')!)) } : {}),
+                ...(num('dep') !== undefined ? { depolRate: Math.max(0, Math.min(0.4, num('dep')!)) } : {}),
+                ...(num('w') !== undefined ? { precessionFreq: Math.max(0, Math.min(6, num('w')!)) } : {}),
+                ...(num('th') !== undefined ? { thetaDeg: Math.max(0, Math.min(180, num('th')!)) } : {}),
+                ...(num('ph') !== undefined ? { phiDeg: Math.max(0, Math.min(360, num('ph')!)) } : {}),
+              };
+              if (Object.keys(patch).length > 0) setParams((prev) => ({ ...prev, ...patch }));
+            }}
+            getReportData={() => ({
+              params: [
+                { label: 'Preset', value: activePresetId },
+                { label: 'Initial State (θ, φ)', value: `(${params.thetaDeg}°, ${params.phiDeg}°)` },
+                { label: 'T₁ Relaxation', value: params.t1Us >= 199 ? '∞ (Ideal)' : `${params.t1Us} µs` },
+                { label: 'Effective T₂', value: params.t2Us >= 399 && params.t1Us >= 199 ? '∞ (Ideal)' : `${effectiveT2.toFixed(1)} µs` },
+                { label: 'Depolarizing Rate', value: `${params.depolRate.toFixed(2)} /µs` },
+                { label: 'Larmor Freq (ω₀)', value: `${params.precessionFreq.toFixed(1)} rad/µs` },
+              ],
+              results: [
+                { label: 'Elapsed Time (t)', value: `${liveState.tUs.toFixed(2)} µs` },
+                { label: 'Bloch Length |r|', value: liveState.blochLength.toFixed(3) },
+                { label: 'Purity Tr(ρ²)', value: liveState.purity.toFixed(3) },
+                { label: 'Coherence √(x²+y²)', value: liveState.coherence.toFixed(3) },
+                { label: 'P(|1⟩) Excited', value: `${(liveState.pOne * 100).toFixed(1)}%` },
+              ],
+            })}
+          />
         </div>
-      </div>
+      </header>
 
-      {/* PS 26140 Alignment Badge */}
-      <div className="ql-fragility-evidence flex items-center justify-between flex-wrap gap-8 p-12 rounded-xl bg-indigo-950/30 border border-indigo-500/20 text-xs text-indigo-300">
-        <div className="flex items-center gap-8">
-          <span className="px-6 py-2 rounded bg-indigo-500/20 text-indigo-200 font-mono text-[10px] font-bold">PS 26140</span>
-          <span><strong>Single-qubit reduced-state decoherence analysis</strong> · Kraus operator mapping ρ ↦ ∑ₖ Kₖ ρ Kₖ†.</span>
-        </div>
-        <div className="flex items-center gap-12 text-[11px] font-mono text-cyan-300">
-          <span>Model: <strong>Qiskit Aer</strong></span>
-          <span>•</span>
-          <span>Simulation: <strong>Analytic Density Matrix</strong></span>
-        </div>
-      </div>
-
-      <div className="ql-fragility-grid grid grid-cols-1 lg:grid-cols-[300px_1fr_360px] gap-24 items-start">
-        {/* Left: Controls */}
-        <div className="flex flex-col gap-24">
-          <Card className="p-20 flex flex-col gap-20">
-            <h3 className="text-sm font-orbitron font-semibold text-text-primary tracking-wider uppercase">Noise Channels</h3>
-            <div className="flex flex-col gap-16 overflow-y-auto max-h-[400px] pr-8 custom-scrollbar">
-              {NOISE_CHANNELS.map(ch => (
-                <div key={ch.id} className="flex flex-col gap-6">
-                  <div className="flex justify-between items-center text-[10px] font-orbitron uppercase text-text-secondary">
-                    <span title={ch.desc} className="cursor-help border-b border-dashed border-text-muted">{ch.label}</span>
-                    <span className="text-brand-primary">{((noise[ch.id as keyof NoiseParams] as number) * 100).toFixed(0)}%</span>
-                  </div>
-                  <input
-                    type="range" min={0} max={1} step={0.01}
-                    value={noise[ch.id as keyof NoiseParams] as number}
-                    onChange={e => setNoise(prev => ({ ...prev, [ch.id]: parseFloat(e.target.value) }))}
-                    className="w-full h-4 bg-brand-border rounded-full appearance-none cursor-pointer accent-brand-primary"
-                  />
-                </div>
-              ))}
+      {/* ── Main 3-Column Studio Workbench ── */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[264px_1fr_330px] gap-3 p-3 min-h-0">
+        {/* LEFT: Noise & Initial State Controls */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3.5 overflow-y-auto">
+          <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">
+              Initial Qubit State
             </div>
-
-            <Divider />
-
-            <div className="flex flex-col gap-12">
-              <h3 className="text-sm font-orbitron font-semibold text-text-primary tracking-wider uppercase">Presets</h3>
-              <div className="grid grid-cols-2 gap-8">
-                {Object.keys(PRESETS).map(p => (
-                  <button key={p} onClick={() => applyPreset(p as any)} className="px-8 py-6 rounded-lg border border-brand-border text-[9px] font-orbitron hover:border-brand-primary transition-all uppercase">{p}</button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-8 mt-12">
-              <button
-                onClick={() => {
-                  setAudioEnabled(!audioEnabled);
-                  resumeAudio();
-                }}
-                className={`btn text-[10px] font-orbitron ${audioEnabled ? 'bg-brand-cyan/20 border-brand-cyan text-brand-cyan' : 'border-brand-border text-text-muted'}`}
-              >
-                {audioEnabled ? 'Sonification on' : 'Audio disabled'}
-              </button>
-              <button
-                onClick={() => setSamplingMode(!samplingMode)}
-                className={`btn text-[10px] font-orbitron ${samplingMode ? 'bg-brand-purple/20 border-brand-purple text-brand-purple' : 'border-brand-border text-text-muted'}`}
-              >
-                {samplingMode ? 'Sampling active' : 'Simulation mode'}
-              </button>
-              <button
-                onClick={() => setRunning(!running)}
-                className={`btn btn-primary w-full ${running ? 'bg-brand-red' : ''}`}
-              >
-                {running ? 'Pause evolution' : 'Resume evolution'}
-              </button>
-              <button onClick={resetSimulation} className="btn btn-secondary w-full">Reset state</button>
-            </div>
-          </Card>
-
-          <Card className="p-20 flex flex-col gap-16">
-            <h3 className="text-sm font-orbitron font-semibold text-text-primary tracking-wider uppercase">Initial State</h3>
-            <div className="grid grid-cols-2 gap-8">
-              {(['plus', 'zero', 'one', 'minus'] as const).map(p => (
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { l: '|+⟩', th: 90, ph: 0 },
+                { l: '|+i⟩', th: 90, ph: 90 },
+                { l: '|1⟩', th: 180, ph: 0 },
+                { l: '|0⟩', th: 0, ph: 0 },
+              ].map((s) => (
                 <button
-                  key={p}
-                  onClick={() => { setPreset(p); resetTo(PRESET_VECTORS[p]); setHistory([]); setGraphData([]); setStepCount(0); }}
-                  className={`px-12 py-8 rounded-lg border text-xs font-mono transition-all ${preset === p ? 'bg-brand-primary border-brand-primary text-white' : 'bg-surface border-brand-border hover:border-brand-primary'}`}
+                  key={s.l}
+                  onClick={() => applyQuickState(s.th, s.ph)}
+                  className={`py-1.5 rounded-lg text-[10.5px] font-mono font-bold border ${
+                    params.thetaDeg === s.th && params.phiDeg === s.ph
+                      ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
                 >
-                  {p === 'plus' ? '|+⟩' : p === 'zero' ? '|0⟩' : p === 'one' ? '|1⟩' : '|−⟩'}
+                  {s.l}
                 </button>
               ))}
             </div>
-          </Card>
-        </div>
-
-        {/* Center: Bloch Sphere & Graph */}
-        <div className="flex flex-col gap-24 w-full min-w-0">
-          <Card className="h-[450px] relative overflow-hidden">
-            <div className="absolute top-20 left-20 z-10">
-              <Badge color={r > 0.95 ? 'green' : r > 0.3 ? 'gold' : 'red'}>
-                {r > 0.95 ? 'Pure State' : r > 0.3 ? 'Mixed State' : 'Maximally Mixed'}
-              </Badge>
-            </div>
-            <div className="absolute top-20 right-20 z-10 flex gap-8">
-              <button onClick={takeSnapshot} className="px-12 py-6 rounded-lg bg-surface/50 border border-brand-border text-[10px] font-orbitron hover:bg-surface transition-all">Capture state</button>
-            </div>
-            <BlochSphere3D ref={blochRef} state={state} health={r * 100} history={evoHistory} />
-            <AnimatePresence>
-              {samplingMode && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  className="absolute inset-x-20 bottom-20 top-20 z-20"
-                >
-                  <ShotVisualizer getShot={getShot} active={running && samplingMode} />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </Card>
-
-          <TimeMachine
-            history={evoHistory}
-            onScrub={scrubToIndex}
-            currentIndex={evoHistory.length - 1}
-            isRunning={running}
-            onTogglePlay={() => setRunning(!running)}
-          />
-
-          <div className="h-[300px] min-w-0">
-            <DecoherenceGraph data={graphData} visibleLines={visibleLines} />
           </div>
-        </div>
 
-        {/* Right: Stats & Snapshots */}
-        <div className="flex flex-col gap-24">
-          <Card className="p-20 flex flex-col gap-20">
-            <div className="flex justify-between items-center">
-              <h3 className="text-sm font-orbitron font-semibold text-text-primary tracking-wider uppercase">Live Statistics</h3>
-              <Badge color="cyan">Qiskit Monitored</Badge>
+          <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/30 space-y-3">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-rose-300">
+              Physical Noise Channels
             </div>
 
-            <div className="flex flex-col gap-12">
-              <div className="flex justify-between items-center p-12 rounded-xl bg-background border border-brand-border">
-                <div className="text-[10px] text-text-muted uppercase">Coherence (Transverse)</div>
-                <div className="text-xl font-mono text-brand-cyan">{transverseCoherence.toFixed(3)}</div>
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-slate-200 font-semibold">T₁ Relaxation (µs)</span>
+                <span className="font-mono font-bold text-rose-300">{params.t1Us >= 199 ? '∞' : params.t1Us}</span>
               </div>
-              <div className="flex justify-between items-center p-12 rounded-xl bg-background border border-brand-border">
-                <div className="text-[10px] text-text-muted uppercase">Purity Tr(ρ²)</div>
-                <div className="text-xl font-mono text-brand-purple">{purity.toFixed(4)}</div>
-              </div>
-              <div className="flex justify-between items-center p-12 rounded-xl bg-background border border-brand-border">
-                <div className="text-[10px] text-text-muted uppercase">Length |r|</div>
-                <div className="text-xl font-mono text-brand-gold">{r.toFixed(3)}</div>
-              </div>
-              <div className="flex items-center justify-between p-10 rounded-xl bg-surface border border-brand-border text-[11px] font-mono">
-                <span className="text-slate-400">Lindblad Bound (T₂ ≤ 2T₁)</span>
-                <span className="text-emerald-400 font-bold flex items-center gap-4">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" /> Compliant
+              <input
+                type="range" min={2} max={200} step={2} value={params.t1Us}
+                onChange={(e) => updateParam({ t1Us: Number(e.target.value) })}
+                className="w-full accent-rose-400 cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-slate-200 font-semibold">T₂ Dephasing (µs)</span>
+                <span className="font-mono font-bold text-cyan-300">
+                  {params.t2Us >= 399 && params.t1Us >= 199 ? '∞' : effectiveT2.toFixed(0)}
                 </span>
               </div>
-            </div>
-
-            {/* AI Decoherence Diagnostic */}
-            <div className="p-14 rounded-xl bg-indigo-950/40 border border-indigo-500/30 flex flex-col gap-8">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-6 text-[10px] font-orbitron font-bold text-cyan-300 uppercase tracking-wider">
-                  State interpretation
+              <input
+                type="range" min={1} max={120} step={1} value={Math.min(120, params.t2Us)}
+                onChange={(e) => updateParam({ t2Us: Number(e.target.value) })}
+                className="w-full accent-cyan-400 cursor-pointer"
+              />
+              {clamped && (
+                <div className="text-[9.5px] text-amber-300 mt-1">
+                  Physically clamped to <strong>T₂ ≤ 2T₁ = {(2 * params.t1Us).toFixed(0)} µs</strong>
                 </div>
-                <span className="text-[9px] font-mono px-6 py-2 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                  Fidelity: {(r * 100).toFixed(1)}%
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                {r > 0.98 ? (
-                  'Superposition is fully coherent. Quantum phase and amplitude are preserved; the state is ready for unitary evolution.'
-                ) : (noise.amplitudeDamping as number) > 0.15 ? (
-                  'T₁ energy relaxation is dominant. The state is losing energy toward the ground state.'
-                ) : (noise.phaseFlip as number) > 0.15 ? (
-                  'T₂-like dephasing is dominant. Relative phase is being randomized without energy exchange.'
-                ) : (noise.depolarizing as number) > 0.15 ? (
-                  'Isotropic depolarization is active. The Bloch vector is contracting toward the maximally mixed state ρ = I/2.'
-                ) : (
-                  'Environmental interaction is underway. Off-diagonal density-matrix terms are decaying.'
-                )}
-              </p>
+              )}
             </div>
 
-            <Divider />
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-slate-200 font-semibold">Depolarizing (γ_dep)</span>
+                <span className="font-mono font-bold text-amber-300">{params.depolRate.toFixed(2)}</span>
+              </div>
+              <input
+                type="range" min={0} max={0.35} step={0.01} value={params.depolRate}
+                onChange={(e) => updateParam({ depolRate: Number(e.target.value) })}
+                className="w-full accent-amber-400 cursor-pointer"
+              />
+            </div>
 
-            <div className="flex flex-col gap-12">
-              <div className="text-[10px] font-orbitron text-text-muted uppercase tracking-widest">Graph Filters</div>
-              <div className="grid grid-cols-2 gap-8">
-                {Object.keys(visibleLines).map(k => (
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-slate-200 font-semibold">Precession (ω₀)</span>
+                <span className="font-mono font-bold text-purple-300">{params.precessionFreq.toFixed(1)}</span>
+              </div>
+              <input
+                type="range" min={0} max={6} step={0.2} value={params.precessionFreq}
+                onChange={(e) => updateParam({ precessionFreq: Number(e.target.value) })}
+                className="w-full accent-purple-400 cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div className="mt-auto pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Graphics quality</span>
+            <button
+              onClick={() => setLowGraphics((v) => !v)}
+              className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
+                lowGraphics
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                  : 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+              }`}
+            >
+              {lowGraphics ? 'Eco' : 'Studio 3D'}
+            </button>
+          </div>
+        </aside>
+
+        {/* CENTER: Studio 3D Bloch Decoherence Stage */}
+        <main className="flex flex-col gap-2.5 min-h-[460px]">
+          <div className="relative flex-1 min-h-[420px]">
+            <Decoherence3DWorkbench
+              ref={benchRef}
+              params={params}
+              paused={paused}
+              onTelemetryTick={setLiveState}
+              lowGraphics={lowGraphics}
+            />
+
+            {/* Floating Live HUD */}
+            <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div className="pointer-events-auto flex items-center gap-2 bg-slate-950/86 backdrop-blur-md border border-rose-500/40 rounded-xl px-3 py-1.5 text-[11px] font-bold">
+                <span className="font-mono text-slate-300">t = {liveState.tUs.toFixed(1)} µs</span>
+                <span className="text-slate-600">|</span>
+                <span className="font-mono text-amber-300">Purity {liveState.purity.toFixed(2)}</span>
+                <span className="text-slate-600">|</span>
+                <span className="font-mono text-cyan-300">Coh {liveState.coherence.toFixed(2)}</span>
+                <span className="text-slate-600">|</span>
+                <span className="font-mono text-rose-300">P(|1⟩) {Math.round(liveState.pOne * 100)}%</span>
+              </div>
+
+              <div className="pointer-events-auto flex items-center gap-1 bg-slate-950/82 backdrop-blur-md border border-slate-700/70 rounded-xl p-1">
+                {(['iso', 'equator', 'top', 'side'] as const).map((view) => (
                   <button
-                    key={k}
-                    onClick={() => setVisibleLines(prev => ({ ...prev, [k]: !prev[k as keyof typeof visibleLines] }))}
-                    className={`px-8 py-4 rounded-lg border text-[9px] font-orbitron transition-all ${visibleLines[k as keyof typeof visibleLines] ? 'bg-brand-primary/10 border-brand-primary text-brand-primary' : 'border-brand-border text-text-muted opacity-50'}`}
+                    key={view}
+                    onClick={() => handleCamera(view)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase transition-colors ${
+                      cameraPreset === view ? 'bg-rose-500/25 text-rose-200' : 'text-slate-400 hover:text-white'
+                    }`}
                   >
-                    {k.toUpperCase()}
+                    {view}
                   </button>
                 ))}
               </div>
             </div>
-          </Card>
 
-          <Card className="p-20 flex flex-col gap-16">
-            <h3 className="text-sm font-orbitron font-semibold text-text-primary tracking-wider uppercase">Snapshots</h3>
-            {snapshots.length === 0 ? (
-              <div className="text-center py-32 opacity-20 italic text-xs">No snapshots yet. Capture the current state to compare it later.</div>
-            ) : (
-              <div className="flex flex-col gap-10">
-                {snapshots.map(s => (
-                  <div key={s.id} className="rounded-xl border border-brand-border overflow-hidden bg-background">
-                    {/* Canvas thumbnail */}
-                    {s.imageUrl && (
-                      <div className="relative w-full h-[120px] bg-black overflow-hidden">
-                        <img
-                          src={s.imageUrl}
-                          alt="Bloch sphere snapshot"
-                          className="w-full h-full object-cover"
-                          style={{ imageRendering: 'crisp-edges' }}
-                        />
-                        <div className="absolute top-6 right-6">
-                          <span className="text-[8px] font-orbitron px-6 py-3 rounded-md bg-black/60 text-brand-cyan border border-brand-cyan/20">
-                            |r|={Math.sqrt(s.state.x ** 2 + s.state.y ** 2 + s.state.z ** 2).toFixed(2)}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                    {/* Data row */}
-                    <div className="flex justify-between items-center px-12 py-8">
-                      <div className="flex flex-col gap-2">
-                        <span className="text-[9px] text-text-muted">{new Date(s.timestamp).toLocaleTimeString()}</span>
-                        <span className="text-[9px] font-mono text-white/50">
-                          ({s.state.x.toFixed(2)}, {s.state.y.toFixed(2)}, {s.state.z.toFixed(2)})
-                        </span>
-                      </div>
-                      <div className="flex gap-6">
-                        {s.imageUrl && (
-                          <a
-                            href={s.imageUrl}
-                            download={`bloch-${new Date(s.timestamp).toISOString().slice(0, 19).replace(/:/g, '-')}.png`}
-                            className="px-8 py-4 rounded-md border border-brand-border text-[8px] hover:border-brand-cyan text-brand-cyan transition-all"
-                          >Save</a>
-                        )}
-                        <button
-                          onClick={() => resetTo(s.state)}
-                          className="px-8 py-4 rounded-md border border-brand-border text-[8px] hover:border-brand-primary transition-all"
-                        >RESTORE</button>
-                      </div>
-                    </div>
+            <div className="absolute bottom-3 left-3 pointer-events-none bg-slate-950/78 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1 text-[10px] text-slate-300">
+              Watch the glowing vector spiral inside the glass sphere toward the mixed core <strong>ρ = I/2</strong> (or climb to <strong>|0⟩</strong> under T₁)!
+            </div>
+          </div>
+
+          {/* Predict Before Observing */}
+          {activePreset.prediction && (
+            <section className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex-1 min-w-[240px]">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      <ShieldAlert size={12} /> Predict Before Decaying
+                    </span>
+                    <span className="text-[10px] text-slate-500">{activePreset.name}</span>
                   </div>
-                ))}
+                  <p className="text-xs sm:text-[13px] font-medium text-slate-100">
+                    {activePreset.prediction.question}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activePreset.prediction.options.map((opt) => {
+                    const picked = selectedPrediction === opt.id;
+                    let style = 'bg-slate-900 border-slate-700 text-slate-200 hover:border-rose-400/60';
+                    if (predictionRevealed && opt.isCorrect) style = 'bg-emerald-950/80 border-emerald-400 text-emerald-100';
+                    else if (predictionRevealed && picked && !opt.isCorrect) style = 'bg-rose-950/80 border-rose-400 text-rose-100';
+                    return (
+                      <button
+                        key={opt.id}
+                        onClick={() => { setSelectedPrediction(opt.id); setPredictionRevealed(true); restartEvolution(); }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-semibold transition-all ${style}`}
+                      >
+                        {predictionRevealed && opt.isCorrect && <CheckCircle2 size={13} className="text-emerald-400" />}
+                        {predictionRevealed && picked && !opt.isCorrect && <XCircle size={13} className="text-rose-400" />}
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            )}
-          </Card>
-        </div>
+              {predictionRevealed && (
+                <div className="mt-2.5 pt-2.5 border-t border-slate-800/80 text-xs text-cyan-100/95 leading-relaxed">
+                  <strong className="text-cyan-300">Physics Reveal:</strong> {activePreset.prediction.reveal}
+                </div>
+              )}
+            </section>
+          )}
+        </main>
+
+        {/* RIGHT: 3-Tab Smart Inspector */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3 overflow-y-auto">
+          <div className="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+            {(
+              [
+                { id: 'decay', label: 'Decay', icon: Activity },
+                { id: 'learn', label: 'Learn', icon: BookOpen },
+                { id: 'link', label: 'Connect', icon: Code2 },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setRightTab(tab.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors ${
+                    rightTab === tab.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Icon size={12} /> {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {rightTab === 'decay' && (
+            <div className="flex flex-col gap-3">
+              <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Decay Curves
+                  </span>
+                  <div className="flex gap-2 text-[9px] font-bold">
+                    <span className="text-amber-300">━ Purity</span>
+                    <span className="text-cyan-300">━ Coh</span>
+                    <span className="text-rose-300">┄ |1⟩</span>
+                  </div>
+                </div>
+                <DecayOscilloscope params={params} currentTimeUs={liveState.tUs} />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2 rounded-xl bg-slate-900/75 border border-slate-800">
+                  <div className="text-sm font-mono font-bold text-amber-300">{liveState.blochLength.toFixed(2)}</div>
+                  <div className="text-[9px] text-slate-400">|r| Vector</div>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-900/75 border border-slate-800">
+                  <div className="text-sm font-mono font-bold text-cyan-300">{effectiveT2.toFixed(0)}µs</div>
+                  <div className="text-[9px] text-slate-400">Eff. T₂</div>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-900/75 border border-slate-800">
+                  <div className="text-sm font-mono font-bold text-emerald-300">
+                    {tPhiRate > 1e-4 ? (1 / tPhiRate).toFixed(1) : '∞'}
+                  </div>
+                  <div className="text-[9px] text-slate-400">T_φ (µs)</div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/25 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                    Positivity Bound T₂ ≤ 2T₁
+                  </span>
+                  <button onClick={() => setShowMath((v) => !v)} className="text-[10px] font-semibold text-cyan-300 hover:underline">
+                    {showMath ? 'Hide math' : 'Show math'}
+                  </button>
+                </div>
+                <p className="text-[11.5px] text-slate-200 leading-relaxed">
+                  Any physical qubit loses phase coherence at least half as fast as it loses energy — so purity <strong>Tr(ρ²)</strong> stays bounded between <strong>0.5</strong> and <strong>1.0</strong>.
+                </p>
+                {showMath && (
+                  <div className="pt-2 border-t border-indigo-500/20 font-mono text-[10px] text-cyan-200 space-y-0.5">
+                    <div>1/T₂ = 1/(2T₁) + 1/T_φ</div>
+                    <div>Tr(ρ²) = (1 + rₓ² + rᵧ² + r_z²) / 2</div>
+                    <div>r_xy(t) = r_xy(0) · e^(−t/T₂ − γ_dep t)</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {rightTab === 'learn' && (
+            <div className="flex flex-col gap-2.5 text-[11.5px] leading-relaxed">
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300 mb-1">
+                  T₁ = Energy Relaxation Time
+                </div>
+                <p className="text-slate-300">
+                  Measures how long an excited <strong>|1⟩</strong> qubit survives before dropping its energy into the fridge and falling back to <strong>|0⟩</strong>.
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-1">
+                  T₂ = Phase Coherence Time
+                </div>
+                <p className="text-slate-300">
+                  Measures how long a superposition remembers its relative phase before tiny frequency jitters scramble it into a classical coin flip.
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/25">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                  Why NISQ Chips Need Error Mitigation
+                </div>
+                <p className="text-slate-200">
+                  Every real gate takes tens of nanoseconds — run too many gates and <strong>t ≳ T₂</strong>, erasing quantum interference before readout!
+                </p>
+              </div>
+            </div>
+          )}
+
+          {rightTab === 'link' && (
+            <div className="flex flex-col gap-2.5">
+              <p className="text-[11.5px] text-slate-300 leading-relaxed">
+                See how real superconducting hardware fights this exact thermal noise inside the <strong>15 mK dilution refrigerator</strong>!
+              </p>
+              <Link
+                to="/quantum-lens"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/40 text-amber-200 text-xs font-bold"
+              >
+                <Atom size={14} /> Open 3D Dilution Refrigerator
+              </Link>
+              <Link
+                to="/labs/studio"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+              >
+                <Code2 size={14} /> Toggle Noise in Circuit Studio
+              </Link>
+              <Link
+                to="/experiments/cavity-qed"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
+              >
+                <Sparkles size={14} /> Cavity QED &amp; Leakage 3D
+              </Link>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

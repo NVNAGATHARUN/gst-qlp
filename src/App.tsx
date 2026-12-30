@@ -219,6 +219,10 @@ export default function App() {
                         element={<Teleportation />}
                       />
                       <Route
+                        path="/experiments/decoherence"
+                        element={<FragilityLab />}
+                      />
+                      <Route
                         path="/explore/experiments"
                         element={<ExperimentsIndex />}
                       />

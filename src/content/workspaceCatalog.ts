@@ -59,11 +59,11 @@ export const LAB_RESOURCES: WorkspaceResource[] = [
     art: 2,
   },
   {
-    title: "Quantum fragility",
+    title: "Noise & Decoherence 3D (T₁/T₂)",
     description:
-      "Explore how relaxation, dephasing, and noise change a quantum state.",
-    question: "What does noise do to a qubit?",
-    takeaway: "Compare ideal and noisy state behavior.",
+      "Watch a glowing 3D Bloch vector spiral inward under T₁ relaxation, T₂ pure dephasing, and depolarizing noise with live purity tracking.",
+    question: "How does real-world noise erode a qubit's coherence?",
+    takeaway: "Enforce T₂ ≤ 2T₁ and compare ideal vs. NISQ evolution.",
     to: "/labs/fragility",
     category: "Open experiments",
     level: "Intermediate",
