@@ -81,15 +81,26 @@ export const LAB_RESOURCES: WorkspaceResource[] = [
     art: 3,
   },
   {
-    title: "Stern–Gerlach experiment",
+    title: "Stern–Gerlach 3D bench",
     description:
-      "Explore spin measurements and the consequences of changing a basis.",
+      "Snap together rotatable magnets and blockers to explore spin collapse.",
     question: "How does the measurement axis matter?",
-    takeaway: "Observe spin results across different axes.",
+    takeaway: "Witness the SG-Z → SG-X → SG-Z quantum surprise.",
     to: "/experiments/stern-gerlach",
     category: "Physics",
     level: "Intermediate",
     art: 0,
+  },
+  {
+    title: "Mach–Zehnder 3D lab",
+    description:
+      "Dial phase φ and toggle a which-way sensor on a 3D optical bench.",
+    question: "Why does peeking destroy interference?",
+    takeaway: "See H → Rz(φ) → H interference live in 3D waves & photons.",
+    to: "/experiments/mach-zehnder",
+    category: "Physics",
+    level: "Beginner",
+    art: 2,
   },
   {
     title: "Cavity QED",

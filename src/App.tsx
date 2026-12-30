@@ -72,6 +72,7 @@ const LearningBySimulation = lazy(
 );
 const ExperimentsIndex = lazy(() => import("./routes/Experiments/Index"));
 const SternGerlach = lazy(() => import("./routes/Experiments/SternGerlach"));
+const MachZehnder = lazy(() => import("./routes/Experiments/MachZehnder"));
 const BellState = lazy(() => import("./routes/Experiments/BellState"));
 const CavityQed = lazy(() => import("./routes/Experiments/CavityQed"));
 const Grover = lazy(() => import("./routes/Experiments/Grover"));
@@ -191,6 +192,10 @@ export default function App() {
                         element={<SternGerlach />}
                       />
                       <Route
+                        path="/experiments/mach-zehnder"
+                        element={<MachZehnder />}
+                      />
+                      <Route
                         path="/experiments/bell-state"
                         element={<BellState />}
                       />
@@ -206,6 +211,10 @@ export default function App() {
                       <Route
                         path="/explore/experiments/stern-gerlach"
                         element={<SternGerlach />}
+                      />
+                      <Route
+                        path="/explore/experiments/mach-zehnder"
+                        element={<MachZehnder />}
                       />
                       <Route
                         path="/explore/experiments/bell-state"

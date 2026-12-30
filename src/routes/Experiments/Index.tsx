@@ -6,13 +6,23 @@ import { Card, PageHeader, Badge } from '../../components/UI';
 const experiments = [
   {
     id: 'stern-gerlach',
-    title: 'Stern–Gerlach',
+    title: 'Stern–Gerlach 3D',
     icon: '🧲',
-    tag: 'Particle Physics',
-    desc: 'Fire silver atoms through a non-uniform magnetic field. Watch quantum spin quantization collapse superposition into two discrete, classically-impossible paths.',
+    tag: '3D Virtual Lab · Spin',
+    desc: 'Build a chain of rotatable magnets on a 3D optical rail. Block arms, fire silver atoms, and experience the SG-Z → SG-X → SG-Z quantum surprise.',
     difficulty: 'Beginner',
     color: 'cyan',
     concepts: ['Spin Quantization', 'Measurement Collapse', 'Superposition']
+  },
+  {
+    id: 'mach-zehnder',
+    title: 'Mach–Zehnder 3D',
+    icon: '🌊',
+    tag: '3D Virtual Lab · Optics',
+    desc: 'Dial optical phase φ on a photorealistic 3D quantum table. Switch between live 3D waves, laser beams, and single photons — then toggle the which-way sensor to watch interference vanish.',
+    difficulty: 'Beginner',
+    color: 'gold',
+    concepts: ['Wave Interference', 'Phase Flip (Z Gate)', 'Observer Effect']
   },
   {
     id: 'cavity-qed',
