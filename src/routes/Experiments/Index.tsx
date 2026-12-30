@@ -35,6 +35,16 @@ const experiments = [
     concepts: ['Wave–Particle Duality', 'Diffraction', 'Which-Slit Collapse']
   },
   {
+    id: 'bb84',
+    title: 'BB84 QKD 3D',
+    icon: '🔐',
+    tag: '3D Optical Fiber · Crypto',
+    desc: 'Send polarized photons between Alice and Bob across an optical fiber. Drop Eve in the middle directly in 3D, watch photon arrows twist, and catch spying via the 11% QBER alarm.',
+    difficulty: 'Intermediate',
+    color: 'cyan',
+    concepts: ['No-Cloning Theorem', 'Basis Sifting', 'QBER Security']
+  },
+  {
     id: 'cavity-qed',
     title: 'Cavity QED',
     icon: '💎',

@@ -114,6 +114,17 @@ export const LAB_RESOURCES: WorkspaceResource[] = [
     art: 1,
   },
   {
+    title: "BB84 QKD 3D lab",
+    description:
+      "Catch an eavesdropper on a 3D polarized-photon fiber link.",
+    question: "Why can’t Eve copy a secret quantum key?",
+    takeaway: "Drop Eve onto the fiber and watch QBER cross 11%.",
+    to: "/experiments/bb84",
+    category: "Physics",
+    level: "Intermediate",
+    art: 3,
+  },
+  {
     title: "Cavity QED",
     description:
       "Investigate how light and matter interact inside a quantum cavity.",
