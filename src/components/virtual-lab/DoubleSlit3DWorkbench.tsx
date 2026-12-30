@@ -16,6 +16,7 @@ import {
   createAmbientFluxParticles,
   createBreadboardPBR,
   createStudioComposer,
+  createVolumetricBeamMaterial,
   type StudioComposerBundle,
 } from './studioPipeline';
 
@@ -695,14 +696,8 @@ const DoubleSlit3DWorkbench = forwardRef<DoubleSlit3DHandle, DoubleSlit3DWorkben
       sensorBar.position.y = -0.2;
       sensorGroup.add(sensorBar);
 
-      const sensorBeamMat = new THREE.MeshBasicMaterial({
-        color: 0x34d399,
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const sensorBeamL = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.14, 1.55, 10, 1, true), sensorBeamMat);
+      const sensorBeamMat = createVolumetricBeamMaterial(0x34d399, 0);
+      const sensorBeamL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.17, 1.55, 16, 1, true), sensorBeamMat);
       sensorBeamL.position.set(0, -0.95, -0.9);
       sensorGroup.add(sensorBeamL);
       const sensorBeamR = sensorBeamL.clone();
@@ -872,7 +867,8 @@ const DoubleSlit3DWorkbench = forwardRef<DoubleSlit3DHandle, DoubleSlit3DWorkben
         sensorLedMat.color.set(sensorActive ? (sensorFlashRef.current > 0 ? 0x6ee7b7 : 0xfbbf24) : 0x475569);
         sensorLedMat.emissive.set(sensorActive ? (sensorFlashRef.current > 0 ? 0x10b981 : 0xd97706) : 0x1e293b);
         sensorLedMat.emissiveIntensity = sensorActive ? (sensorFlashRef.current > 0 ? 2.5 : 1.0) : 0.25;
-        sensorBeamMat.opacity = sensorActive ? (sensorFlashRef.current > 0 ? 0.55 : 0.2 * cfg.detectorStrength) : 0;
+        sensorBeamMat.uniforms.uTime.value = t;
+        sensorBeamMat.uniforms.uIntensity.value = sensorActive ? (sensorFlashRef.current > 0 ? 1.1 : 0.42 * cfg.detectorStrength) : 0;
         sensorLabel.element.innerHTML = `WHICH-SLIT SENSOR<div style="font-size:8.5px;font-weight:600;color:${
           sensorActive ? '#fbbf24' : '#94a3b8'
         }">${sensorActive ? `ON (${Math.round(cfg.detectorStrength * 100)}%)` : 'OFF · Click to peek'}</div>`;

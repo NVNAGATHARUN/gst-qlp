@@ -15,6 +15,7 @@ import {
   createAmbientFluxParticles,
   createBreadboardPBR,
   createStudioComposer,
+  createVolumetricBeamMaterial,
   type StudioComposerBundle,
 } from './studioPipeline';
 
@@ -451,9 +452,10 @@ const BellChsh3DWorkbench = forwardRef<BellChsh3DHandle, BellChsh3DWorkbenchProp
       pumpTower.rotation.x = Math.PI / 2;
       pumpTower.position.set(0, BEAM_Y, 2.55);
       crystalRoot.add(pumpTower);
+      const pumpBeamMat = createVolumetricBeamMaterial(0xc084fc, 1.05);
       const pumpBeam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.04, 0.04, 2.1, 10),
-        new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+        new THREE.CylinderGeometry(0.085, 0.085, 2.1, 18, 1, true),
+        pumpBeamMat
       );
       pumpBeam.rotation.x = Math.PI / 2;
       pumpBeam.position.set(0, BEAM_Y, 1.35);
@@ -787,6 +789,7 @@ const BellChsh3DWorkbench = forwardRef<BellChsh3DHandle, BellChsh3DWorkbenchProp
           }
         }
 
+        pumpBeamMat.uniforms.uTime.value = performance.now() * 0.001;
         fluxParticles.update(performance.now() * 0.001, 0.12 + (1 - configRef.current.visibility) * 1.1);
         if (studioComposer) {
           studioComposer.render();
