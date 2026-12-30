@@ -160,11 +160,11 @@ export const ALGORITHM_RESOURCES: WorkspaceResource[] = [
     art: 0,
   },
   {
-    title: "Grover’s search",
+    title: "Grover’s Search 3D",
     description:
-      "Mark a target and watch its probability change across search rounds.",
-    question: "How does a marked answer become likely?",
-    takeaway: "See oracle and diffusion steps amplify the target.",
+      "Click a 3D pillar to mark your target, flip its phase below zero with the Oracle, and reflect across the glowing mean plane.",
+    question: "How does a marked answer become likely—and what is over-rotation?",
+    takeaway: "Master amplitude amplification and quadratic √N speedup.",
     to: "/explore/algorithms/grover",
     category: "Search & transforms",
     level: "Intermediate",

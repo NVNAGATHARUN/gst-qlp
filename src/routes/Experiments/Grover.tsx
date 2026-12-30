@@ -1,643 +1,746 @@
-import React, { useState, useCallback, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  Activity,
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  Code2,
+  Copy,
+  Pause,
   Play,
   RotateCcw,
-  ChevronLeft,
-  ChevronRight,
-  Search,
+  ShieldAlert,
+  Sparkles,
+  Target,
+  Waves,
+  XCircle,
   Zap,
-  BarChart3,
-  Info,
-  CheckCircle2,
-  AlertTriangle,
-  ArrowLeft,
-} from "lucide-react";
-import { Card, Badge } from "../../components/UI";
-import { runGrover, type GroverResult } from "../../api/grover";
+} from 'lucide-react';
+import Grover3DWorkbench, {
+  type Grover3DHandle,
+  type GroverCameraPreset,
+} from '../../components/virtual-lab/Grover3DWorkbench';
 import {
-  ExperimentStatus,
-  ResultBanner,
-} from "../../components/AlgorithmLabUI";
+  GROVER_PRESETS,
+  bitstring,
+  buildGroverQasm,
+  buildGroverSequence,
+  classicalExpectedQueries,
+  exactTargetProbability,
+  numStates,
+  optimalIterations,
+  sampleMeasurement,
+} from '../../lib/labs/groverEngine';
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+type RightTab = 'ampl' | 'race' | 'learn' | 'code';
 
-const QUBIT_OPTIONS = [2, 3, 4] as const;
-type NQubits = (typeof QUBIT_OPTIONS)[number];
+function OverRotationChart({
+  numQubits,
+  currentIter,
+  maxIter,
+}: {
+  numQubits: 2 | 3 | 4;
+  currentIter: number;
+  maxIter: number;
+}) {
+  const W = 280;
+  const H = 138;
+  const PL = 28;
+  const PR = 12;
+  const PT = 14;
+  const PB = 22;
+  const iw = W - PL - PR;
+  const ih = H - PT - PB;
+  const kOpt = optimalIterations(numQubits);
 
-function allBinaryStrings(n: number): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < 1 << n; i++) {
-    out.push(i.toString(2).padStart(n, "0"));
+  const toX = (k: number) => PL + (k / Math.max(1, maxIter)) * iw;
+  const toY = (p: number) => PT + (1 - Math.max(0, Math.min(1, p))) * ih;
+
+  const smoothPts: string[] = [];
+  for (let i = 0; i <= 60; i++) {
+    const k = (i / 60) * maxIter;
+    const p = exactTargetProbability(numQubits, k);
+    smoothPts.push(`${i === 0 ? 'M' : 'L'} ${toX(k).toFixed(1)} ${toY(p).toFixed(1)}`);
   }
-  return out;
-}
-
-function classicalAvgChecks(n: number): number {
-  return Math.round((1 << n) / 2);
-}
-
-// ─── Component ────────────────────────────────────────────────────────────────
-
-export default function GroverLab() {
-  const [nQubits, setNQubits] = useState<NQubits>(2);
-  const [targetState, setTargetState] = useState<string>("11");
-  const [shots, setShots] = useState<number>(1024);
-  const [result, setResult] = useState<GroverResult | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [iterationIdx, setIterationIdx] = useState<number>(0);
-  const [showMisconception, setShowMisconception] = useState(false);
-  const requestSeq = useRef(0);
-
-  useEffect(
-    () => () => {
-      requestSeq.current += 1;
-    },
-    [],
-  );
-
-  const bases = allBinaryStrings(nQubits);
-  const N = 1 << nQubits;
-
-  // Reset target state when qubit count changes
-  const handleNQubitsChange = (n: NQubits) => {
-    requestSeq.current += 1;
-    setNQubits(n);
-    setTargetState("0".repeat(n));
-    setResult(null);
-    setIterationIdx(0);
-    setErrorMsg(null);
-    setIsLoading(false);
-  };
-
-  const toggleTargetBit = (idx: number) => {
-    requestSeq.current += 1;
-    const arr = targetState.split("");
-    arr[idx] = arr[idx] === "0" ? "1" : "0";
-    setTargetState(arr.join(""));
-    setResult(null);
-    setIterationIdx(0);
-    setErrorMsg(null);
-    setIsLoading(false);
-  };
-
-  const handleShotsChange = (value: number) => {
-    requestSeq.current += 1;
-    setShots(value);
-    setResult(null);
-    setIterationIdx(0);
-    setErrorMsg(null);
-    setIsLoading(false);
-  };
-
-  const handleRun = useCallback(async () => {
-    const seq = ++requestSeq.current;
-    setIsLoading(true);
-    setErrorMsg(null);
-    setResult(null);
-    setIterationIdx(0);
-    try {
-      const res = await runGrover({
-        n_qubits: nQubits,
-        target_state: targetState,
-        shots,
-      });
-      if (seq === requestSeq.current) {
-        setResult(res);
-        setIterationIdx(res.optimal_iterations); // show final iteration by default
-      }
-    } catch (e: any) {
-      if (seq === requestSeq.current)
-        setErrorMsg(e.message ?? "Simulation failed");
-    } finally {
-      if (seq === requestSeq.current) setIsLoading(false);
-    }
-  }, [nQubits, targetState, shots]);
-
-  // Current iteration snapshot for visualization
-  const snapshot = result?.amplitude_snapshots[iterationIdx] ?? null;
-  const maxProb = snapshot
-    ? Math.max(...snapshot.map((a) => a.probability))
-    : 1;
 
   return (
-    <div className="algorithm-lab al-grover min-h-screen bg-[#070b14] text-slate-100 p-4 sm:p-6 lg:p-8">
-      {/* ─── Header ─────────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto mb-6 pb-6 border-b border-slate-800">
-        <div className="flex items-center gap-2 text-sm text-slate-400 mb-4">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block select-none" aria-label="Grover probability vs iterations">
+      {[0, 0.5, 1].map((v) => (
+        <g key={v}>
+          <line
+            x1={PL}
+            y1={toY(v)}
+            x2={W - PR}
+            y2={toY(v)}
+            stroke="rgba(148,163,184,0.14)"
+            strokeDasharray={v === 0.5 ? '3 3' : undefined}
+          />
+          <text x={PL - 4} y={toY(v) + 3} fill="#94a3b8" fontSize="7.5" textAnchor="end" fontFamily="monospace">
+            {Math.round(v * 100)}
+          </text>
+        </g>
+      ))}
+      <line
+        x1={toX(kOpt)}
+        y1={PT}
+        x2={toX(kOpt)}
+        y2={H - PB}
+        stroke="#34d399"
+        strokeWidth="1.2"
+        strokeDasharray="3 2"
+      />
+      <text x={toX(kOpt)} y={PT - 3} fill="#34d399" fontSize="7" textAnchor="middle" fontFamily="monospace">
+        k*={kOpt}
+      </text>
+      <path d={smoothPts.join(' ')} fill="none" stroke="#a855f7" strokeWidth="2.1" strokeLinecap="round" />
+      {Array.from({ length: maxIter + 1 }, (_, k) => {
+        const p = exactTargetProbability(numQubits, k);
+        const active = k === currentIter;
+        return (
+          <g key={k}>
+            <circle
+              cx={toX(k)}
+              cy={toY(p)}
+              r={active ? 4.8 : 2.8}
+              fill={active ? '#fbbf24' : '#38bdf8'}
+              stroke="#060a14"
+              strokeWidth="1.3"
+            />
+            <text x={toX(k)} y={H - 6} fill={active ? '#fbbf24' : '#94a3b8'} fontSize="7.5" textAnchor="middle" fontFamily="monospace">
+              {k}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export default function Grover() {
+  const benchRef = useRef<Grover3DHandle>(null);
+
+  const [activePresetId, setActivePresetId] = useState<string>('3q-optimal');
+  const [numQubits, setNumQubits] = useState<2 | 3 | 4>(3);
+  const [targetIndex, setTargetIndex] = useState<number>(5);
+  const [stepIdx, setStepIdx] = useState<number>(0);
+  const [autoRunning, setAutoRunning] = useState(false);
+
+  const [cameraPreset, setCameraPreset] = useState<GroverCameraPreset>('iso');
+  const [rightTab, setRightTab] = useState<RightTab>('ampl');
+  const [showMath, setShowMath] = useState(false);
+  const [lowGraphics, setLowGraphics] = useState(false);
+
+  const [selectedPrediction, setSelectedPrediction] = useState<string | null>(null);
+  const [predictionRevealed, setPredictionRevealed] = useState(false);
+
+  const [lastMeasured, setLastMeasured] = useState<number | null>(null);
+  const [shotsTotal, setShotsTotal] = useState(0);
+  const [shotsHit, setShotsHit] = useState(0);
+  const [classicalQueries, setClassicalQueries] = useState(0);
+  const [copiedQasm, setCopiedQasm] = useState(false);
+
+  const maxIter = useMemo(() => Math.min(8, optimalIterations(numQubits) + 3), [numQubits]);
+  const kOpt = useMemo(() => optimalIterations(numQubits), [numQubits]);
+  const N = useMemo(() => numStates(numQubits), [numQubits]);
+  const avgClassical = useMemo(() => classicalExpectedQueries(numQubits), [numQubits]);
+
+  const sequence = useMemo(
+    () => buildGroverSequence(numQubits, targetIndex, maxIter),
+    [numQubits, targetIndex, maxIter]
+  );
+  const safeStepIdx = Math.min(stepIdx, sequence.length - 1);
+  const snapshot = sequence[safeStepIdx];
+
+  const activePreset = useMemo(
+    () => GROVER_PRESETS.find((p) => p.id === activePresetId) ?? GROVER_PRESETS[0],
+    [activePresetId]
+  );
+
+  const resetShots = useCallback(() => {
+    setLastMeasured(null);
+    setShotsTotal(0);
+    setShotsHit(0);
+    setClassicalQueries(0);
+  }, []);
+
+  const stepForward = useCallback(() => {
+    setStepIdx((prev) => {
+      if (prev >= sequence.length - 1) {
+        setAutoRunning(false);
+        return prev;
+      }
+      const next = prev + 1;
+      const nextSnap = sequence[next];
+      if (nextSnap.phase === 'oracle') {
+        benchRef.current?.triggerOraclePulse(targetIndex);
+      } else if (nextSnap.phase === 'diffusion') {
+        benchRef.current?.triggerDiffusionWave();
+      }
+      return next;
+    });
+  }, [sequence, targetIndex]);
+
+  useEffect(() => {
+    if (!autoRunning) return;
+    const id = window.setInterval(stepForward, 1200);
+    return () => window.clearInterval(id);
+  }, [autoRunning, stepForward]);
+
+  const applyPreset = (id: string) => {
+    const p = GROVER_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    setAutoRunning(false);
+    setActivePresetId(p.id);
+    setNumQubits(p.numQubits);
+    setTargetIndex(p.targetIndex);
+    setStepIdx(p.initialIteration * 2); // jump to post-diffusion snapshot of initialIteration
+    setSelectedPrediction(null);
+    setPredictionRevealed(false);
+    resetShots();
+  };
+
+  const handleSetQubits = (n: 2 | 3 | 4) => {
+    setAutoRunning(false);
+    setNumQubits(n);
+    setTargetIndex((prev) => prev % numStates(n));
+    setStepIdx(0);
+    resetShots();
+  };
+
+  const handleSelectTarget = useCallback(
+    (idx: number) => {
+      setAutoRunning(false);
+      setTargetIndex(idx);
+      setStepIdx(0);
+      resetShots();
+      benchRef.current?.triggerOraclePulse(idx);
+    },
+    [resetShots]
+  );
+
+  const handleMeasureShot = () => {
+    const outcome = sampleMeasurement(snapshot.amplitudes);
+    setLastMeasured(outcome);
+    setShotsTotal((t) => t + 1);
+    if (outcome === targetIndex) setShotsHit((h) => h + 1);
+    benchRef.current?.triggerMeasureBeam(outcome);
+    setRightTab('race');
+  };
+
+  const handleRunClassicalCheck = () => {
+    // Random brute-force check simulation until finding target
+    let tries = 0;
+    const seen = new Set<number>();
+    while (tries < N) {
+      tries += 1;
+      let pick = Math.floor(Math.random() * N);
+      while (seen.has(pick)) pick = (pick + 1) % N;
+      seen.add(pick);
+      if (pick === targetIndex) break;
+    }
+    setClassicalQueries(tries);
+    setRightTab('race');
+  };
+
+  const handleCamera = (preset: GroverCameraPreset) => {
+    setCameraPreset(preset);
+    benchRef.current?.setCameraPreset(preset);
+  };
+
+  const qasmSnippet = useMemo(
+    () => buildGroverQasm(numQubits === 4 ? 3 : numQubits, targetIndex % numStates(numQubits === 4 ? 3 : numQubits)),
+    [numQubits, targetIndex]
+  );
+
+  const copyQasm = () => {
+    navigator.clipboard?.writeText(qasmSnippet).catch(() => {});
+    setCopiedQasm(true);
+    window.setTimeout(() => setCopiedQasm(false), 1600);
+  };
+
+  const nextActionLabel =
+    safeStepIdx >= sequence.length - 1
+      ? 'Done'
+      : sequence[safeStepIdx + 1].phase === 'oracle'
+        ? '1. Oracle Flip'
+        : '2. Diffusion Wave';
+
+  return (
+    <div className="min-h-[calc(100vh-76px)] bg-[#050811] text-slate-100 flex flex-col">
+      {/* ── Top Lab Toolbar ── */}
+      <header className="px-4 py-2.5 border-b border-slate-800/90 bg-[#0b1120] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <Link
-            to="/explore/algorithms"
-            className="hover:text-cyan-400 transition-colors flex items-center gap-1"
+            to="/labs"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium text-slate-300 hover:text-white hover:border-slate-500 transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" /> Algorithm Labs
+            <ArrowLeft size={14} /> Labs
           </Link>
-          <span>/</span>
-          <span className="text-cyan-400">AL-03</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/35 text-[10px] font-bold uppercase tracking-wider text-purple-300">
+              <Sparkles size={11} /> 3D Grover Arena
+            </span>
+            <h1 className="text-sm sm:text-base font-bold text-white truncate">
+              Grover’s Search &amp; Amplitude Amplification
+            </h1>
+          </div>
         </div>
 
-        <div className="al-header-main flex flex-col md:flex-row md:items-start justify-between gap-4">
-          <div>
-            <div className="al-title-line flex items-center gap-3 mb-1">
-              <h1 className="text-2xl sm:text-3xl font-orbitron font-bold tracking-wide bg-gradient-to-r from-violet-400 to-cyan-400 bg-clip-text text-transparent">
-                Grover's Search Lab (AL-03)
-              </h1>
-              <Badge color="purple">Amplitude Amplification</Badge>
-              <Badge color="cyan">Qiskit Aer</Badge>
+        {/* Presets */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {GROVER_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => applyPreset(p.id)}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
+                activePresetId === p.id
+                  ? 'bg-purple-600/90 border-purple-300 text-white shadow-sm'
+                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+              }`}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Step Controls */}
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={stepForward}
+            disabled={safeStepIdx >= sequence.length - 1}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-40 ${
+              nextActionLabel.startsWith('1')
+                ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                : 'bg-cyan-600 hover:bg-cyan-500 text-white'
+            }`}
+          >
+            {nextActionLabel.startsWith('1') ? <Target size={13} /> : <Waves size={13} />}
+            {nextActionLabel}
+          </button>
+          <button
+            onClick={() => setAutoRunning((v) => !v)}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border ${
+              autoRunning
+                ? 'bg-amber-600/90 border-amber-400 text-white'
+                : 'bg-slate-800 border-slate-700 text-slate-100 hover:bg-slate-700'
+            }`}
+          >
+            {autoRunning ? <Pause size={13} /> : <Play size={13} />}
+            {autoRunning ? 'Pause' : 'Auto'}
+          </button>
+          <button
+            onClick={handleMeasureShot}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold"
+          >
+            <Zap size={13} /> Measure
+          </button>
+          <button
+            onClick={() => {
+              setAutoRunning(false);
+              setStepIdx(0);
+              resetShots();
+            }}
+            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+            title="Reset to uniform superposition"
+          >
+            <RotateCcw size={14} />
+          </button>
+        </div>
+      </header>
+
+      {/* ── Main 3-Column Tinkercad Workbench ── */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[264px_1fr_330px] gap-3 p-3 min-h-0">
+        {/* LEFT: Search Space & Target Controls */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3.5 overflow-y-auto">
+          <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-purple-300">
+              Search Space Size (N = 2ⁿ)
             </div>
-            <p className="text-slate-400 text-sm max-w-2xl">
-              Watch how Grover's oracle and diffusion operator geometrically
-              amplify the target state's amplitude — proving this is{" "}
-              <span className="text-violet-300 font-semibold">
-                NOT brute-force
-              </span>{" "}
-              search but a quadratic speedup through interference.
+            <div className="grid grid-cols-3 gap-1.5">
+              {([2, 3, 4] as const).map((n) => (
+                <button
+                  key={n}
+                  onClick={() => handleSetQubits(n)}
+                  className={`py-2 rounded-lg text-[11px] font-bold border transition-all ${
+                    numQubits === n
+                      ? 'bg-purple-600/30 border-purple-400 text-purple-100'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {n}Q · {1 << n}
+                </button>
+              ))}
+            </div>
+            <div className="text-[10.5px] text-slate-400 flex justify-between pt-1">
+              <span>Optimal Grover rounds (k*):</span>
+              <span className="font-mono font-bold text-emerald-300">{kOpt}</span>
+            </div>
+            <div className="text-[10.5px] text-slate-400 flex justify-between">
+              <span>Avg classical checks:</span>
+              <span className="font-mono font-bold text-amber-300">{avgClassical.toFixed(1)}</span>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-500/30 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                Marked Target |ω⟩
+              </span>
+              <span className="font-mono text-xs font-bold text-amber-200">
+                |{bitstring(targetIndex, numQubits)}⟩
+              </span>
+            </div>
+            <div className={`grid gap-1 ${numQubits === 4 ? 'grid-cols-4' : 'grid-cols-4'}`}>
+              {Array.from({ length: N }, (_, i) => (
+                <button
+                  key={i}
+                  onClick={() => handleSelectTarget(i)}
+                  className={`py-1 rounded font-mono text-[9.5px] font-bold border transition-all ${
+                    i === targetIndex
+                      ? 'bg-amber-500/30 border-amber-400 text-amber-100'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600'
+                  }`}
+                >
+                  {bitstring(i, numQubits)}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-slate-400 leading-snug">
+              Tip: You can also <strong>click any pillar directly in 3D</strong> to mark it!
             </p>
           </div>
-          <div className="al-header-actions">
-            <button
-              onClick={handleRun}
-              disabled={isLoading}
-              className="btn btn-primary"
-            >
-              <Play size={15} />{" "}
-              {isLoading
-                ? "Running…"
-                : result
-                  ? "Run again"
-                  : "Run Grover's search"}
-            </button>
-            <button
-              onClick={() => setShowMisconception((m) => !m)}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs bg-amber-900/30 hover:bg-amber-900/50 border border-amber-500/40 text-amber-300 rounded-lg transition-all flex-shrink-0"
-            >
-              <AlertTriangle className="w-3.5 h-3.5" /> Misconception M06
-            </button>
-          </div>
-        </div>
 
-        {/* M06 Misconception Panel */}
-        <AnimatePresence>
-          {showMisconception && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
+          <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">
+              Classical vs. Quantum Race
+            </div>
+            <button
+              onClick={handleRunClassicalCheck}
+              className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-100"
             >
-              <div className="mt-4 p-4 bg-amber-950/40 border border-amber-500/30 rounded-xl">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-amber-200 font-semibold text-sm mb-1">
-                      Common Misconception M06: "Grover works by brute-force
-                      checking all answers simultaneously"
-                    </p>
-                    <p className="text-amber-100/70 text-xs leading-relaxed">
-                      This is incorrect. Grover's algorithm does not evaluate
-                      all {N} possibilities in parallel. Instead, it uses a{" "}
-                      <strong>phase-flip oracle</strong> to mark the target,
-                      then applies a<strong> diffusion operator</strong> that
-                      reflects all amplitudes about their mean — geometrically{" "}
-                      <em>rotating</em> the quantum state toward the target in
-                      ~√{N} steps. The bar chart below makes the amplitude
-                      rotation visible at each iteration.
-                    </p>
-                  </div>
+              Run Brute-Force Check
+            </button>
+            <div className="grid grid-cols-2 gap-1.5 text-center pt-1">
+              <div className="p-1.5 rounded-lg bg-slate-950 border border-slate-800">
+                <div className="text-sm font-mono font-bold text-purple-300">{snapshot.iteration}</div>
+                <div className="text-[9px] text-slate-400">Grover k</div>
+              </div>
+              <div className="p-1.5 rounded-lg bg-slate-950 border border-slate-800">
+                <div className="text-sm font-mono font-bold text-amber-300">
+                  {classicalQueries || '—'}
                 </div>
+                <div className="text-[9px] text-slate-400">Classical tries</div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      <div className="max-w-7xl mx-auto">
-        <ExperimentStatus
-          loading={isLoading}
-          error={errorMsg}
-          complete={!!result}
-          detail={
-            result
-              ? `${Object.values(result.counts).reduce((a, b) => a + b, 0)} Qiskit Aer shots · ${result.optimal_iterations} oracle–diffusion cycles`
-              : undefined
-          }
-        />
-        {result && (
-          <ResultBanner
-            label="Amplitude amplification"
-            value={`|${result.target_state}⟩ → ${((result.final_probabilities[result.target_state] ?? 0) * 100).toFixed(1)}%`}
-            detail={`From ${(100 / N).toFixed(1)}% initially to the target after ${result.optimal_iterations} Grover cycles.`}
-          >
-            <aside>
-              Measured target
-              <br />
-              {result.counts[result.target_state] ?? 0} /{" "}
-              {Object.values(result.counts).reduce((a, b) => a + b, 0)} shots
-            </aside>
-          </ResultBanner>
-        )}
-        <div className="al-layout grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* ─── Left: Controls ─────────────────────────────────────────── */}
-          <div className="lg:col-span-3 space-y-5">
-            {/* Qubit count */}
-            <Card className="p-4 bg-slate-900/60 border-slate-800 backdrop-blur-md">
-              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
-                1. Search Space
-              </h2>
-              <div className="grid grid-cols-3 gap-2 mb-3">
-                {QUBIT_OPTIONS.map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => handleNQubitsChange(n)}
-                    className={`py-2.5 rounded-lg border text-xs font-orbitron font-bold transition-all ${
-                      nQubits === n
-                        ? "border-violet-500 bg-violet-500/20 text-violet-200"
-                        : "border-slate-700 bg-slate-800/50 text-slate-400 hover:border-slate-600"
-                    }`}
-                  >
-                    {n}q / N={1 << n}
-                  </button>
-                ))}
-              </div>
-              <div className="text-[11px] text-slate-500 font-mono">
-                Classical avg:{" "}
-                <span className="text-slate-300">
-                  {classicalAvgChecks(nQubits)} queries
-                </span>
-                <br />
-                Grover:{" "}
-                <span className="text-violet-300 font-semibold">
-                  ~√{N} ≈ {Math.round(Math.sqrt(N))} iterations
-                </span>
-              </div>
-            </Card>
-
-            {/* Target state */}
-            <Card className="p-4 bg-slate-900/60 border-slate-800 backdrop-blur-md">
-              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
-                2. Target State |{targetState}⟩
-              </h2>
-              <p className="text-[11px] text-slate-500 mb-3">
-                Toggle bits to pick which state to search for:
-              </p>
-              <div className="flex gap-2 flex-wrap mb-3">
-                {targetState.split("").map((bit, i) => (
-                  <button
-                    key={i}
-                    onClick={() => toggleTargetBit(i)}
-                    className={`w-10 h-10 rounded-lg border font-orbitron text-base font-bold transition-all ${
-                      bit === "1"
-                        ? "border-violet-500 bg-violet-500/25 text-violet-200"
-                        : "border-slate-700 bg-slate-800/50 text-slate-500 hover:border-slate-600"
-                    }`}
-                  >
-                    {bit}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[11px] text-slate-500 font-mono">
-                q<sub>0</sub> (left) → q<sub>{nQubits - 1}</sub> (right)
-              </p>
-            </Card>
-
-            {/* Shots */}
-            <Card className="p-4 bg-slate-900/60 border-slate-800 backdrop-blur-md">
-              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
-                3. Shots
-              </h2>
-              <div className="flex gap-2">
-                {[256, 1024, 2048].map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => handleShotsChange(s)}
-                    className={`flex-1 py-2 rounded-lg border text-xs font-mono transition-all ${
-                      shots === s
-                        ? "border-cyan-500 bg-cyan-500/15 text-cyan-200"
-                        : "border-slate-700 bg-slate-800/50 text-slate-400 hover:border-slate-600"
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </Card>
+            </div>
           </div>
 
-          {/* ─── Center: Amplitude Visualization ────────────────────────── */}
-          <div className="lg:col-span-9 space-y-5">
-            {/* Pre-run explainer */}
-            {!result && !isLoading && (
-              <Card className="p-8 bg-slate-900/60 border-slate-800 backdrop-blur-md">
-                <div className="text-center max-w-xl mx-auto">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-violet-900/40 border border-violet-500/30 flex items-center justify-center">
-                    <Search className="w-8 h-8 text-violet-400" />
-                  </div>
-                  <h2 className="text-lg font-orbitron font-bold text-slate-200 mb-3">
-                    Grover's Amplitude Amplification
-                  </h2>
-                  <p className="text-slate-400 text-sm leading-relaxed mb-6">
-                    Configure your search space above and click Run. The
-                    algorithm will iterate the
-                    <strong className="text-violet-300">
-                      {" "}
-                      Oracle → Diffusion
-                    </strong>{" "}
-                    cycle
-                    <strong className="text-cyan-300"> ⌊π/4·√N⌋</strong> times,
-                    each time rotating the state vector closer to the target.
-                    Watch the bars animate to see amplitude amplification
-                    happening in real time.
-                  </p>
-                  <div className="grid grid-cols-3 gap-4 text-center">
-                    {[
-                      {
-                        label: "Search Space",
-                        val: `N = ${N} states`,
-                        color: "text-slate-300",
-                      },
-                      {
-                        label: "Grover Iterations",
-                        val: `k = ${Math.max(1, Math.floor((Math.PI / 4) * Math.sqrt(N)))}`,
-                        color: "text-violet-300",
-                      },
-                      {
-                        label: "Classical Avg",
-                        val: `${classicalAvgChecks(nQubits)} queries`,
-                        color: "text-red-400",
-                      },
-                    ].map(({ label, val, color }) => (
-                      <div
-                        key={label}
-                        className="p-3 rounded-lg bg-slate-800/60 border border-slate-700"
-                      >
-                        <div
-                          className={`text-lg font-orbitron font-bold ${color}`}
-                        >
-                          {val}
-                        </div>
-                        <div className="text-xs text-slate-500 mt-1">
-                          {label}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </Card>
-            )}
+          <div className="mt-auto pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Graphics quality</span>
+            <button
+              onClick={() => setLowGraphics((v) => !v)}
+              className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
+                lowGraphics
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                  : 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+              }`}
+            >
+              {lowGraphics ? 'Eco' : 'Studio 3D'}
+            </button>
+          </div>
+        </aside>
 
-            {/* ─── Amplitude Bar Chart ─── */}
-            {result && snapshot && (
-              <Card className="p-5 bg-slate-900/60 border-slate-800 backdrop-blur-md">
-                <div className="al-flow" aria-label="Grover iteration timeline">
+        {/* CENTER: Full 3D Grover Arena */}
+        <main className="flex flex-col gap-2.5 min-h-[460px]">
+          <div className="relative flex-1 min-h-[420px]">
+            <Grover3DWorkbench
+              ref={benchRef}
+              numQubits={numQubits}
+              targetIndex={targetIndex}
+              amplitudes={snapshot.amplitudes}
+              mean={snapshot.mean}
+              phase={snapshot.phase}
+              lastMeasuredIndex={lastMeasured}
+              onSelectTarget={handleSelectTarget}
+              lowGraphics={lowGraphics}
+            />
+
+            {/* Floating Live State HUD */}
+            <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div className="pointer-events-auto flex items-center gap-2 bg-slate-950/86 backdrop-blur-md border border-purple-500/40 rounded-xl px-3 py-1.5 text-[11px] font-bold">
+                <span className="uppercase text-purple-300">
+                  {snapshot.phase === 'init'
+                    ? 'Superposition'
+                    : snapshot.phase === 'oracle'
+                      ? 'Oracle Flip (−)'
+                      : `Diffusion #${snapshot.iteration}`}
+                </span>
+                <span className="text-slate-600">|</span>
+                <span className="font-mono text-amber-300">
+                  P(|{bitstring(targetIndex, numQubits)}⟩) = {(snapshot.targetProb * 100).toFixed(1)}%
+                </span>
+                <span className="text-slate-600">|</span>
+                <span className="font-mono text-cyan-300">μ = {snapshot.mean.toFixed(2)}</span>
+              </div>
+
+              <div className="pointer-events-auto flex items-center gap-1 bg-slate-950/82 backdrop-blur-md border border-slate-700/70 rounded-xl p-1">
+                {(['iso', 'front', 'top', 'target'] as const).map((view) => (
                   <button
-                    className={iterationIdx === 0 ? "is-active" : ""}
-                    aria-pressed={iterationIdx === 0}
-                    onClick={() => setIterationIdx(0)}
+                    key={view}
+                    onClick={() => handleCamera(view)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase transition-colors ${
+                      cameraPreset === view ? 'bg-purple-500/25 text-purple-200' : 'text-slate-400 hover:text-white'
+                    }`}
                   >
-                    Equal superposition
+                    {view}
                   </button>
-                  {Array.from(
-                    { length: result.optimal_iterations },
-                    (_, index) => (
-                      <button
-                        key={index}
-                        className={
-                          iterationIdx === index + 1 ? "is-active" : ""
-                        }
-                        aria-pressed={iterationIdx === index + 1}
-                        onClick={() => setIterationIdx(index + 1)}
-                      >
-                        Oracle → Diffusion {index + 1}
-                      </button>
-                    ),
-                  )}
-                  <span>Measure</span>
-                </div>
-                {/* Iteration Controls */}
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-                      <BarChart3 className="w-4 h-4 text-violet-400" />
-                      Amplitude Snapshot — Iteration {iterationIdx}
-                      {iterationIdx === 0 && (
-                        <span className="text-xs text-slate-500">
-                          (After H⊗n initialization)
-                        </span>
-                      )}
-                      {iterationIdx > 0 &&
-                        iterationIdx < result.optimal_iterations && (
-                          <span className="text-xs text-cyan-400">
-                            ({iterationIdx} Grover cycle
-                            {iterationIdx > 1 ? "s" : ""})
-                          </span>
-                        )}
-                      {iterationIdx === result.optimal_iterations && (
-                        <span className="text-xs text-green-400">
-                          (Optimal — ready to measure)
-                        </span>
-                      )}
-                    </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Each bar = probability amplitude² for that basis state
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setIterationIdx((i) => Math.max(0, i - 1))}
-                      disabled={iterationIdx === 0}
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 disabled:opacity-40 transition-all"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <span className="text-xs font-mono text-slate-400 w-16 text-center">
-                      {iterationIdx} / {result.optimal_iterations}
+                ))}
+              </div>
+            </div>
+
+            <div className="absolute bottom-3 left-3 pointer-events-none bg-slate-950/78 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1 text-[10px] text-slate-300">
+              Click any <strong>3D pillar</strong> to mark it · Drag below horizon to view negative <strong>Oracle flips</strong>!
+            </div>
+          </div>
+
+          {/* Predict Before Observing */}
+          {activePreset.prediction && (
+            <section className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex-1 min-w-[240px]">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      <ShieldAlert size={12} /> Predict Before Stepping
                     </span>
-                    <button
-                      onClick={() =>
-                        setIterationIdx((i) =>
-                          Math.min(result.optimal_iterations, i + 1),
-                        )
-                      }
-                      disabled={iterationIdx === result.optimal_iterations}
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 disabled:opacity-40 transition-all"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                    {/* Play through all iterations */}
-                    <button
-                      onClick={() => {
-                        setIterationIdx(0);
-                        const timer = setInterval(() => {
-                          setIterationIdx((prev) => {
-                            if (prev >= result.optimal_iterations) {
-                              clearInterval(timer);
-                              return prev;
-                            }
-                            return prev + 1;
-                          });
-                        }, 900);
-                      }}
-                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-violet-900/40 hover:bg-violet-900/60 border border-violet-500/40 text-violet-300 text-xs font-semibold transition-all"
-                    >
-                      <Play className="w-3 h-3 fill-violet-300" />
-                      Animate
-                    </button>
+                    <span className="text-[10px] text-slate-500">{activePreset.name}</span>
                   </div>
+                  <p className="text-xs sm:text-[13px] font-medium text-slate-100">
+                    {activePreset.prediction.question}
+                  </p>
                 </div>
 
-                {/* Bars */}
-                <div className="al-amplitude-scroll">
-                  <div className="al-amplitude-chart flex items-end gap-1.5 h-48 px-2">
-                    {snapshot.map((amp) => {
-                      const isTarget = amp.basis === result.target_state;
-                      const heightPct =
-                        maxProb > 0 ? (amp.probability / maxProb) * 100 : 0;
-                      return (
-                        <div
-                          key={amp.basis}
-                          className="flex flex-col items-center flex-1 h-full justify-end gap-1"
-                        >
-                          <span
-                            className={`text-[9px] font-mono font-bold ${isTarget ? "text-violet-300" : "text-slate-500"}`}
-                          >
-                            {(amp.probability * 100).toFixed(1)}%
-                          </span>
-                          <motion.div
-                            layout
-                            animate={{ height: `${heightPct}%` }}
-                            transition={{ duration: 0.5, ease: "easeOut" }}
-                            className={`w-full rounded-t-md ${
-                              isTarget
-                                ? "bg-gradient-to-t from-violet-600 to-violet-400 shadow-lg shadow-violet-500/30"
-                                : "bg-gradient-to-t from-slate-700 to-slate-600"
-                            }`}
-                            style={{ minHeight: 2 }}
-                          />
-                          <span
-                            className={`text-[9px] font-mono ${isTarget ? "text-violet-300 font-bold" : "text-slate-600"}`}
-                          >
-                            |{amp.basis}⟩{isTarget && " ✓"}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activePreset.prediction.options.map((opt) => {
+                    const picked = selectedPrediction === opt.id;
+                    let style = 'bg-slate-900 border-slate-700 text-slate-200 hover:border-purple-400/60';
+                    if (predictionRevealed && opt.isCorrect) {
+                      style = 'bg-emerald-950/80 border-emerald-400 text-emerald-100';
+                    } else if (predictionRevealed && picked && !opt.isCorrect) {
+                      style = 'bg-rose-950/80 border-rose-400 text-rose-100';
+                    }
+                    return (
+                      <button
+                        key={opt.id}
+                        onClick={() => {
+                          setSelectedPrediction(opt.id);
+                          setPredictionRevealed(true);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-semibold transition-all ${style}`}
+                      >
+                        {predictionRevealed && opt.isCorrect && <CheckCircle2 size={13} className="text-emerald-400" />}
+                        {predictionRevealed && picked && !opt.isCorrect && <XCircle size={13} className="text-rose-400" />}
+                        {opt.label}
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
 
-                {/* Mean line indicator */}
-                <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-                  <div className="w-6 h-0.5 bg-cyan-500/60 border-dashed border-t border-cyan-500" />
-                  <span>
-                    Diffusion operator reflects all amplitudes about their mean
-                    — boosting target, suppressing others
+              {predictionRevealed && (
+                <div className="mt-2.5 pt-2.5 border-t border-slate-800/80 text-xs text-cyan-100/95 leading-relaxed">
+                  <strong className="text-cyan-300">Physics Reveal:</strong> {activePreset.prediction.reveal}
+                </div>
+              )}
+            </section>
+          )}
+        </main>
+
+        {/* RIGHT: 4-Tab Smart Inspector */}
+        <aside className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3 overflow-y-auto">
+          <div className="grid grid-cols-4 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+            {(
+              [
+                { id: 'ampl', label: 'Ampl', icon: Activity },
+                { id: 'race', label: 'Race', icon: Zap },
+                { id: 'learn', label: 'Learn', icon: BookOpen },
+                { id: 'code', label: 'Code', icon: Code2 },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setRightTab(tab.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors ${
+                    rightTab === tab.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Icon size={12} /> {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {rightTab === 'ampl' && (
+            <div className="flex flex-col gap-3">
+              <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Probability vs. Iteration (Over-Rotation)
                   </span>
                 </div>
-              </Card>
-            )}
+                <OverRotationChart numQubits={numQubits} currentIter={snapshot.iteration} maxIter={maxIter} />
+              </div>
 
-            {/* ─── Shot Histogram ─── */}
-            {result && (
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-              >
-                <Card className="p-5 bg-slate-900/60 border-slate-800 backdrop-blur-md">
-                  <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2 mb-4">
-                    <Zap className="w-4 h-4 text-cyan-400" />
-                    Qiskit Aer Shot Results — {shots} Shots
-                    <Badge color="green">Verified</Badge>
-                  </h2>
-                  <div className="space-y-2">
-                    {Object.entries(result.counts)
-                      .sort(([, a], [, b]) => b - a)
-                      .map(([basis, count]) => {
-                        const pct = count / shots;
-                        const isTarget = basis === result.target_state;
-                        return (
-                          <div key={basis} className="flex items-center gap-3">
-                            <span
-                              className={`font-mono text-xs w-14 text-right ${isTarget ? "text-violet-300 font-bold" : "text-slate-500"}`}
-                            >
-                              |{basis}⟩
-                            </span>
-                            <div className="flex-1 h-5 bg-slate-800 rounded-md overflow-hidden">
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${pct * 100}%` }}
-                                transition={{ duration: 0.6, ease: "easeOut" }}
-                                className={`h-full rounded-md ${
-                                  isTarget
-                                    ? "bg-gradient-to-r from-violet-600 to-cyan-500"
-                                    : "bg-slate-600"
-                                }`}
-                              />
-                            </div>
-                            <span
-                              className={`font-mono text-xs w-14 ${isTarget ? "text-violet-300 font-bold" : "text-slate-500"}`}
-                            >
-                              {count} ({(pct * 100).toFixed(1)}%)
-                            </span>
-                          </div>
-                        );
-                      })}
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2 rounded-xl bg-slate-900/75 border border-slate-800">
+                  <div className="text-sm font-mono font-bold text-amber-300">
+                    {(snapshot.targetProb * 100).toFixed(1)}%
                   </div>
-                </Card>
-              </motion.div>
-            )}
-
-            {/* ─── Pedagogy Explanation ─── */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-            >
-              <Card className="p-5 bg-slate-900/60 border-slate-800 backdrop-blur-md">
-                <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2 mb-4">
-                  <Info className="w-4 h-4 text-cyan-400" />
-                  How Grover's Algorithm Works
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                  {[
-                    {
-                      step: "① Oracle",
-                      color: "border-violet-500/40 bg-violet-950/30",
-                      titleColor: "text-violet-300",
-                      content: `The phase-flip oracle marks the target state |${targetState}⟩ with a phase of −1. This doesn't change probabilities (all still equal), but "tags" the target in phase space. Classically, this is equivalent to checking one item.`,
-                    },
-                    {
-                      step: "② Diffusion",
-                      color: "border-cyan-500/40 bg-cyan-950/30",
-                      titleColor: "text-cyan-300",
-                      content: `The Grover diffusion operator (2|ψ⟩⟨ψ| − I) reflects all amplitudes about their mean. Since the target has a negative phase, reflection boosts it above the mean while all others drop below. This is NOT parallel evaluation — it's geometric rotation.`,
-                    },
-                    {
-                      step: "③ Iterate",
-                      color: "border-green-500/40 bg-green-950/30",
-                      titleColor: "text-green-300",
-                      content: `After ⌊π/4·√N⌋ = ${result?.optimal_iterations ?? Math.max(1, Math.floor((Math.PI / 4) * Math.sqrt(N)))} iterations, the state has rotated nearly to |${targetState}⟩. Measuring yields the target with probability ${result ? ((result.final_probabilities[result.target_state] ?? 0) * 100).toFixed(1) : "~"}%. Quadratic speedup over classical O(N) search.`,
-                    },
-                  ].map(({ step, color, titleColor, content }) => (
-                    <div
-                      key={step}
-                      className={`p-3 rounded-xl border ${color}`}
-                    >
-                      <p
-                        className={`font-orbitron font-bold text-sm mb-2 ${titleColor}`}
-                      >
-                        {step}
-                      </p>
-                      <p className="text-slate-400 leading-relaxed">
-                        {content}
-                      </p>
-                    </div>
-                  ))}
+                  <div className="text-[9px] text-slate-400">Target P</div>
                 </div>
-              </Card>
-            </motion.div>
-          </div>
-        </div>
+                <div className="p-2 rounded-xl bg-slate-900/75 border border-slate-800">
+                  <div className="text-sm font-mono font-bold text-emerald-300">k*={kOpt}</div>
+                  <div className="text-[9px] text-slate-400">Best Round</div>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-900/75 border border-slate-800">
+                  <div className="text-sm font-mono font-bold text-cyan-300">
+                    {((snapshot.angleRad * 180) / Math.PI).toFixed(0)}°
+                  </div>
+                  <div className="text-[9px] text-slate-400">State Angle</div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/25 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                    Why Diffusion Works
+                  </span>
+                  <button onClick={() => setShowMath((v) => !v)} className="text-[10px] font-semibold text-cyan-300 hover:underline">
+                    {showMath ? 'Hide math' : 'Show math'}
+                  </button>
+                </div>
+                <p className="text-[11.5px] text-slate-200 leading-relaxed">
+                  The Oracle flips |{bitstring(targetIndex, numQubits)}⟩ negative, lowering the amber <strong>mean plane (μ = {snapshot.mean.toFixed(2)})</strong>. Diffusion mirrors every pillar across μ — shooting the target pillar sky-high!
+                </p>
+                {showMath && (
+                  <div className="pt-2 border-t border-indigo-500/20 font-mono text-[10px] text-cyan-200 space-y-0.5">
+                    <div>O|ω⟩ = −|ω⟩ · D(αᵢ) = 2μ − αᵢ</div>
+                    <div>P(k) = sin²((2k + 1)θ), sin θ = 1/√N</div>
+                    <div>k* = ⌊(π/4)√N⌋</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {rightTab === 'race' && (
+            <div className="flex flex-col gap-3">
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800 space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  Quantum Measurement Hits
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-center">
+                  <div className="p-2 rounded-lg bg-slate-950 border border-slate-800">
+                    <div className="text-base font-mono font-bold text-emerald-300">
+                      {shotsTotal > 0 ? `${Math.round((shotsHit / shotsTotal) * 100)}%` : '—'}
+                    </div>
+                    <div className="text-[9px] text-slate-400">Hit Rate</div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-950 border border-slate-800">
+                    <div className="text-base font-mono font-bold text-slate-200">
+                      {shotsHit}/{shotsTotal}
+                    </div>
+                    <div className="text-[9px] text-slate-400">Shots Found |ω⟩</div>
+                  </div>
+                </div>
+                {lastMeasured !== null && (
+                  <div className="text-[11px] text-center text-slate-200">
+                    Last readout: <strong className={lastMeasured === targetIndex ? 'text-emerald-300' : 'text-rose-300'}>
+                      |{bitstring(lastMeasured, numQubits)}⟩
+                    </strong>{' '}
+                    {lastMeasured === targetIndex ? '✓ Match!' : '× Missed (try stepping closer to k*)'}
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3 rounded-xl bg-purple-950/25 border border-purple-500/30 space-y-1.5 text-[11.5px] text-slate-200">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-purple-300">
+                  Quadratic Speedup (O(√N) vs O(N))
+                </div>
+                <p>
+                  For <strong>N = {N}</strong> states, classical search averages <strong>{avgClassical.toFixed(1)}</strong> checks. Grover peaks in just <strong>{kOpt}</strong> round{kOpt > 1 ? 's' : ''}!
+                </p>
+                <p className="text-[10.5px] text-slate-400">
+                  At N = 1,000,000 items: classical averages 500,000 checks, Grover needs ~785.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {rightTab === 'learn' && (
+            <div className="flex flex-col gap-2.5 text-[11.5px] leading-relaxed">
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300 mb-1">
+                  1. Oracle Phase Flip (Below Zero!)
+                </div>
+                <p className="text-slate-300">
+                  The Oracle doesn’t reveal the answer directly — it tags the secret item with a <strong>minus sign (phase flip)</strong>, sending its 3D pillar straight below the zero glass plane!
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-900/75 border border-slate-800">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-1">
+                  2. Diffusion = Mirror Across Mean
+                </div>
+                <p className="text-slate-300">
+                  Every pillar reflects across the glowing amber mean plane <strong>μ</strong>. Because the target was negative, reflecting it far below μ sends it rocketing upward!
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/25">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                  3. Misconception M06: Over-Rotation
+                </div>
+                <p className="text-slate-200">
+                  More iterations are <strong>not</strong> always better! Step past <strong>k* = {kOpt}</strong> and watch the target pillar shrink right back down.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {rightTab === 'code' && (
+            <div className="flex flex-col gap-2.5">
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                    OpenQASM 3.0 ({numQubits === 4 ? '3Q Demo' : `${numQubits}Q`})
+                  </span>
+                  <button
+                    onClick={copyQasm}
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-300 hover:text-white"
+                  >
+                    <Copy size={11} /> {copiedQasm ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+                <pre className="text-[9.5px] font-mono text-cyan-100/90 overflow-x-auto max-h-56 leading-relaxed">
+                  {qasmSnippet}
+                </pre>
+              </div>
+
+              <Link
+                to="/labs/studio"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+              >
+                <Code2 size={14} /> Open in Circuit Studio
+              </Link>
+              <Link
+                to="/experiments/bell-state"
+                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
+              >
+                <Sparkles size={14} /> Bell / CHSH 3D Lab
+              </Link>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

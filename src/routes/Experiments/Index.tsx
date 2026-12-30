@@ -66,13 +66,13 @@ const experiments = [
   },
   {
     id: 'grover',
-    title: "Grover's Search",
+    title: "Grover's Search 3D",
     icon: '🔍',
-    tag: 'Quantum Algorithm',
-    desc: 'Watch amplitude amplification in action. Configure a 2–4 qubit search space, pick your target state, and see how the Oracle + Diffusion operator geometrically rotates the state toward the answer in √N steps — not brute force.',
+    tag: '3D Arena · √N Speedup',
+    desc: 'Watch signed amplitude pillars plunge below zero on Oracle flips and skyrocket across the glowing mean plane during Diffusion. Click any 3D pillar to mark it, trigger over-rotation, and race classical search!',
     difficulty: 'Intermediate',
     color: 'purple',
-    concepts: ['Amplitude Amplification', 'Quadratic Speedup', 'Misconception M06']
+    concepts: ['Amplitude Amplification', 'Over-Rotation', 'Quadratic Speedup']
   },
 ];
 
@@ -95,7 +95,7 @@ export default function ExperimentsIndex() {
     <div className="flex flex-col gap-48">
       <PageHeader
         title="Virtual Quantum Labs"
-        subtitle="Four foundational quantum experiments. Each lab features real-time Qiskit-verified physics simulation, interactive controls, and guided educational commentary."
+        subtitle="Seven interactive 3D quantum labs. Each bench combines real-time physics simulation, direct 3D manipulation, Predict-Before-Run checks, and guided learning."
         icon="⚗️"
       />
 
