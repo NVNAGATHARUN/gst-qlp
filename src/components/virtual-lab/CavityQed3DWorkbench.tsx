@@ -333,7 +333,9 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
       // ── 1. Left High-Reflective Concave Mirror ───────────────────────────
       const mirrorLRoot = new THREE.Group();
       mirrorLRoot.position.set(MIRROR_L_X, 0, 0);
-      mirrorLRoot.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 1.8), trimMat), { position: new THREE.Vector3(0, 0.11, 0) }));
+      const baseL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 1.8), trimMat);
+      baseL.position.set(0, 0.11, 0);
+      mirrorLRoot.add(baseL);
       const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.0, 16), postMat);
       pL.position.y = 0.65;
       mirrorLRoot.add(pL);
@@ -348,7 +350,9 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
       // ── 2. Right Piezo-Tuned Leaky Mirror (Moves with Detuning Δ!) ────────
       const mirrorRRoot = new THREE.Group();
       mirrorRRoot.position.set(MIRROR_R_BASE_X, 0, 0);
-      mirrorRRoot.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 1.8), trimMat), { position: new THREE.Vector3(0, 0.11, 0) }));
+      const baseR = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 1.8), trimMat);
+      baseR.position.set(0, 0.11, 0);
+      mirrorRRoot.add(baseR);
       const pR = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.0, 16), postMat);
       pR.position.y = 0.65;
       mirrorRRoot.add(pR);
@@ -463,7 +467,9 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
       // ── 5. Output Polarization Analyzer Wheel (θ_a) & Detector ───────────
       const analyzerRoot = new THREE.Group();
       analyzerRoot.position.set(ANALYZER_X, 0, 0);
-      analyzerRoot.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 1.8), trimMat), { position: new THREE.Vector3(0, 0.11, 0) }));
+      const baseA = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 1.8), trimMat);
+      baseA.position.set(0, 0.11, 0);
+      analyzerRoot.add(baseA);
       const pA = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.0, 16), postMat);
       pA.position.y = 0.65;
       analyzerRoot.add(pA);
@@ -504,7 +510,9 @@ const CavityQed3DWorkbench = forwardRef<CavityQed3DHandle, CavityQed3DWorkbenchP
       // Output Photodiode Detector
       const det = new THREE.Group();
       det.position.set(DETECTOR_X, 0, 0);
-      det.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.22, 1.6), trimMat), { position: new THREE.Vector3(0, 0.11, 0) }));
+      const baseD = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.22, 1.6), trimMat);
+      baseD.position.set(0, 0.11, 0);
+      det.add(baseD);
       const pD = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.0, 16), postMat);
       pD.position.y = 0.65;
       det.add(pD);
