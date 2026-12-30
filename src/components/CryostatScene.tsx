@@ -47,6 +47,11 @@ import {
   COMPONENT_ALIASES,
 } from "../lib/hardware-components";
 import { type SignalFlowStep } from "../lib/signal-flow";
+import {
+  createAmbientFluxParticles,
+  createStudioComposer,
+  type StudioComposerBundle,
+} from "./virtual-lab/studioPipeline";
 
 /* ─── Types ─────────────────────────────────────────────── */
 export type SignalPovMode = "chase" | "macro" | "hero" | "free";
@@ -1178,6 +1183,18 @@ export default function CryostatScene({
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     pmremGenerator.dispose();
 
+    // Studio 3D HDR Selective Bloom + Cinematic Teal/Amber Color Grading + Vignette
+    const studioComposer: StudioComposerBundle = createStudioComposer(renderer, scene, camera, width, height, {
+      bloomStrength: 0.36,
+      bloomRadius: 0.38,
+      bloomThreshold: 0.88,
+    });
+
+    // Subtle cleanroom cryogenic flux particles drifting around the chandelier
+    const fluxParticles = createAmbientFluxParticles(240, { x: 8, y: 7.5, z: 8 });
+    fluxParticles.points.position.set(0, -1.8, 0);
+    scene.add(fluxParticles.points);
+
     // Studio Lighting (Low Ambient for High Specular Contrast)
     const ambLight = new THREE.AmbientLight(0xffffff, 0.30);
     scene.add(ambLight);
@@ -1470,6 +1487,7 @@ export default function CryostatScene({
       }
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      studioComposer.setSize(w, h);
     });
     ro.observe(mountEl);
 
@@ -1712,7 +1730,8 @@ export default function CryostatScene({
         }
       }
 
-      renderer.render(scene, camera);
+      fluxParticles.update(performance.now() * 0.001, 0.1);
+      studioComposer.render();
     }
 
     animate();
@@ -1724,6 +1743,8 @@ export default function CryostatScene({
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerout", onPointerOut);
       renderer.domElement.removeEventListener("click", onPointerClick);
+      studioComposer.dispose();
+      fluxParticles.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       if (mountEl.contains(renderer.domElement)) {
