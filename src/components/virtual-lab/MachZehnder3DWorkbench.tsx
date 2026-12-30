@@ -10,6 +10,14 @@ import type {
   PhotonPathSample,
   ViewMode,
 } from '../../lib/labs/machZehnderEngine';
+import {
+  applyStudioEnvironment,
+  buildInstancedTableBolts,
+  createAmbientFluxParticles,
+  createBreadboardPBR,
+  createStudioComposer,
+  type StudioComposerBundle,
+} from './studioPipeline';
 
 export type MZCameraPreset = 'iso' | 'top' | 'front' | 'phase';
 
@@ -471,11 +479,21 @@ const MachZehnder3DWorkbench = forwardRef<MachZehnder3DHandle, MachZehnder3DWork
       });
       controlsRef.current = controls;
 
-      // ── Studio Lighting ──────────────────────────────────────────────────
-      scene.add(new THREE.AmbientLight(0xdbeafe, 0.45));
-      scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.65));
+      // Studio 3D IBL + HDR Selective Bloom + Color Grading + Vignette
+      const studioEnv = !lowGraphics ? applyStudioEnvironment(renderer, scene, 0.72) : null;
+      const studioComposer: StudioComposerBundle | null = !lowGraphics
+        ? createStudioComposer(renderer, scene, camera, width, height, {
+            bloomStrength: 0.48,
+            bloomRadius: 0.44,
+            bloomThreshold: 0.84,
+          })
+        : null;
 
-      const key = new THREE.DirectionalLight(0xffffff, 1.35);
+      // ── Studio Lighting ──────────────────────────────────────────────────
+      scene.add(new THREE.AmbientLight(0xdbeafe, lowGraphics ? 0.5 : 0.34));
+      scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.54));
+
+      const key = new THREE.DirectionalLight(0xffffff, 1.45);
       key.position.set(7, 13, 9);
       key.castShadow = !lowGraphics;
       key.shadow.mapSize.set(1024, 1024);
@@ -487,30 +505,48 @@ const MachZehnder3DWorkbench = forwardRef<MachZehnder3DHandle, MachZehnder3DWork
       key.shadow.camera.bottom = -10;
       scene.add(key);
 
-      const rimCool = new THREE.DirectionalLight(0x22d3ee, 0.72);
+      const rimCool = new THREE.DirectionalLight(0x22d3ee, 0.82);
       rimCool.position.set(-9, 6, -8);
       scene.add(rimCool);
 
-      const rimWarm = new THREE.DirectionalLight(0xfbbf24, 0.25);
+      const rimWarm = new THREE.DirectionalLight(0xfbbf24, 0.36);
       rimWarm.position.set(8, 3, -7);
       scene.add(rimWarm);
 
-      // ── Optical Breadboard Table ─────────────────────────────────────────
+      // ── Optical Breadboard Table (Procedural PBR + Normal + Roughness) ───
       const tableW = 14.4;
       const tableD = 10.6;
+      const boardPBR = createBreadboardPBR(6.0, 4.4);
       const table = new THREE.Mesh(
         new THREE.BoxGeometry(tableW, 0.46, tableD),
-        new THREE.MeshStandardMaterial({
-          map: createOpticsTableTexture(),
-          roughness: 0.52,
-          metalness: 0.52,
+        new THREE.MeshPhysicalMaterial({
+          map: boardPBR.map,
+          normalMap: boardPBR.normalMap,
+          normalScale: new THREE.Vector2(0.85, 0.85),
+          roughnessMap: boardPBR.roughnessMap,
+          roughness: 0.46,
+          metalness: 0.64,
+          clearcoat: lowGraphics ? 0 : 0.56,
+          clearcoatRoughness: 0.22,
         })
       );
       table.position.set(0, -0.23, TABLE_CENTER_Z);
       table.receiveShadow = true;
       scene.add(table);
 
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.28 });
+      const tableBolts = buildInstancedTableBolts(tableW, tableD, 0.015);
+      tableBolts.position.set(0, 0, TABLE_CENTER_Z);
+      scene.add(tableBolts);
+
+      const fluxParticles = createAmbientFluxParticles(lowGraphics ? 110 : 340, {
+        x: tableW,
+        y: 5.5,
+        z: tableD,
+      });
+      fluxParticles.points.position.set(0, 0, TABLE_CENTER_Z);
+      scene.add(fluxParticles.points);
+
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.88, roughness: 0.24 });
       const sideF = new THREE.Mesh(new THREE.BoxGeometry(tableW + 0.16, 0.5, 0.12), trimMat);
       sideF.position.set(0, -0.23, TABLE_CENTER_Z + tableD / 2);
       scene.add(sideF);
@@ -957,6 +993,7 @@ const MachZehnder3DWorkbench = forwardRef<MachZehnder3DHandle, MachZehnder3DWork
           camera.aspect = nw / nh;
           camera.updateProjectionMatrix();
           renderer.setSize(nw, nh);
+          studioComposer?.setSize(nw, nh);
           labelRenderer.setSize(nw, nh);
         }
       });
@@ -1176,7 +1213,12 @@ const MachZehnder3DWorkbench = forwardRef<MachZehnder3DHandle, MachZehnder3DWork
           }
         }
 
-        renderer.render(scene, camera);
+        fluxParticles.update(performance.now() * 0.001, 0.14 + configRef.current.whichWayStrength * 0.78);
+        if (studioComposer) {
+          studioComposer.render();
+        } else {
+          renderer.render(scene, camera);
+        }
         labelRenderer.render(scene, camera);
       };
       rafId = requestAnimationFrame(tick);
@@ -1188,6 +1230,12 @@ const MachZehnder3DWorkbench = forwardRef<MachZehnder3DHandle, MachZehnder3DWork
         renderer.domElement.removeEventListener('pointerdown', onPointerDown);
         renderer.domElement.removeEventListener('pointerup', onPointerUp);
         controls.dispose();
+        studioComposer?.dispose();
+        studioEnv?.dispose();
+        boardPBR.dispose();
+        fluxParticles.dispose();
+        tableBolts.geometry.dispose();
+        (tableBolts.material as THREE.Material).dispose();
         renderer.dispose();
         if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
         if (labelRenderer.domElement.parentNode === container) container.removeChild(labelRenderer.domElement);

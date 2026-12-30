@@ -5,6 +5,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 // @ts-ignore
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer';
 import { bitstring, type GroverPhase } from '../../lib/labs/groverEngine';
+import {
+  applyStudioEnvironment,
+  createAmbientFluxParticles,
+  createStudioComposer,
+  type StudioComposerBundle,
+} from './studioPipeline';
 
 export type GroverCameraPreset = 'iso' | 'front' | 'top' | 'target';
 
@@ -230,28 +236,48 @@ const Grover3DWorkbench = forwardRef<Grover3DHandle, Grover3DWorkbenchProps>(
       });
       controlsRef.current = controls;
 
+      // Studio 3D IBL + HDR Selective Bloom + Color Grading + Vignette
+      const studioEnv = !lowGraphics ? applyStudioEnvironment(renderer, scene, 0.72) : null;
+      const studioComposer: StudioComposerBundle | null = !lowGraphics
+        ? createStudioComposer(renderer, scene, camera, width, height, {
+            bloomStrength: 0.48,
+            bloomRadius: 0.45,
+            bloomThreshold: 0.82,
+          })
+        : null;
+
       // Studio lighting
-      scene.add(new THREE.AmbientLight(0xdbeafe, 0.48));
-      scene.add(new THREE.HemisphereLight(0xa78bfa, 0x0f172a, 0.55));
-      const key = new THREE.DirectionalLight(0xffffff, 1.35);
+      scene.add(new THREE.AmbientLight(0xdbeafe, lowGraphics ? 0.52 : 0.34));
+      scene.add(new THREE.HemisphereLight(0xa78bfa, 0x0f172a, 0.52));
+      const key = new THREE.DirectionalLight(0xffffff, 1.44);
       key.position.set(7, 14, 10);
       key.castShadow = !lowGraphics;
       key.shadow.mapSize.set(1024, 1024);
       scene.add(key);
-      const rimV = new THREE.DirectionalLight(0xa855f7, 0.72);
+      const rimV = new THREE.DirectionalLight(0xa855f7, 0.86);
       rimV.position.set(-10, 6, -8);
       scene.add(rimV);
-      const rimC = new THREE.DirectionalLight(0x22d3ee, 0.62);
+      const rimC = new THREE.DirectionalLight(0x22d3ee, 0.76);
       rimC.position.set(9, 4, -8);
       scene.add(rimC);
 
-      // ── Circular Optical Arena & Zero-Amplitude Glass Plane ────────────────
+      const fluxParticles = createAmbientFluxParticles(lowGraphics ? 110 : 360, {
+        x: 15,
+        y: 6.5,
+        z: 15,
+      });
+      scene.add(fluxParticles.points);
+
+      // ── Circular Optical Arena & Reflective Zero-Amplitude Glass Plane ─────
       const zeroPlaneMat = new THREE.MeshPhysicalMaterial({
         color: 0x0f172a,
         transparent: true,
-        opacity: 0.55,
-        roughness: 0.25,
-        metalness: 0.5,
+        opacity: 0.58,
+        roughness: 0.14,
+        metalness: 0.72,
+        clearcoat: lowGraphics ? 0 : 1,
+        clearcoatRoughness: 0.1,
+        reflectivity: 1,
         side: THREE.DoubleSide,
       });
       const zeroPlane = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 6.8, 0.04, 64), zeroPlaneMat);
@@ -493,6 +519,7 @@ const Grover3DWorkbench = forwardRef<Grover3DHandle, Grover3DWorkbenchProps>(
           camera.aspect = nw / nh;
           camera.updateProjectionMatrix();
           renderer.setSize(nw, nh);
+          studioComposer?.setSize(nw, nh);
           labelRenderer.setSize(nw, nh);
         }
       });
@@ -658,7 +685,12 @@ const Grover3DWorkbench = forwardRef<Grover3DHandle, Grover3DWorkbenchProps>(
           }
         }
 
-        renderer.render(scene, camera);
+        fluxParticles.update(tSec, pr.phase === 'oracle' ? 0.8 : 0.16);
+        if (studioComposer) {
+          studioComposer.render();
+        } else {
+          renderer.render(scene, camera);
+        }
         labelRenderer.render(scene, camera);
       };
       rafId = requestAnimationFrame(tick);
@@ -670,6 +702,9 @@ const Grover3DWorkbench = forwardRef<Grover3DHandle, Grover3DWorkbenchProps>(
         renderer.domElement.removeEventListener('pointerdown', onDown);
         renderer.domElement.removeEventListener('pointerup', onUp);
         controls.dispose();
+        studioComposer?.dispose();
+        studioEnv?.dispose();
+        fluxParticles.dispose();
         renderer.dispose();
         if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
         if (labelRenderer.domElement.parentNode === container) container.removeChild(labelRenderer.domElement);

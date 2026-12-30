@@ -10,6 +10,14 @@ import {
   type AtomTrajectoryResult,
   type StageAnalysis,
 } from '../../lib/labs/sternGerlachEngine';
+import {
+  applyStudioEnvironment,
+  buildInstancedTableBolts,
+  createAmbientFluxParticles,
+  createBreadboardPBR,
+  createStudioComposer,
+  type StudioComposerBundle,
+} from './studioPipeline';
 
 export type CameraPreset = 'iso' | 'front' | 'top' | 'side' | 'focus';
 export type PhysicsMode = 'quantum' | 'classical';
@@ -608,11 +616,21 @@ const SternGerlach3DWorkbench = forwardRef<SternGerlach3DHandle, SternGerlach3DW
       });
       controlsRef.current = controls;
 
-      // Studio lighting
-      scene.add(new THREE.AmbientLight(0xdbeafe, 0.48));
-      scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.62));
+      // Studio 3D IBL + HDR Selective Bloom + Color Grading + Vignette
+      const studioEnv = !lowGraphics ? applyStudioEnvironment(renderer, scene, 0.72) : null;
+      const studioComposer: StudioComposerBundle | null = !lowGraphics
+        ? createStudioComposer(renderer, scene, camera, width, height, {
+            bloomStrength: 0.44,
+            bloomRadius: 0.4,
+            bloomThreshold: 0.85,
+          })
+        : null;
 
-      const keyLight = new THREE.DirectionalLight(0xffffff, 1.38);
+      // Studio lighting
+      scene.add(new THREE.AmbientLight(0xdbeafe, lowGraphics ? 0.52 : 0.36));
+      scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.54));
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.48);
       keyLight.position.set(8, 14, 10);
       keyLight.castShadow = !lowGraphics;
       keyLight.shadow.mapSize.set(1024, 1024);
@@ -624,28 +642,46 @@ const SternGerlach3DWorkbench = forwardRef<SternGerlach3DHandle, SternGerlach3DW
       keyLight.shadow.camera.bottom = -10;
       scene.add(keyLight);
 
-      const rimCool = new THREE.DirectionalLight(0x22d3ee, 0.7);
+      const rimCool = new THREE.DirectionalLight(0x22d3ee, 0.82);
       rimCool.position.set(-10, 6, -8);
       scene.add(rimCool);
 
-      const rimWarm = new THREE.DirectionalLight(0xf59e0b, 0.28);
+      const rimWarm = new THREE.DirectionalLight(0xf59e0b, 0.38);
       rimWarm.position.set(-7, 3.5, 6);
       scene.add(rimWarm);
 
-      // ── Optical Breadboard Bench ─────────────────────────────────────────
+      // ── Optical Breadboard Bench (Procedural PBR + Normal + Roughness) ───
+      const boardW = RAIL_LENGTH + 1.8;
+      const boardD = 7.0;
+      const boardPBR = createBreadboardPBR(6.4, 2.8);
       const board = new THREE.Mesh(
-        new THREE.BoxGeometry(RAIL_LENGTH + 1.8, 0.44, 7.0),
-        new THREE.MeshStandardMaterial({
-          map: createBreadboardTexture(),
-          roughness: 0.52,
-          metalness: 0.48,
+        new THREE.BoxGeometry(boardW, 0.44, boardD),
+        new THREE.MeshPhysicalMaterial({
+          map: boardPBR.map,
+          normalMap: boardPBR.normalMap,
+          normalScale: new THREE.Vector2(0.85, 0.85),
+          roughnessMap: boardPBR.roughnessMap,
+          roughness: 0.48,
+          metalness: 0.62,
+          clearcoat: lowGraphics ? 0 : 0.52,
+          clearcoatRoughness: 0.24,
         })
       );
       board.position.set(0, -0.22, 0);
       board.receiveShadow = true;
       scene.add(board);
 
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.28 });
+      const tableBolts = buildInstancedTableBolts(boardW, boardD, 0.015);
+      scene.add(tableBolts);
+
+      const fluxParticles = createAmbientFluxParticles(lowGraphics ? 100 : 320, {
+        x: boardW,
+        y: 5.5,
+        z: boardD,
+      });
+      scene.add(fluxParticles.points);
+
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.88, roughness: 0.24 });
       const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(RAIL_LENGTH + 1.9, 0.48, 0.14), trimMat);
       frontTrim.position.set(0, -0.22, 3.54);
       scene.add(frontTrim);
@@ -850,6 +886,7 @@ const SternGerlach3DWorkbench = forwardRef<SternGerlach3DHandle, SternGerlach3DW
           camera.aspect = nw / nh;
           camera.updateProjectionMatrix();
           renderer.setSize(nw, nh);
+          studioComposer?.setSize(nw, nh);
           labelRenderer.setSize(nw, nh);
         }
       });
@@ -1001,7 +1038,12 @@ const SternGerlach3DWorkbench = forwardRef<SternGerlach3DHandle, SternGerlach3DW
           }
         }
 
-        renderer.render(scene, camera);
+        fluxParticles.update(performance.now() * 0.001, 0.16);
+        if (studioComposer) {
+          studioComposer.render();
+        } else {
+          renderer.render(scene, camera);
+        }
         labelRenderer.render(scene, camera);
       };
       rafId = requestAnimationFrame(tick);
@@ -1014,6 +1056,12 @@ const SternGerlach3DWorkbench = forwardRef<SternGerlach3DHandle, SternGerlach3DW
         renderer.domElement.removeEventListener('pointerup', onPointerUp);
         renderer.domElement.removeEventListener('dblclick', onDoubleClick);
         controls.dispose();
+        studioComposer?.dispose();
+        studioEnv?.dispose();
+        boardPBR.dispose();
+        fluxParticles.dispose();
+        tableBolts.geometry.dispose();
+        (tableBolts.material as THREE.Material).dispose();
         renderer.dispose();
         if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
         if (labelRenderer.domElement.parentNode === container) container.removeChild(labelRenderer.domElement);
