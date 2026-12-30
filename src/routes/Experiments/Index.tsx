@@ -56,13 +56,13 @@ const experiments = [
   },
   {
     id: 'bell-state',
-    title: 'Bell State',
+    title: 'Bell / CHSH 3D',
     icon: '🔔',
-    tag: 'Entanglement',
-    desc: 'Create and measure a maximally entangled Bell state. Choose Alice and Bob\'s measurement angles to see correlations that defy classical physics.',
-    difficulty: 'Advanced',
+    tag: '3D Entanglement · Nobel 2022',
+    desc: 'Fire entangled photon pairs from a spinning SPDC crystal linked by live wave tethers. Rotate Alice & Bob in 3D, run 1,000-pair CHSH tests, and watch S break the classical limit of 2.0!',
+    difficulty: 'Intermediate',
     color: 'gold',
-    concepts: ['Entanglement', "Bell's Inequality", 'Non-locality']
+    concepts: ['Entanglement', 'CHSH S > 2', 'No-Communication']
   },
   {
     id: 'grover',
