@@ -639,13 +639,26 @@ export default function InstructorDashboard() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
                   {[
                     ['Baseline average', learningGains?.average_baseline],
                     ['Post average', learningGains?.average_post],
                     ['Measured gain', learningGains?.average_improvement],
                     ['Paired learners', learningGains?.paired_learners],
                   ].map(([label, value]) => <div key={String(label)} className="p-3 rounded-xl border border-border bg-slate-500/5"><div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div><strong className="text-xl text-text-primary">{value == null ? '—' : `${label === 'Measured gain' && Number(value) > 0 ? '+' : ''}${value}${label === 'Paired learners' ? '' : label === 'Measured gain' ? ' pp' : '%'}`}</strong></div>)}
+                  {(() => {
+                    const pre = learningGains?.average_baseline;
+                    const post = learningGains?.average_post;
+                    const g = pre != null && post != null && pre < 100 ? (post - pre) / (100 - pre) : null;
+                    const band = g == null ? 'Pending pairs' : g >= 0.7 ? 'High gain' : g >= 0.3 ? 'Medium gain' : 'Low gain';
+                    return (
+                      <div className="p-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5">
+                        <div className="text-[11px] uppercase tracking-wider text-cyan-300">Hake’s g (Gain)</div>
+                        <strong className="text-xl text-cyan-200">{g == null ? '—' : g.toFixed(2)}</strong>
+                        <div className="text-[10px] font-mono text-slate-400">{band}</div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Workspace Navigation Tabs */}

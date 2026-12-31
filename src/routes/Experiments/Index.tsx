@@ -117,6 +117,26 @@ const EXPERIMENTS: LabEntry[] = [
     difficulty: 'Intermediate',
     concepts: ['Variational Principle', 'Hybrid Optimization', 'Ground State'],
   },
+  {
+    id: 'qaoa',
+    num: '11',
+    title: 'QAOA 3D Graph Optimizer',
+    tag: '3D Optimization · Max-Cut',
+    category: 'Algorithms & NISQ',
+    desc: 'Solve AP power-grid and hospital scheduling partitions with exact p=1 QAOA statevector simulation. Tune (γ, β) and watch emerald cut edges light up in 3D.',
+    difficulty: 'Intermediate',
+    concepts: ['Max-Cut QUBO', 'Cost & Mixer', 'QAIC Use-Cases'],
+  },
+  {
+    id: 'qft',
+    num: '12',
+    title: 'QFT 3D Phase Wheel',
+    tag: '3D Fourier · Phase Winding',
+    category: 'Algorithms & NISQ',
+    desc: 'See where the Quantum Fourier Transform hides information: rotating 3D phasor clock arrows around a glowing circle, plus live QFT⁻¹ reconstruction to 100%.',
+    difficulty: 'Intermediate',
+    concepts: ['Phase Winding', 'Exact QFT⁻¹', 'Period Finding'],
+  },
 ];
 
 const CATEGORIES: LabCategory[] = [
@@ -252,7 +272,7 @@ export default function ExperimentsIndex() {
           <p className="qi-kicker">STUDIO 3D VIRTUAL LABS</p>
           <h1>Interactive Quantum Physics Workbenches</h1>
           <p className="qi-lead">
-            Ten HDR Three.js experiments built for intuition — complete with live Ask Aria context, FSRS flashcards, Classroom Projector Mode, shareable URLs, and printable lab records.
+            Twelve HDR Three.js experiments built for intuition — complete with live Ask Aria context, FSRS flashcards, AICTE/NQM alignment, Classroom Projector Mode, and printable lab records.
           </p>
         </div>
         <button

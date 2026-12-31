@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import {
   ArrowUpRight,
   Atom,
+  Award,
   BookOpen,
   ChartNoAxesCombined,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   Compass,
   Cpu,
   FlaskConical,
+  Globe2,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -36,21 +38,24 @@ const NAV_GROUPS: {
       { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
       { to: "/learn", label: "Learning path", icon: BookOpen },
       { to: "/flashcards", label: "Flashcards", icon: Layers },
+      { to: "/use-cases", label: "Use-Cases & NQM", icon: Globe2 },
     ],
   },
   {
     heading: "HANDS-ON LABS",
     items: [
-      { to: "/experiments", label: "3D Virtual Labs", icon: FlaskConical, tag: "10" },
+      { to: "/experiments", label: "3D Virtual Labs", icon: FlaskConical, tag: "12" },
       { to: "/labs/studio", label: "Circuit studio", icon: Code2, tag: "LAB" },
+      { to: "/qpu-runner", label: "IBM QPU Runner", icon: Cpu, tag: "BYO" },
       { to: "/explore", label: "Algorithm library", icon: Compass },
-      { to: "/quantum-lens", label: "15 mK Cryostat", icon: Cpu },
+      { to: "/quantum-lens", label: "15 mK Cryostat", icon: Atom },
     ],
   },
   {
     heading: "MASTERY",
     items: [
       { to: "/challenges", label: "Challenges", icon: Trophy },
+      { to: "/certificates", label: "Certificates", icon: Award },
       { to: "/progress", label: "My progress", icon: ChartNoAxesCombined },
     ],
   },

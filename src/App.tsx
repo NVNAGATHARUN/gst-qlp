@@ -70,6 +70,10 @@ const DiagnosticAssessment = lazy(() => import("./routes/DiagnosticAssessment"))
 const InstructorDashboard = lazy(() => import("./routes/InstructorDashboard")); // /instructor
 const DesignSystem = lazy(() => import("./routes/DesignSystem")); // /design-system (dev)
 const About = lazy(() => import("./routes/About"));
+const UseCasesHub = lazy(() => import("./routes/UseCasesHub"));
+const QpuRunner = lazy(() => import("./routes/QpuRunner"));
+const Certificates = lazy(() => import("./routes/Certificates"));
+const Verification = lazy(() => import("./routes/Verification"));
 const QuantumVsClassical = lazy(() => import("./routes/QuantumVsClassical"));
 const LearningBySimulation = lazy(
   () => import("./routes/LearningBySimulation"),
@@ -232,6 +236,18 @@ export default function App() {
                         path="/experiments/vqe"
                         element={<VQE />}
                       />
+                      <Route
+                        path="/experiments/qaoa"
+                        element={<QAOA />}
+                      />
+                      <Route
+                        path="/experiments/qft"
+                        element={<QFT />}
+                      />
+                      <Route path="/use-cases" element={<UseCasesHub />} />
+                      <Route path="/qpu-runner" element={<QpuRunner />} />
+                      <Route path="/certificates" element={<Certificates />} />
+                      <Route path="/verification" element={<Verification />} />
                       <Route
                         path="/explore/experiments"
                         element={<ExperimentsIndex />}
