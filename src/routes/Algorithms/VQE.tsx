@@ -20,6 +20,7 @@ import Vqe3DWorkbench, {
   type VqeCameraPreset,
 } from '../../components/virtual-lab/Vqe3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
+import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
 import LabMissionPanel, { type LabMission } from '../../components/virtual-lab/LabMissionPanel';
 import {
   VQE_PRESETS,
@@ -468,6 +469,17 @@ export default function VQE() {
 
           {rightTab === 'optimize' && (
             <div className="flex flex-col gap-3">
+              <BlochMomentWidget
+                compact
+                title="Trial Ansatz |ψ(θ, φ)⟩"
+                positionLabel={metrics.converged ? 'Ground State' : 'Optimizing'}
+                thetaDeg={params.thetaDeg}
+                phiDeg={params.phiDeg}
+                purity={1}
+                stateLabel={`E = ${metrics.energyHa.toFixed(3)} Ha · R = ${params.bondLengthA.toFixed(2)} Å`}
+                accentColor={metrics.converged ? '#34d399' : '#22d3ee'}
+                explanation="The classical optimizer rotates your trial qubit (θ, φ) on the Bloch sphere to minimize the H₂ molecular Hamiltonian energy."
+              />
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">

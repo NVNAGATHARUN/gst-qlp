@@ -19,6 +19,7 @@ import Teleportation3DWorkbench, {
   type TeleportCameraPreset,
 } from '../../components/virtual-lab/Teleportation3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
+import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
 import {
   TELEPORT_PRESETS,
   averageUncorrectedFidelity,
@@ -398,6 +399,39 @@ export default function Teleportation() {
 
           {rightTab === 'protocol' && (
             <div className="flex flex-col gap-2">
+              <BlochMomentWidget
+                compact
+                title={step === 'prepare' ? 'Alice Input |ψ⟩' : step === 'correct' && sendClassical ? 'Bob Reconstructed |ψ⟩' : 'Bob Local Qubit'}
+                positionLabel={`Step ${STEP_ORDER.indexOf(step)}: ${step.toUpperCase()}`}
+                thetaDeg={step === 'prepare' || (step === 'correct' && sendClassical) ? thetaDeg : 0}
+                phiDeg={step === 'prepare' || (step === 'correct' && sendClassical) ? phiDeg : 0}
+                purity={
+                  step === 'prepare'
+                    ? 1
+                    : step === 'correct' && sendClassical
+                      ? 1
+                      : step === 'correct' && !sendClassical
+                        ? 0
+                        : 0
+                }
+                stateLabel={
+                  step === 'prepare'
+                    ? `Target |ψ(${Math.round(thetaDeg)}°, ${Math.round(phiDeg)}°)⟩`
+                    : step === 'correct' && sendClassical
+                      ? `Fidelity = 100% · Exact Copy!`
+                      : step === 'correct' && !sendClassical
+                        ? 'No classical bits → Random (50/50)'
+                        : 'Entangled with Alice (|r| = 0)'
+                }
+                accentColor={step === 'correct' && sendClassical ? '#34d399' : '#38bdf8'}
+                explanation={
+                  step === 'prepare'
+                    ? 'Alice prepares the unknown quantum state |ψ⟩ at this exact point on the Bloch sphere.'
+                    : step === 'correct' && sendClassical
+                      ? 'After receiving Alice’s 2 classical bits and applying Z^m0 X^m1, Bob’s Bloch vector snaps identically onto |ψ⟩!'
+                      : 'Before Alice’s classical bits arrive, Bob’s qubit alone looks completely random at the center (no faster-than-light signaling!).'
+                }
+              />
               {STEP_ORDER.map((s, idx) => {
                 const active = step === s;
                 const done = STEP_ORDER.indexOf(step) > idx;

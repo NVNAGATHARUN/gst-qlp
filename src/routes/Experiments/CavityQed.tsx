@@ -24,6 +24,7 @@ import CavityQed3DWorkbench, {
   type CavityQed3DHandle,
 } from '../../components/virtual-lab/CavityQed3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
+import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
 import {
   CAVITY_PRESETS,
   malusTransmission,
@@ -592,6 +593,29 @@ export default function CavityQed() {
 
           {rightTab === 'rabi' && (
             <div className="flex flex-col gap-3">
+              {(() => {
+                const latest = history[history.length - 1];
+                const pe = Math.max(0, Math.min(1, latest?.pe ?? metrics.pExcited));
+                const pg = Math.max(0, Math.min(1, latest?.pg ?? (1 - pe)));
+                const survival = Math.max(0, Math.min(1, pe + pg));
+                const condPe = survival > 0.01 ? pe / survival : 0.5;
+                // |0⟩ = ground |g,1⟩, |1⟩ = excited |e,0⟩
+                const thetaDeg = (2 * Math.asin(Math.sqrt(Math.max(0, Math.min(1, condPe)))) * 180) / Math.PI;
+                return (
+                  <BlochMomentWidget
+                    compact
+                    title="Atom Bloch Moment"
+                    subtitle="|0⟩ = ground |g,1⟩ · |1⟩ = excited |e,0⟩"
+                    positionLabel={survival < 0.85 ? 'Damped · Loss' : 'Strong Coupling'}
+                    thetaDeg={thetaDeg}
+                    phiDeg={0}
+                    purity={survival}
+                    stateLabel={`P(e) = ${Math.round(pe * 100)}% · P(g) = ${Math.round(pg * 100)}%`}
+                    accentColor="#f59e0b"
+                    explanation="As the atom swaps one photon with the cavity, the Bloch arrow swings between excited |e,0⟩ and ground |g,1⟩. Cavity loss shrinks |r| inward!"
+                  />
+                );
+              })()}
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">

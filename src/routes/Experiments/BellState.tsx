@@ -26,6 +26,7 @@ import BellChsh3DWorkbench, {
   type BellInteractivePart,
 } from '../../components/virtual-lab/BellChsh3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
+import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
 import {
   BELL_PRESETS,
   BELL_STATE_META,
@@ -696,6 +697,19 @@ export default function BellState() {
 
           {rightTab === 'chsh' && (
             <div className="flex flex-col gap-3">
+              {/* Alice's Reduced Subsystem ρ_A — for any Bell/Werner state, ρ_A = I/2 => |r| = 0! */}
+              <BlochMomentWidget
+                compact
+                title="Alice Local Bloch (ρ_A)"
+                subtitle="Tracing out Bob shows ρ_A = I / 2"
+                positionLabel={config.visibility > 0.707 ? 'CHSH Violated' : 'Classical / Noisy'}
+                thetaDeg={0}
+                phiDeg={0}
+                purity={0}
+                stateLabel={`V = ${Math.round(config.visibility * 100)}% · S = ${activeS.toFixed(2)} · |r_A| = 0`}
+                accentColor={isViolated ? '#34d399' : '#f59e0b'}
+                explanation="Whether entangled or depolarized into noise, Alice’s photon measured alone is always 50/50 random (|r_A| = 0, Tr(ρ²) = 0.50). Only joint Alice–Bob correlations reveal entanglement!"
+              />
               {/* Dramatic S-Value Violation Gauge */}
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between">
