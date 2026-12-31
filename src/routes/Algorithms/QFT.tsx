@@ -84,9 +84,16 @@ export default function QFTLab() {
             labSubtitle="Exact N-Point Complex Fourier Transform"
             getShareParams={() => ({ n: String(nQubits), x: String(safeX), inv: inverseApplied ? '1' : '0' })}
             onRestoreParams={(p) => {
-              if (p.n) setNQubits(Math.max(2, Math.min(4, Number(p.n))));
-              if (p.x) setInputX(Math.max(0, Number(p.x)));
-              if (p.inv) setInverseApplied(p.inv === '1');
+              const nVal = p.get('n');
+              const xVal = p.get('x');
+              const invVal = p.get('inv');
+              if (nVal !== null && Number.isFinite(Number(nVal))) {
+                setNQubits(Math.max(2, Math.min(4, Number(nVal))));
+              }
+              if (xVal !== null && Number.isFinite(Number(xVal))) {
+                setInputX(Math.max(0, Number(xVal)));
+              }
+              if (invVal !== null) setInverseApplied(invVal === '1');
             }}
             getReportData={() => ({
               params: [

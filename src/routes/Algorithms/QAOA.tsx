@@ -94,11 +94,14 @@ export default function QAOALab() {
             labSubtitle="Exact p=1 Max-Cut Statevector Simulation"
             getShareParams={() => ({ graphId, g: gamma.toFixed(3), b: beta.toFixed(3) })}
             onRestoreParams={(p) => {
-              if (p.graphId && QAOA_GRAPHS.some((g) => g.id === p.graphId)) {
-                setGraphId(p.graphId as QaoaGraphId);
+              const gId = p.get('graphId');
+              if (gId && QAOA_GRAPHS.some((g) => g.id === gId)) {
+                setGraphId(gId as QaoaGraphId);
               }
-              if (p.g) setGamma(Number(p.g));
-              if (p.b) setBeta(Number(p.b));
+              const gv = p.get('g');
+              const bv = p.get('b');
+              if (gv !== null && Number.isFinite(Number(gv))) setGamma(Number(gv));
+              if (bv !== null && Number.isFinite(Number(bv))) setBeta(Number(bv));
             }}
             getReportData={() => ({
               params: [
