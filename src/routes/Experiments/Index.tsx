@@ -317,7 +317,7 @@ export default function ExperimentsIndex() {
                       className="qi-mod-deck-btn"
                       onClick={() => openQuickDrawer({ labId: ex.id })}
                     >
-                      <Layers size={11} /> {st.total} cards
+                      <Layers size={11} /> {st.total} {st.total === 1 ? 'card' : 'cards'}
                     </button>
                   )}
                 </div>

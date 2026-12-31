@@ -120,7 +120,7 @@ function ModuleBlueprint({ index }: { index: number }) {
           <line x1="90" y1="6" x2="90" y2="66" stroke={dim} />
           <line x1="90" y1="36" x2="112" y2="18" stroke={stroke} strokeWidth="2" />
           <circle cx="112" cy="18" r="3.5" fill="#22d3ee" />
-          <text x="120" y="19" fill="#cbd5e1" fontSize="9" fontFamily="JetBrains Mono, monospace">α+iβ</text>
+          <text x="125" y="20" fill="#cbd5e1" fontSize="9" fontFamily="JetBrains Mono, monospace">α+iβ</text>
         </svg>
       );
     case 1:
@@ -500,7 +500,7 @@ export default function Home() {
                         onClick={() => openQuickDrawer({ deckId: m.id, title: `${m.number} · ${m.title}` })}
                         title="Open flashcards for this module"
                       >
-                        <Layers size={11} /> {deckStats.total} cards
+                        <Layers size={11} /> {deckStats.total} {deckStats.total === 1 ? "card" : "cards"}
                       </button>
                     )}
                   </div>

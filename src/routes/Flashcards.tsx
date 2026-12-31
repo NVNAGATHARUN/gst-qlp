@@ -61,9 +61,9 @@ function ForgettingCurveSvg() {
       <circle cx="62" cy="18" r="3" fill="#22d3ee" />
       <circle cx="128" cy="18" r="3" fill="#22d3ee" />
       <circle cx="262" cy="32" r="3" fill="#10b981" />
-      <text x="24" y="13" fill="#8c9bb5" fontSize="8" fontFamily="JetBrains Mono, monospace">100%</text>
-      <text x="190" y="71" fill="rgba(244,63,94,0.75)" fontSize="8" fontFamily="JetBrains Mono, monospace">No review</text>
-      <text x="180" y="21" fill="#22d3ee" fontSize="8" fontFamily="JetBrains Mono, monospace">FSRS retention</text>
+      <text x="24" y="13" fill="#8c9bb5" fontSize="9.5" fontFamily="JetBrains Mono, monospace">100%</text>
+      <text x="180" y="71" fill="rgba(244,63,94,0.85)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">No review</text>
+      <text x="166" y="21" fill="#22d3ee" fontSize="9.5" fontFamily="JetBrains Mono, monospace">FSRS retention</text>
     </svg>
   );
 }
@@ -451,7 +451,7 @@ export default function Flashcards() {
           </div>
           <div className="qi-stat-val">
             {dueCount}
-            <small> / {cards.length} cards</small>
+            <small style={{ marginLeft: 6 }}>/ {cards.length} cards</small>
           </div>
           <div className="qi-stat-bar">
             <i style={{ width: `${goalPct}%` }} />
@@ -468,7 +468,7 @@ export default function Flashcards() {
           </div>
           <div className="qi-stat-val">
             {masteredCount}
-            <small> cards</small>
+            <small style={{ marginLeft: 6 }}>{masteredCount === 1 ? 'card' : 'cards'}</small>
           </div>
           <span className="qi-stat-sub">Avg recall probability: {avgRetention}%</span>
         </div>
@@ -480,7 +480,7 @@ export default function Flashcards() {
           </div>
           <div className="qi-stat-val">
             {streak}
-            <small> day{streak === 1 ? '' : 's'}</small>
+            <small style={{ marginLeft: 6 }}>{streak === 1 ? 'day' : 'days'}</small>
           </div>
           <div className="qi-heatmap" aria-label="7-day review activity">
             {heatmap7d.map((d) => (
