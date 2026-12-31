@@ -367,7 +367,7 @@ export default function Home() {
             <small>{completed ? "Continue curriculum" : "Start Module 01"}</small>
           </span>
         </Link>
-      </section>
+      </motion.section>
 
       {/* ── Flagship Bento: Daily Live Flashcard + Qubit Angle Sandbox ────── */}
       <section className="qi-bento-top" aria-label="Daily recall and qubit sandbox">
