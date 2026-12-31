@@ -27,6 +27,7 @@ import MachZehnder3DWorkbench, {
   type MachZehnder3DHandle,
 } from '../../components/virtual-lab/MachZehnder3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
+import BlochMomentWidget, { type BlochStage } from '../../components/labs/BlochMomentWidget';
 import {
   MZ_PRESETS,
   analyzeMachZehnder,
@@ -118,6 +119,7 @@ export default function MachZehnder() {
 
   const [activePresetId, setActivePresetId] = useState<string>('constructive');
   const [config, setConfig] = useState<MZConfig>(() => ({ ...MZ_PRESETS[0].config }));
+  const [blochStage, setBlochStage] = useState(2);
   const [viewMode, setViewMode] = useState<ViewMode>('wave');
   const [selectedPart, setSelectedPart] = useState<MZInteractivePart | null>('phase');
   const [cameraPreset, setCameraPreset] = useState<MZCameraPreset>('iso');
@@ -727,6 +729,69 @@ export default function MachZehnder() {
 
           {rightTab === 'fringe' && (
             <div className="flex flex-col gap-3">
+              {(() => {
+                const bs2ThetaDeg = (Math.acos(Math.max(-1, Math.min(1, 2 * analysis.pD0 - 1))) * 180) / Math.PI;
+                const mzStages: BlochStage[] = [
+                  {
+                    id: 'laser',
+                    label: 'Laser',
+                    position: 'Pos 1 · Input',
+                    thetaDeg: 0,
+                    phiDeg: 0,
+                    purity: 1,
+                    stateLabel: '|0⟩ (Upper path)',
+                    accentColor: '#38bdf8',
+                    explanation: 'Single photon enters exclusively on the upper arm — north pole |0⟩.',
+                  },
+                  {
+                    id: 'bs1',
+                    label: 'BS1',
+                    position: 'Pos 2 · 50:50',
+                    thetaDeg: 90,
+                    phiDeg: 0,
+                    purity: 1,
+                    stateLabel: '(|0⟩ + |1⟩) / √2',
+                    accentColor: '#818cf8',
+                    explanation: 'First beam splitter acts like a Hadamard gate, tipping the state onto the equator.',
+                  },
+                  {
+                    id: 'phase',
+                    label: 'Phase φ',
+                    position: `Pos 3 · φ=${Math.round(config.phaseDeg)}°`,
+                    thetaDeg: 90,
+                    phiDeg: config.phaseDeg,
+                    purity: config.blockedArm !== 'none' ? 0 : analysis.coherence,
+                    stateLabel: `(|0⟩ + e^{i${Math.round(config.phaseDeg)}°}|1⟩) / √2`,
+                    accentColor: '#22d3ee',
+                    explanation:
+                      config.blockedArm !== 'none' || analysis.coherence < 0.25
+                        ? 'Which-way measurement collapses equatorial coherence — vector shrinks toward the center!'
+                        : 'Phase shifter rotates the Bloch arrow around the equator without changing arm probabilities.',
+                  },
+                  {
+                    id: 'bs2',
+                    label: 'BS2',
+                    position: 'Pos 4 · Detect',
+                    thetaDeg: bs2ThetaDeg,
+                    phiDeg: 0,
+                    purity: config.bs2Present ? 1 : 0.25,
+                    stateLabel: `D0 ${(analysis.pD0 * 100).toFixed(0)}% · D1 ${(analysis.pD1 * 100).toFixed(0)}%`,
+                    accentColor: '#34d399',
+                    explanation: config.bs2Present
+                      ? 'Second beam splitter converts equatorial phase φ into measurable D0 vs D1 interference!'
+                      : 'With BS2 removed, paths never recombine — 50/50 random clicks with zero interference.',
+                  },
+                ];
+                return (
+                  <BlochMomentWidget
+                    compact
+                    title="Path Bloch Moment"
+                    stages={mzStages}
+                    activeStageIndex={blochStage}
+                    onSelectStage={setBlochStage}
+                  />
+                );
+              })()}
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">

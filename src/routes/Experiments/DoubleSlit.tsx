@@ -27,6 +27,7 @@ import DoubleSlit3DWorkbench, {
   type DoubleSlit3DHandle,
 } from '../../components/virtual-lab/DoubleSlit3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
+import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
 import {
   DS_PRESETS,
   analyzeDoubleSlit,
@@ -779,6 +780,31 @@ export default function DoubleSlit() {
 
           {rightTab === 'pattern' && (
             <div className="flex flex-col gap-3">
+              <BlochMomentWidget
+                compact
+                title="Path-Qubit Bloch Moment"
+                positionLabel={config.slitMode === 'both' ? 'At Slits · L+R' : config.slitMode === 'left' ? 'Left Slit Only' : 'Right Slit Only'}
+                thetaDeg={config.slitMode === 'both' ? 90 : config.slitMode === 'left' ? 0 : 180}
+                phiDeg={0}
+                purity={config.mode === 'classical-bullets' ? 0 : config.slitMode === 'both' ? analysis.visibility : 1}
+                stateLabel={
+                  config.mode === 'classical-bullets'
+                    ? 'Classical mixture (no phase)'
+                    : config.slitMode === 'both'
+                      ? '(|L⟩ + |R⟩) / √2 superposition'
+                      : config.slitMode === 'left'
+                        ? '|L⟩ definite path'
+                        : '|R⟩ definite path'
+                }
+                accentColor={analysis.colorHex}
+                explanation={
+                  config.slitMode !== 'both'
+                    ? 'Closing one slit pins the vector to a pole — zero superposition, so zero interference fringes.'
+                    : analysis.visibility < 0.25
+                      ? 'Which-way information destroyed coherence, shrinking the Bloch vector straight into the center!'
+                      : 'Equatorial coherence (|r| = V) is what creates the bright and dark interference fringes on the screen.'
+                }
+              />
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">

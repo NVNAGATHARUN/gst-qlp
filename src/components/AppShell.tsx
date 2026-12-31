@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import {
-  ArrowUpRight,
   Atom,
   Award,
   BookOpen,
   ChartNoAxesCombined,
-  ChevronRight,
+  ChevronDown,
   Code2,
   Compass,
   Cpu,
@@ -31,109 +30,107 @@ import { useFlashcards } from "../providers/FlashcardProvider";
 import { useTheme } from "../providers/ThemeProvider";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 
-const NAV_GROUPS: {
-  heading: string;
-  items: { to: string; label: string; icon: React.ElementType; end?: boolean; tag?: string }[];
-}[] = [
+const PRIMARY_NAV = [
+  { to: "/experiments", label: "3D Labs" },
+  { to: "/learn", label: "Learn" },
+  { to: "/labs/studio", label: "Studio" },
+  { to: "/flashcards", label: "Cards", isCards: true },
+  { to: "/quantum-lens", label: "Cryostat" },
+];
+
+const MORE_NAV = [
+  { to: "/explore", label: "Algorithm library", tag: "9", icon: Compass },
+  { to: "/use-cases", label: "Use-Cases & NQM", tag: "AP", icon: Globe2 },
+  { to: "/qpu-runner", label: "IBM QPU Runner", tag: "BYO", icon: Cpu },
+  { to: "/challenges", label: "Challenges", tag: "5", icon: Trophy },
+  { to: "/certificates", label: "Certificates", tag: "", icon: Award },
+  { to: "/progress", label: "My progress", tag: "", icon: ChartNoAxesCombined },
+];
+
+const SHEET_GROUPS = [
   {
-    heading: "WORKSPACE",
+    heading: "EXPLORE",
     items: [
-      { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
-      { to: "/learn", label: "Learning path", icon: BookOpen },
-      { to: "/flashcards", label: "Flashcards", icon: Layers },
-      { to: "/use-cases", label: "Use-Cases & NQM", icon: Globe2 },
+      { to: "/", label: "Home", icon: LayoutDashboard, end: true },
+      { to: "/experiments", label: "12 Studio 3D Labs", icon: FlaskConical },
+      { to: "/quantum-lens", label: "15 mK Cryostat 3D", icon: Atom },
+      { to: "/labs/studio", label: "Circuit Studio", icon: Code2 },
+      { to: "/explore", label: "Algorithm Library", icon: Compass },
     ],
   },
   {
-    heading: "HANDS-ON LABS",
+    heading: "LEARN & RETAIN",
     items: [
-      { to: "/experiments", label: "3D Virtual Labs", icon: FlaskConical, tag: "12" },
-      { to: "/labs/studio", label: "Circuit studio", icon: Code2, tag: "LAB" },
-      { to: "/qpu-runner", label: "IBM QPU Runner", icon: Cpu, tag: "BYO" },
-      { to: "/explore", label: "Algorithm library", icon: Compass },
-      { to: "/quantum-lens", label: "15 mK Cryostat", icon: Atom },
+      { to: "/learn", label: "Learning Path", icon: BookOpen },
+      { to: "/flashcards", label: "Flashcards Studio", icon: Layers },
+      { to: "/challenges", label: "Challenges", icon: Trophy },
+      { to: "/use-cases", label: "Use-Cases & NQM", icon: Globe2 },
+      { to: "/qpu-runner", label: "IBM QPU Runner", icon: Cpu },
     ],
   },
   {
     heading: "MASTERY",
     items: [
-      { to: "/challenges", label: "Challenges", icon: Trophy },
+      { to: "/progress", label: "My Progress", icon: ChartNoAxesCombined },
       { to: "/certificates", label: "Certificates", icon: Award },
-      { to: "/progress", label: "My progress", icon: ChartNoAxesCombined },
     ],
   },
 ];
 
-const FLAT_NAV = NAV_GROUPS.flatMap((g) => g.items);
-
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [compact, setCompact] = useState(
-    () => window.matchMedia("(max-width: 760px)").matches,
-  );
-  const sidebarRef = useRef<HTMLElement>(null);
-  useDialogFocus(compact && mobileOpen, sidebarRef, () => setMobileOpen(false));
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 760px)");
-    const change = () => {
-      setCompact(media.matches);
-      if (!media.matches) setMobileOpen(false);
-    };
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+
+  useDialogFocus(mobileOpen, sheetRef, () => setMobileOpen(false));
+
   const { user, openAuthModal, logout } = useAuth();
   const { isInstructor } = useRole();
-  const { dueCount, openQuickDrawer } = useFlashcards();
+  const { dueCount } = useFlashcards();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
-  const menuRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+
+  const isHome = location.pathname === "/";
   const isImmersive =
     location.pathname.startsWith("/quantum-lens") ||
     location.pathname.startsWith("/quantum-hardware") ||
     location.pathname.startsWith("/explore/hardware");
-  const current = [...FLAT_NAV]
-    .sort((a, b) => b.to.length - a.to.length)
-    .find((n) =>
-      n.end ? n.to === location.pathname : location.pathname.startsWith(n.to),
-    );
-  const title =
-    (isImmersive ? "15 mK Cryostat 3D" : undefined) ||
-    (location.pathname.startsWith("/experiments/")
-      ? "3D Lab Workbench"
-      : undefined) ||
-    (location.pathname === "/experiments" ? "3D Virtual Labs" : undefined) ||
-    (location.pathname === "/flashcards" ? "Flashcards Studio" : undefined) ||
-    (location.pathname.startsWith("/labs/guided/")
-      ? "Guided experiment"
-      : current?.label) ||
-    (location.pathname.startsWith("/labs") ? "Quantum labs" : undefined) ||
-    "Overview";
+  const isStandalone =
+    location.pathname === "/quantum-lens" ||
+    location.pathname === "/quantum-lens/model" ||
+    location.pathname === "/quantum-hardware";
+
   useEffect(() => {
     setMobileOpen(false);
+    setMoreOpen(false);
     window.scrollTo(0, 0);
-    document.title = `${title} · Q-Immerse`;
-  }, [location.pathname, title]);
+  }, [location.pathname]);
+
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
+    const onDocClick = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen((v) => !v);
       }
       if (e.key === "Escape") {
+        setMoreOpen(false);
         setMobileOpen(false);
-        menuRef.current?.focus();
       }
     };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
-  const isStandalone =
-    location.pathname === "/quantum-lens" ||
-    location.pathname === "/quantum-lens/model" ||
-    location.pathname === "/quantum-hardware";
 
   if (isStandalone) {
     return (
@@ -144,216 +141,230 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="ql-app">
-      <div className="qi-aurora-bg" aria-hidden="true">
-        <span className="qi-aurora-orb is-a" />
-        <span className="qi-aurora-orb is-b" />
-        <span className="qi-aurora-orb is-c" />
-      </div>
+    <div className="qs-shell">
+      <div className="qs-shell-bg" aria-hidden="true" />
       <a className="ql-skip" href="#main-content">
         Skip to content
       </a>
-      <CommandPalette
-        isOpen={searchOpen}
-        onClose={() => setSearchOpen(false)}
-      />
-      {mobileOpen && (
-        <button
-          className="ql-sidebar-backdrop"
-          aria-label="Close navigation"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-      <aside
-        ref={sidebarRef}
-        {...(compact && !mobileOpen ? { inert: "" } : {})}
-        aria-hidden={compact && !mobileOpen ? true : undefined}
-        className={`ql-sidebar ${mobileOpen ? "is-open" : ""}`}
-        aria-label="Main navigation"
-      >
-        <Link to="/" className="ql-brand">
-          <span className="ql-brand-mark">
-            <Atom size={20} strokeWidth={1.8} />
-          </span>
-          <span>
-            Q-<span className="ql-brand-light">Immerse</span>
-            <small>QUANTUM LAB OS</small>
-          </span>
-        </Link>
-        <button
-          ref={closeRef}
-          className="ql-mobile-close ql-icon-button"
-          aria-label="Close navigation"
-          onClick={() => setMobileOpen(false)}
-        >
-          <X size={20} />
-        </button>
 
-        {NAV_GROUPS.map((group) => (
-          <div key={group.heading}>
-            <p className="ql-nav-label">{group.heading}</p>
-            <nav className="ql-navigation">
-              {group.items.map(({ to, label, icon: Icon, end, tag }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    `ql-nav-link ${isActive ? "is-active" : ""}`
-                  }
-                >
-                  <Icon size={17} strokeWidth={1.75} />
-                  <span>{label}</span>
-                  {to === "/flashcards" && dueCount > 0 ? (
-                    <span className="ql-nav-tag is-due">{dueCount}</span>
-                  ) : tag ? (
-                    <span className="ql-nav-tag">{tag}</span>
-                  ) : null}
-                </NavLink>
-              ))}
-            </nav>
-          </div>
-        ))}
+      <CommandPalette isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
 
-        <div className="ql-sidebar-bottom">
-          <Link
-            className="ql-nav-link"
-            to={isInstructor ? "/instructor" : "/about"}
-          >
-            <GraduationCap size={17} />
-            <span>
-              {isInstructor ? "Instructor dashboard" : "About Q-Immerse"}
+      {/* Sleek Floating Pill Top Navigation Bar */}
+      <div className="qs-header-wrap">
+        <header className="qs-nav" aria-label="Main navigation">
+          <Link to="/" className="qs-brand">
+            <span className="qs-brand-mark">
+              <Atom size={17} strokeWidth={2} />
             </span>
-            <ArrowUpRight size={13} className="ml-auto opacity-60" />
-          </Link>
-          <div className="ql-account">
-            <span className="ql-avatar">
-              {user?.full_name?.charAt(0).toUpperCase() || "Q"}
-            </span>
-            <button
-              onClick={() => {
-                if (!user) {
-                  setMobileOpen(false);
-                  openAuthModal("login");
-                }
-              }}
-            >
-              <strong>{user?.full_name || "Curious explorer"}</strong>
-              <small>
-                {user ? "Personal account" : "Sign in to save progress"}
-              </small>
-            </button>
-            {user && (
-              <button
-                className="ql-icon-button ml-auto"
-                aria-label="Sign out"
-                onClick={logout}
-              >
-                <LogOut size={15} />
-              </button>
-            )}
-          </div>
-        </div>
-      </aside>
-      <div className="ql-main-shell">
-        <header className="ql-topbar">
-          <div className="ql-breadcrumb">
-            <button
-              ref={menuRef}
-              className="ql-menu-toggle ql-icon-button"
-              aria-label="Open navigation"
-              aria-expanded={mobileOpen}
-              onClick={() => setMobileOpen(true)}
-            >
-              <Menu size={20} />
-            </button>
             <span>Q-Immerse</span>
-            <ChevronRight size={13} />
-            <strong>{title}</strong>
-          </div>
-          <div className="ql-topbar-actions flex items-center gap-2">
-            <span className="hidden xl:inline-flex items-center gap-2 text-[11px] font-mono text-slate-400 mr-1">
-              <span className="qi-live-dot" />
-              Aer · 15 mK
-            </span>
+          </Link>
 
+          <nav className="qs-nav-links" aria-label="Primary links">
+            {PRIMARY_NAV.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `qs-nav-link ${isActive ? "is-active" : ""}`
+                }
+              >
+                <span>{item.label}</span>
+                {item.isCards && dueCount > 0 && (
+                  <span className="qs-nav-dot">{dueCount > 99 ? "99+" : dueCount}</span>
+                )}
+              </NavLink>
+            ))}
+
+            <div className="qs-more-wrap" ref={moreRef}>
+              <button
+                type="button"
+                className={`qs-nav-link ${moreOpen ? "is-active" : ""}`}
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((v) => !v)}
+              >
+                <span>More</span>
+                <ChevronDown
+                  size={13}
+                  style={{
+                    transform: moreOpen ? "rotate(180deg)" : "none",
+                    transition: "transform 0.18s ease",
+                  }}
+                />
+              </button>
+
+              {moreOpen && (
+                <div className="qs-more-menu" role="menu">
+                  {MORE_NAV.map(({ to, label, tag, icon: Icon }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      className="qs-more-item"
+                      role="menuitem"
+                      onClick={() => setMoreOpen(false)}
+                    >
+                      <Icon size={15} />
+                      <span>{label}</span>
+                      {tag && <small>{tag}</small>}
+                    </Link>
+                  ))}
+                  <div style={{ height: 1, background: "var(--qs-line)", margin: "4px 6px" }} />
+                  <Link
+                    to={isInstructor ? "/instructor" : "/about"}
+                    className="qs-more-item"
+                    role="menuitem"
+                    onClick={() => setMoreOpen(false)}
+                  >
+                    <GraduationCap size={15} />
+                    <span>{isInstructor ? "Instructor hub" : "About Q-Immerse"}</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+          </nav>
+
+          <div className="qs-nav-actions">
             <button
               type="button"
-              className="qi-theme-toggle"
-              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-              onClick={toggleTheme}
-              title={`Switch to ${theme === "dark" ? "Light" : "Dark"} theme`}
-            >
-              {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
-              <span className="hidden sm:inline">
-                {theme === "dark" ? "Light" : "Dark"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`qi-topbar-chip ${dueCount > 0 ? "is-due" : ""}`}
-              aria-label="Open quick flashcard review drawer"
-              onClick={() => openQuickDrawer({ deckId: dueCount > 0 ? "due" : "all" })}
-              title="Quick Flashcard Drill (Ctrl+Shift+F)"
-            >
-              <Layers size={14} />
-              <span className="hidden sm:inline">
-                {dueCount > 0 ? `${dueCount} due` : "Cards"}
-              </span>
-            </button>
-
-            <button
-              className="ql-search-trigger"
+              className="qs-icon-btn"
               aria-label="Search lessons, labs, and algorithms"
+              title="Search (Ctrl+K)"
               onClick={() => setSearchOpen(true)}
             >
-              <Search size={14} />
-              <span className="hidden md:inline">Search</span>
-              <kbd className="hidden md:inline">Ctrl K</kbd>
+              <Search size={15} />
             </button>
 
             <button
-              className="ql-mentor-trigger"
+              type="button"
+              className="qs-icon-btn"
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              title={`Switch to ${theme === "dark" ? "Light" : "Dark"} mode`}
+              onClick={toggleTheme}
+            >
+              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+
+            <button
+              type="button"
+              className="qs-aria-pill"
               aria-label="Ask AI tutor"
               onClick={() =>
                 window.dispatchEvent(new Event("quantum-lens:open-mentor"))
               }
             >
               <Sparkles size={14} />
-              <span className="hidden sm:inline">Ask Aria</span>
+              <span>Ask Aria</span>
+            </button>
+
+            <button
+              type="button"
+              className="qs-user-btn"
+              onClick={() => {
+                if (!user) openAuthModal("login");
+              }}
+            >
+              <span className="qs-user-avatar">
+                {user?.full_name?.charAt(0).toUpperCase() || "Q"}
+              </span>
+              <span className="qs-user-label">
+                {user ? user.full_name.split(" ")[0] : "Curious explorer"}
+              </span>
             </button>
           </div>
         </header>
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className={`ql-main ${isImmersive ? "ql-main-immersive" : ""}`}
-          style={
-            isImmersive
-              ? {
-                  padding: 0,
-                  maxWidth: "100%",
-                  height: "calc(100vh - 60px)",
-                  overflow: "hidden",
-                  display: "flex",
-                  flexDirection: "column",
-                }
-              : undefined
-          }
-        >
-          {children}
-        </main>
-        {!isImmersive && (
-          <footer className="ql-footer">
-            <span>Made for curious minds.</span>
-            <span>
-              Q-Immerse <span aria-hidden="true">/</span> Learn. Experiment.
-              Understand.
-            </span>
-          </footer>
-        )}
       </div>
+
+      {/* Mobile / Full Slide-Over Menu Sheet */}
+      {mobileOpen && (
+        <>
+          <button
+            className="qs-sheet-backdrop"
+            aria-label="Close navigation"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside ref={sheetRef} className="qs-sheet" aria-label="Full navigation menu">
+            <div className="qs-sheet-head">
+              <span className="qs-brand">
+                <span className="qs-brand-mark">
+                  <Atom size={16} />
+                </span>
+                Q-Immerse
+              </span>
+              <button
+                type="button"
+                className="qs-icon-btn"
+                aria-label="Close menu"
+                onClick={() => setMobileOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {SHEET_GROUPS.map((group) => (
+              <div key={group.heading} className="qs-sheet-group">
+                <p>{group.heading}</p>
+                {group.items.map(({ to, label, icon: Icon, end }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end}
+                    className={({ isActive }) =>
+                      `qs-sheet-link ${isActive ? "is-active" : ""}`
+                    }
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <Icon size={16} />
+                    <span>{label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            ))}
+
+            <div style={{ marginTop: "auto", paddingTop: 12, borderTop: "1px solid var(--qs-line)", display: "flex", alignItems: "center", gap: 8 }}>
+              <button
+                type="button"
+                className="qs-user-btn"
+                style={{ display: "inline-flex", flex: 1, justifyContent: "flex-start" }}
+                onClick={() => {
+                  setMobileOpen(false);
+                  if (!user) openAuthModal("login");
+                }}
+              >
+                <span className="qs-user-avatar">
+                  {user?.full_name?.charAt(0).toUpperCase() || "Q"}
+                </span>
+                <span>{user ? user.full_name : "Curious explorer"}</span>
+              </button>
+              {user && (
+                <button
+                  type="button"
+                  className="qs-icon-btn"
+                  aria-label="Sign out"
+                  onClick={logout}
+                >
+                  <LogOut size={15} />
+                </button>
+              )}
+            </div>
+          </aside>
+        </>
+      )}
+
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`qs-main ${isHome ? "is-home" : ""} ${isImmersive ? "is-immersive" : ""}`}
+      >
+        {children}
+      </main>
+
+      {!isImmersive && (
+        <footer className="qs-footer">
+          <span>Q-Immerse · Interactive Quantum Physics Studio</span>
+          <span>Exact math engine · AI explains · Built for curious minds</span>
+        </footer>
+      )}
+
+      {/* Native Frosted Mobile Bottom Tab Bar */}
       {!isImmersive && (
         <nav className="qi-mobile-nav" aria-label="Mobile navigation">
           <NavLink

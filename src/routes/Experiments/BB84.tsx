@@ -26,6 +26,7 @@ import BB843DWorkbench, {
   type BB84InteractivePart,
 } from '../../components/virtual-lab/BB843DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
+import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
 import {
   BB84_PRESETS,
   QBER_THRESHOLD,
@@ -620,6 +621,39 @@ export default function BB84() {
 
           {rightTab === 'qber' && (
             <div className="flex flex-col gap-3">
+              {/* Live Photon Polarization Bloch Sphere Moment */}
+              {(() => {
+                const isX = lastRound?.aliceBasis === '×';
+                const bit = lastRound?.aliceBit ?? 0;
+                const eveHit = Boolean(lastRound?.eveIntercepted && lastRound?.eveBasis !== lastRound?.aliceBasis);
+                const th = isX ? 90 : bit === 0 ? 0 : 180;
+                const ph = isX ? (bit === 0 ? 0 : 180) : 0;
+                const stateSym = lastRound
+                  ? isX
+                    ? bit === 0 ? '|+⟩ (45°)' : '|−⟩ (135°)'
+                    : bit === 0 ? '|0⟩ (0°)' : '|1⟩ (90°)'
+                  : '|0⟩ (Rectilinear)';
+                return (
+                  <BlochMomentWidget
+                    compact
+                    title="Photon Bloch Moment"
+                    positionLabel={eveHit ? 'EVE COLLAPSED' : isX ? '×-Basis (±)' : '+-Basis (0/1)'}
+                    thetaDeg={th}
+                    phiDeg={ph}
+                    purity={eveHit ? 0.5 : 1}
+                    stateLabel={`Alice sent ${stateSym}`}
+                    accentColor={eveHit ? '#fb7185' : '#22d3ee'}
+                    explanation={
+                      eveHit
+                        ? 'Eve measured in the wrong basis, collapsing Alice’s state and reducing purity — creating the ~25% QBER alert.'
+                        : lastRound
+                          ? 'Rectilinear + states live at the poles (|0⟩, |1⟩); diagonal × states live on the equator (|+⟩, |−⟩).'
+                          : 'Fire a photon to watch Alice’s exact polarization state appear on the Bloch sphere.'
+                    }
+                  />
+                );
+              })()}
+
               {/* QBER Security Gauge */}
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between">
