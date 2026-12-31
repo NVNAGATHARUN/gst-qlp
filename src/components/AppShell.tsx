@@ -8,8 +8,10 @@ import {
   ChevronRight,
   Code2,
   Compass,
+  Cpu,
   FlaskConical,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -21,18 +23,40 @@ import {
 import CommandPalette from "./CommandPalette";
 import { useAuth } from "../providers/AuthProvider";
 import { useRole } from "../providers/RoleProvider";
+import { useFlashcards } from "../providers/FlashcardProvider";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 
-const navigation = [
-  { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
-  { to: "/learn", label: "Learning path", icon: BookOpen },
-  { to: "/labs", label: "Quantum labs", icon: FlaskConical, end: true },
-  { to: "/labs/studio", label: "Circuit studio", icon: Code2 },
-  { to: "/quantum-lens", label: "Q-Immerse 3D", icon: Atom },
-  { to: "/explore", label: "Algorithm library", icon: Compass },
-  { to: "/challenges", label: "Challenges", icon: Trophy },
-  { to: "/progress", label: "My progress", icon: ChartNoAxesCombined },
+const NAV_GROUPS: {
+  heading: string;
+  items: { to: string; label: string; icon: React.ElementType; end?: boolean; tag?: string }[];
+}[] = [
+  {
+    heading: "WORKSPACE",
+    items: [
+      { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
+      { to: "/learn", label: "Learning path", icon: BookOpen },
+      { to: "/flashcards", label: "Flashcards", icon: Layers },
+    ],
+  },
+  {
+    heading: "HANDS-ON LABS",
+    items: [
+      { to: "/experiments", label: "3D Virtual Labs", icon: FlaskConical, tag: "10" },
+      { to: "/labs/studio", label: "Circuit studio", icon: Code2, tag: "LAB" },
+      { to: "/explore", label: "Algorithm library", icon: Compass },
+      { to: "/quantum-lens", label: "15 mK Cryostat", icon: Cpu },
+    ],
+  },
+  {
+    heading: "MASTERY",
+    items: [
+      { to: "/challenges", label: "Challenges", icon: Trophy },
+      { to: "/progress", label: "My progress", icon: ChartNoAxesCombined },
+    ],
+  },
 ];
+
+const FLAT_NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -53,6 +77,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
   const { user, openAuthModal, logout } = useAuth();
   const { isInstructor } = useRole();
+  const { dueCount, openQuickDrawer } = useFlashcards();
   const location = useLocation();
   const menuRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -60,19 +85,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     location.pathname.startsWith("/quantum-lens") ||
     location.pathname.startsWith("/quantum-hardware") ||
     location.pathname.startsWith("/explore/hardware");
-  const current = [...navigation]
-    .reverse()
+  const current = [...FLAT_NAV]
+    .sort((a, b) => b.to.length - a.to.length)
     .find((n) =>
       n.end ? n.to === location.pathname : location.pathname.startsWith(n.to),
     );
   const title =
-    (isImmersive
-      ? "Q-Immerse 3D Model"
+    (isImmersive ? "15 mK Cryostat 3D" : undefined) ||
+    (location.pathname.startsWith("/experiments/")
+      ? "3D Lab Workbench"
       : undefined) ||
+    (location.pathname === "/experiments" ? "3D Virtual Labs" : undefined) ||
+    (location.pathname === "/flashcards" ? "Flashcards Studio" : undefined) ||
     (location.pathname.startsWith("/labs/guided/")
       ? "Guided experiment"
       : current?.label) ||
-    "Workspace";
+    (location.pathname.startsWith("/labs") ? "Quantum labs" : undefined) ||
+    "Overview";
   useEffect(() => {
     setMobileOpen(false);
     window.scrollTo(0, 0);
@@ -99,7 +128,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isStandalone) {
     return (
-      <div className="w-screen h-screen overflow-hidden bg-[#111214] select-none">
+      <div className="w-screen h-screen overflow-hidden bg-[#06080e] select-none">
         {children}
       </div>
     );
@@ -130,11 +159,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       >
         <Link to="/" className="ql-brand">
           <span className="ql-brand-mark">
-            <Atom size={26} strokeWidth={1.5} />
+            <Atom size={20} strokeWidth={1.8} />
           </span>
           <span>
             Q-<span className="ql-brand-light">Immerse</span>
-            <small>QUANTUM STUDIO 3D</small>
+            <small>QUANTUM LAB OS</small>
           </span>
         </Link>
         <button
@@ -145,55 +174,43 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         >
           <X size={20} />
         </button>
-        <div className="ql-workspace-label">
-          <span className="ql-workspace-icon">Q</span>
-          <div>
-            Personal workspace<small>Your space to discover</small>
+
+        {NAV_GROUPS.map((group) => (
+          <div key={group.heading}>
+            <p className="ql-nav-label">{group.heading}</p>
+            <nav className="ql-navigation">
+              {group.items.map(({ to, label, icon: Icon, end, tag }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    `ql-nav-link ${isActive ? "is-active" : ""}`
+                  }
+                >
+                  <Icon size={17} strokeWidth={1.75} />
+                  <span>{label}</span>
+                  {to === "/flashcards" && dueCount > 0 ? (
+                    <span className="ql-nav-tag is-due">{dueCount}</span>
+                  ) : tag ? (
+                    <span className="ql-nav-tag">{tag}</span>
+                  ) : null}
+                </NavLink>
+              ))}
+            </nav>
           </div>
-          <ChevronRight size={14} />
-        </div>
-        <p className="ql-nav-label">WORKSPACE</p>
-        <nav className="ql-navigation">
-          {navigation.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                `ql-nav-link ${isActive ? "is-active" : ""}`
-              }
-            >
-              <Icon size={19} strokeWidth={1.7} />
-              <span>{label}</span>
-              {to === "/labs/studio" && <span className="ql-nav-tag">LAB</span>}
-            </NavLink>
-          ))}
-        </nav>
+        ))}
+
         <div className="ql-sidebar-bottom">
-          <div className="ql-sidebar-note">
-            <span className="ql-tiny-orbit">✳</span>
-            <strong>
-              A little curiosity.
-              <br />A quantum leap.
-            </strong>
-            <p>
-              Start with a question.
-              <br />
-              Find the answer by doing.
-            </p>
-            <Link to="/labs/guided/superposition">
-              Try your first experiment <ArrowUpRight size={15} />
-            </Link>
-          </div>
           <Link
             className="ql-nav-link"
             to={isInstructor ? "/instructor" : "/about"}
           >
-            <GraduationCap size={19} />
+            <GraduationCap size={17} />
             <span>
-              {isInstructor ? "Instructor dashboard" : "About the platform"}
+              {isInstructor ? "Instructor dashboard" : "About Q-Immerse"}
             </span>
-            <ArrowUpRight size={14} />
+            <ArrowUpRight size={13} className="ml-auto opacity-60" />
           </Link>
           <div className="ql-account">
             <span className="ql-avatar">
@@ -214,11 +231,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             {user && (
               <button
-                className="ql-icon-button"
+                className="ql-icon-button ml-auto"
                 aria-label="Sign out"
                 onClick={logout}
               >
-                <LogOut size={17} />
+                <LogOut size={15} />
               </button>
             )}
           </div>
@@ -234,35 +251,41 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen(true)}
             >
-              <Menu size={22} />
+              <Menu size={20} />
             </button>
-            <span>Workspace</span>
-            <ChevronRight size={14} />
+            <span>Q-Immerse</span>
+            <ChevronRight size={13} />
             <strong>{title}</strong>
           </div>
-          <div className="ql-topbar-actions flex items-center gap-2.5">
-            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/30 text-emerald-400 text-xs font-mono">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Qiskit Aer · 15 mK</span>
-            </div>
+          <div className="ql-topbar-actions flex items-center gap-2">
+            <span className="hidden xl:inline-flex items-center gap-2 text-[11px] font-mono text-slate-400 mr-1">
+              <span className="qi-live-dot" />
+              Aer · 15 mK
+            </span>
 
-            <Link
-              to="/quantum-lens"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 hover:text-white hover:border-cyan-400 text-xs font-bold transition-all shadow-sm active:scale-95"
+            <button
+              type="button"
+              className={`qi-topbar-chip ${dueCount > 0 ? "is-due" : ""}`}
+              aria-label="Open quick flashcard review drawer"
+              onClick={() => openQuickDrawer({ deckId: dueCount > 0 ? "due" : "all" })}
+              title="Quick Flashcard Drill (Ctrl+Shift+F)"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              <span>Q-Immerse 3D</span>
-            </Link>
+              <Layers size={14} />
+              <span className="hidden sm:inline">
+                {dueCount > 0 ? `${dueCount} due` : "Cards"}
+              </span>
+            </button>
 
             <button
               className="ql-search-trigger"
               aria-label="Search lessons, labs, and algorithms"
               onClick={() => setSearchOpen(true)}
             >
-              <Search size={16} />
-              <span>Search anything</span>
-              <kbd>Ctrl K</kbd>
+              <Search size={14} />
+              <span className="hidden md:inline">Search</span>
+              <kbd className="hidden md:inline">Ctrl K</kbd>
             </button>
+
             <button
               className="ql-mentor-trigger"
               aria-label="Ask AI tutor"
@@ -270,8 +293,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 window.dispatchEvent(new Event("quantum-lens:open-mentor"))
               }
             >
-              <Sparkles size={16} />
-              <span>Ask AI tutor</span>
+              <Sparkles size={14} />
+              <span className="hidden sm:inline">Ask Aria</span>
             </button>
           </div>
         </header>
@@ -284,7 +307,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               ? {
                   padding: 0,
                   maxWidth: "100%",
-                  height: "calc(100vh - 76px)",
+                  height: "calc(100vh - 60px)",
                   overflow: "hidden",
                   display: "flex",
                   flexDirection: "column",

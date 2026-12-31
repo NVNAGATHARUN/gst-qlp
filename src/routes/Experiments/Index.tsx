@@ -1,200 +1,355 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Card, PageHeader, Badge } from '../../components/UI';
+import { ArrowRight, Layers, ShieldCheck, Sliders, Sparkles } from 'lucide-react';
+import { useFlashcards } from '../providers/FlashcardProvider';
 
-const experiments = [
+type LabCategory = 'All' | 'Optics & Wave' | 'Spin & Qubits' | 'Entanglement & Crypto' | 'Algorithms & NISQ';
+
+interface LabEntry {
+  id: string;
+  num: string;
+  title: string;
+  tag: string;
+  category: Exclude<LabCategory, 'All'>;
+  desc: string;
+  difficulty: 'Beginner' | 'Intermediate';
+  concepts: string[];
+}
+
+const EXPERIMENTS: LabEntry[] = [
   {
     id: 'stern-gerlach',
+    num: '01',
     title: 'Stern–Gerlach 3D',
-    icon: '🧲',
     tag: '3D Virtual Lab · Spin',
+    category: 'Spin & Qubits',
     desc: 'Build a chain of rotatable magnets on a 3D optical rail. Block arms, fire silver atoms, and experience the SG-Z → SG-X → SG-Z quantum surprise.',
     difficulty: 'Beginner',
-    color: 'cyan',
-    concepts: ['Spin Quantization', 'Measurement Collapse', 'Superposition']
+    concepts: ['Spin Quantization', 'Measurement Collapse', 'Superposition'],
   },
   {
     id: 'mach-zehnder',
+    num: '02',
     title: 'Mach–Zehnder 3D',
-    icon: '🌊',
     tag: '3D Virtual Lab · Optics',
-    desc: 'Dial optical phase φ on a photorealistic 3D quantum table. Switch between live 3D waves, laser beams, and single photons — then toggle the which-way sensor to watch interference vanish.',
+    category: 'Optics & Wave',
+    desc: 'Dial optical phase φ on a photorealistic 3D quantum table. Switch between live 3D waves, laser beams, and single photons — then toggle the which-way sensor.',
     difficulty: 'Beginner',
-    color: 'gold',
-    concepts: ['Wave Interference', 'Phase Flip (Z Gate)', 'Observer Effect']
+    concepts: ['Wave Interference', 'Phase Flip (Z Gate)', 'Observer Effect'],
   },
   {
     id: 'double-slit',
+    num: '03',
     title: 'Double-Slit 3D',
-    icon: '✨',
     tag: '3D Wave Tank · Duality',
-    desc: 'Compare bullets, live GPU ripple waves, and single electrons building interference stripes dot-by-dot. Move the slit jaws, shift wavelength color, and click the sensor to collapse the pattern.',
+    category: 'Optics & Wave',
+    desc: 'Compare bullets, live GPU ripple waves, and single electrons building interference stripes dot-by-dot. Move the slit jaws and collapse fringes live.',
     difficulty: 'Beginner',
-    color: 'purple',
-    concepts: ['Wave–Particle Duality', 'Diffraction', 'Which-Slit Collapse']
+    concepts: ['Wave–Particle Duality', 'Diffraction', 'Which-Slit Collapse'],
   },
   {
     id: 'bb84',
+    num: '04',
     title: 'BB84 QKD 3D',
-    icon: '🔐',
     tag: '3D Optical Fiber · Crypto',
-    desc: 'Send polarized photons between Alice and Bob across an optical fiber. Drop Eve in the middle directly in 3D, watch photon arrows twist, and catch spying via the 11% QBER alarm.',
+    category: 'Entanglement & Crypto',
+    desc: 'Send polarized photons between Alice and Bob across an optical fiber. Drop Eve in the middle in 3D and catch spying via the 25% QBER alarm.',
     difficulty: 'Intermediate',
-    color: 'cyan',
-    concepts: ['No-Cloning Theorem', 'Basis Sifting', 'QBER Security']
+    concepts: ['No-Cloning Theorem', 'Basis Sifting', 'QBER Security'],
   },
   {
     id: 'cavity-qed',
+    num: '05',
     title: 'Cavity QED & Polarization 3D',
-    icon: '💎',
     tag: '3D Optical Cavity · Malus',
-    desc: 'Trap a glowing two-level atom between concave mirrors with a rotating standing wave. Slide detuning Δ, watch photons leak through a rotatable polarizer wheel, and verify Malus’s Law live!',
+    category: 'Optics & Wave',
+    desc: 'Trap a glowing two-level atom between concave mirrors with a standing wave. Slide detuning Δ, leak photons through a polarizer wheel, and verify Malus’s Law.',
     difficulty: 'Intermediate',
-    color: 'primary',
-    concepts: ['Rabi Oscillations', 'Malus’s Law', 'Strong Coupling']
+    concepts: ['Rabi Oscillations', 'Malus’s Law', 'Strong Coupling'],
   },
   {
     id: 'bell-state',
+    num: '06',
     title: 'Bell / CHSH 3D',
-    icon: '🔔',
     tag: '3D Entanglement · Nobel 2022',
-    desc: 'Fire entangled photon pairs from a spinning SPDC crystal linked by live wave tethers. Rotate Alice & Bob in 3D, run 1,000-pair CHSH tests, and watch S break the classical limit of 2.0!',
+    category: 'Entanglement & Crypto',
+    desc: 'Fire entangled photon pairs from a spinning SPDC crystal linked by wave tethers. Rotate Alice & Bob in 3D and watch S break the classical limit of 2.0.',
     difficulty: 'Intermediate',
-    color: 'gold',
-    concepts: ['Entanglement', 'CHSH S > 2', 'No-Communication']
+    concepts: ['Entanglement', 'CHSH S > 2', 'No-Communication'],
   },
   {
     id: 'grover',
+    num: '07',
     title: "Grover's Search 3D",
-    icon: '🔍',
     tag: '3D Arena · √N Speedup',
-    desc: 'Watch signed amplitude pillars plunge below zero on Oracle flips and skyrocket across the glowing mean plane during Diffusion. Click any 3D pillar to mark it, trigger over-rotation, and race classical search!',
+    category: 'Algorithms & NISQ',
+    desc: 'Watch signed amplitude pillars plunge below zero on Oracle flips and skyrocket during Diffusion. Trigger over-rotation and race classical linear search.',
     difficulty: 'Intermediate',
-    color: 'purple',
-    concepts: ['Amplitude Amplification', 'Over-Rotation', 'Quadratic Speedup']
+    concepts: ['Amplitude Amplification', 'Over-Rotation', 'Quadratic Speedup'],
   },
   {
     id: 'teleportation',
+    num: '08',
     title: 'Quantum Teleportation 3D',
-    icon: '🛰️',
     tag: '3D Protocol · No-Cloning',
-    desc: 'Share an entangled Bell pair between Alice & Bob’s 3D Bloch spheres, collapse Alice’s qubit with a Bell measurement, fire 2 classical bits across the arc, and test the No-FTL trap live!',
+    category: 'Entanglement & Crypto',
+    desc: 'Share a Bell pair between Alice & Bob’s 3D Bloch spheres, collapse Alice’s qubit with Bell measurement, send 2 classical bits, and test No-FTL live.',
     difficulty: 'Intermediate',
-    color: 'cyan',
-    concepts: ['No-Cloning', 'Bell Measurement', 'No-FTL Relativity']
+    concepts: ['No-Cloning', 'Bell Measurement', 'No-FTL Relativity'],
   },
   {
     id: 'decoherence',
+    num: '09',
     title: 'Noise & Decoherence 3D (T₁ / T₂)',
-    icon: '🫧',
     tag: '3D Bloch · NISQ Reality',
-    desc: 'Watch a glowing Bloch vector spiral inward and shrink toward ρ = I/2 under live T₁ energy loss, T₂ pure dephasing & depolarizing noise — enforcing T₂ ≤ 2T₁ in real time!',
+    category: 'Spin & Qubits',
+    desc: 'Watch a Bloch vector spiral inward toward ρ = I/2 under live T₁ energy loss, T₂ pure dephasing & depolarizing noise — enforcing T₂ ≤ 2T₁ in real time.',
     difficulty: 'Intermediate',
-    color: 'gold',
-    concepts: ['T₁ / T₂ Decay', 'Purity Tr(ρ²)', 'NISQ Noise']
+    concepts: ['T₁ / T₂ Decay', 'Purity Tr(ρ²)', 'NISQ Noise'],
   },
   {
     id: 'vqe',
+    num: '10',
     title: 'VQE Energy Landscape 3D',
-    icon: '⛰️',
     tag: '3D Hybrid NISQ · H₂',
-    desc: 'Roll a variational qubit marble downhill across a glowing 3D molecular energy surface, stretch the H₂ bond length, test shot noise & auto-optimize straight to E₀!',
+    category: 'Algorithms & NISQ',
+    desc: 'Roll a variational qubit marble downhill across a glowing 3D H₂ molecular energy surface, stretch the bond length, test shot noise & auto-optimize to E₀.',
     difficulty: 'Intermediate',
-    color: 'gold',
-    concepts: ['Variational Principle', 'Hybrid Optimization', 'Ground State']
+    concepts: ['Variational Principle', 'Hybrid Optimization', 'Ground State'],
   },
 ];
 
-const difficultyColor: Record<string, string> = {
-  Beginner: 'cyan',
-  Intermediate: 'primary',
-  Advanced: 'gold',
-  purple: 'purple',
-};
+const CATEGORIES: LabCategory[] = [
+  'All',
+  'Optics & Wave',
+  'Spin & Qubits',
+  'Entanglement & Crypto',
+  'Algorithms & NISQ',
+];
 
-const cardGradient: Record<string, string> = {
-  cyan: 'rgba(34,211,238,0.08)',
-  gold: 'rgba(251,191,36,0.08)',
-  primary: 'rgba(99,102,241,0.08)',
-  purple: 'rgba(167,139,250,0.08)',
-};
+function LabSchematic({ id }: { id: string }) {
+  const c = '#22d3ee';
+  const d = 'rgba(148,163,184,0.3)';
+  switch (id) {
+    case 'stern-gerlach':
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          <rect x="44" y="16" width="32" height="18" rx="4" fill="rgba(244,63,94,0.16)" stroke="#fb7185" />
+          <rect x="44" y="52" width="32" height="18" rx="4" fill="rgba(34,211,238,0.14)" stroke={c} />
+          <line x1="8" y1="43" x2="60" y2="43" stroke={c} strokeWidth="1.6" strokeDasharray="4 3" />
+          <path d="M60 43 Q96 42 138 20" fill="none" stroke="#fb7185" strokeWidth="1.8" />
+          <path d="M60 43 Q96 44 138 66" fill="none" stroke={c} strokeWidth="1.8" />
+        </svg>
+      );
+    case 'mach-zehnder':
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          <path d="M12 64 L44 64 L44 22 L112 22 L112 64 L142 64" fill="none" stroke={c} strokeWidth="1.5" />
+          <path d="M44 64 L112 64" fill="none" stroke={d} strokeWidth="1.4" strokeDasharray="3 3" />
+          <line x1="36" y1="72" x2="52" y2="56" stroke="#f8fafc" strokeWidth="2.5" />
+          <line x1="104" y1="72" x2="120" y2="56" stroke="#f8fafc" strokeWidth="2.5" />
+          <circle cx="78" cy="22" r="5" fill="#f59e0b" />
+        </svg>
+      );
+    case 'double-slit':
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          <rect x="44" y="6" width="5" height="24" fill={d} />
+          <rect x="44" y="38" width="5" height="10" fill={d} />
+          <rect x="44" y="56" width="5" height="24" fill={d} />
+          <path d="M49 34 Q78 20 112 18 M49 52 Q78 66 112 68" fill="none" stroke={c} strokeWidth="1.4" />
+          {[14, 28, 43, 58, 72].map((y, i) => (
+            <rect key={y} x="128" y={y - 5} width="10" height="10" rx="2" fill={c} opacity={i === 2 ? 0.95 : i === 1 || i === 3 ? 0.55 : 0.25} />
+          ))}
+        </svg>
+      );
+    case 'bb84':
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          <line x1="14" y1="43" x2="136" y2="43" stroke={d} strokeWidth="2" />
+          <circle cx="24" cy="43" r="10" fill="rgba(34,211,238,0.12)" stroke={c} />
+          <circle cx="75" cy="43" r="9" fill="rgba(244,63,94,0.16)" stroke="#fb7185" />
+          <circle cx="126" cy="43" r="10" fill="rgba(16,185,129,0.14)" stroke="#10b981" />
+        </svg>
+      );
+    case 'cavity-qed':
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          <path d="M28 14 Q16 43 28 72" fill="none" stroke="#f8fafc" strokeWidth="2.5" />
+          <path d="M122 14 Q134 43 122 72" fill="none" stroke="#f8fafc" strokeWidth="2.5" />
+          <path d="M28 43 Q52 16 75 43 T122 43" fill="none" stroke={c} strokeWidth="1.8" />
+          <circle cx="75" cy="43" r="7" fill="#f59e0b" />
+        </svg>
+      );
+    case 'bell-state':
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          <polygon points="75,28 88,43 75,58 62,43" fill="rgba(34,211,238,0.18)" stroke={c} strokeWidth="1.5" />
+          <line x1="62" y1="43" x2="18" y2="26" stroke={c} strokeWidth="1.6" />
+          <line x1="88" y1="43" x2="132" y2="60" stroke="#10b981" strokeWidth="1.6" />
+          <circle cx="18" cy="26" r="5" fill={c} />
+          <circle cx="132" cy="60" r="5" fill="#10b981" />
+        </svg>
+      );
+    case 'grover':
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          {[14, 18, 12, 62, 16, 14].map((h, i) => (
+            <rect
+              key={i}
+              x={22 + i * 19}
+              y={74 - h}
+              width="12"
+              height={h}
+              rx="3"
+              fill={i === 3 ? c : 'rgba(148,163,184,0.22)'}
+            />
+          ))}
+        </svg>
+      );
+    case 'teleportation':
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          <circle cx="32" cy="48" r="18" fill="none" stroke={c} strokeWidth="1.4" />
+          <circle cx="118" cy="48" r="18" fill="none" stroke="#10b981" strokeWidth="1.4" />
+          <path d="M40 32 Q75 4 110 32" fill="none" stroke="#f59e0b" strokeWidth="1.6" strokeDasharray="4 3" />
+          <line x1="50" y1="48" x2="100" y2="48" stroke={d} />
+        </svg>
+      );
+    case 'decoherence':
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          <circle cx="78" cy="43" r="30" fill="none" stroke={d} />
+          <ellipse cx="78" cy="43" rx="30" ry="9" fill="none" stroke={d} strokeDasharray="3 3" />
+          <path d="M104 43 Q96 58 78 52 Q64 46 72 34 Q82 26 84 36" fill="none" stroke="#f59e0b" strokeWidth="1.8" />
+          <circle cx="78" cy="43" r="3.5" fill={c} />
+        </svg>
+      );
+    default:
+      return (
+        <svg className="qi-exp-banner-svg" viewBox="0 0 150 86" aria-hidden="true">
+          <path d="M12 24 Q42 18 60 54 Q78 76 104 40 Q124 14 142 26" fill="none" stroke={c} strokeWidth="2" />
+          <circle cx="76" cy="61" r="5" fill="#f59e0b" />
+          <circle cx="76" cy="61" r="11" fill="none" stroke="rgba(245,158,11,0.35)" />
+        </svg>
+      );
+  }
+}
 
 export default function ExperimentsIndex() {
+  const [category, setCategory] = useState<LabCategory>('All');
+  const { openQuickDrawer, getLabStats } = useFlashcards();
+
+  const visible =
+    category === 'All'
+      ? EXPERIMENTS
+      : EXPERIMENTS.filter((e) => e.category === category);
+
   return (
-    <div className="flex flex-col gap-48">
-      <PageHeader
-        title="Virtual Quantum Labs"
-        subtitle="Ten interactive 3D quantum labs powered by our Studio 3D engine — live Ask Aria AI context, Classroom Projector Mode, shareable URLs, and printable lab records."
-        icon="⚗️"
-      />
+    <div className="qi-page">
+      <header className="qi-page-head">
+        <div>
+          <p className="qi-kicker">STUDIO 3D VIRTUAL LABS</p>
+          <h1>Interactive Quantum Physics Workbenches</h1>
+          <p className="qi-lead">
+            Ten HDR Three.js experiments built for intuition — complete with live Ask Aria context, FSRS flashcards, Classroom Projector Mode, shareable URLs, and printable lab records.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="qi-btn qi-btn-secondary"
+          onClick={() => openQuickDrawer({ deckId: 'labs-3d', title: 'Studio 3D Lab Mastery' })}
+        >
+          <Layers size={15} /> Drill All Lab Cards
+        </button>
+      </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-32">
-        {experiments.map((ex, i) => (
-          <motion.div
-            key={ex.id}
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.12, ease: 'easeOut' }}
-            className="h-full"
+      <div className="qi-filter-pills" role="tablist" aria-label="Filter labs by topic">
+        {CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            role="tab"
+            aria-selected={category === cat}
+            className={`qi-filter-pill ${category === cat ? 'is-active' : ''}`}
+            onClick={() => setCategory(cat)}
           >
-            <Link to={`/experiments/${ex.id}`} className="h-full block">
-              <Card className="p-0 h-full flex flex-col group overflow-hidden hover:border-brand-primary/40 transition-all duration-300 hover:shadow-lg hover:shadow-brand-primary/10">
-                {/* Card Header */}
-                <div className={`p-32 flex flex-col gap-16 relative overflow-hidden`}
-                  style={{
-                    background: `radial-gradient(ellipse at top left, ${cardGradient[ex.color] ?? 'rgba(99,102,241,0.08)'} 0%, transparent 70%)`
-                  }}
-                >
-                  <div className="flex justify-between items-start">
-                    <div className="text-5xl group-hover:scale-110 transition-transform duration-300 origin-left">{ex.icon}</div>
-                    <Badge color={difficultyColor[ex.difficulty] as any}>{ex.difficulty}</Badge>
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-mono text-brand-cyan uppercase tracking-widest mb-6 font-semibold">{ex.tag}</div>
-                    <h3 className="text-2xl font-orbitron font-bold text-white group-hover:text-brand-cyan transition-colors">{ex.title}</h3>
-                  </div>
-                </div>
-
-                {/* Card Body */}
-                <div className="px-32 pb-32 flex flex-col gap-24 flex-1">
-                  <p className="text-slate-300 text-sm leading-relaxed flex-1">{ex.desc}</p>
-
-                  <div className="flex flex-wrap gap-8">
-                    {ex.concepts.map(c => (
-                      <span key={c} className="text-[10px] font-mono font-medium px-10 py-4 rounded-md bg-brand-primary/10 border border-brand-primary/20 text-slate-200">
-                        {c}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-8 text-brand-cyan text-xs font-orbitron font-bold tracking-wider group-hover:text-brand-primary group-hover:gap-12 transition-all pt-12 border-t border-brand-border/50">
-                    LAUNCH EXPERIMENT
-                    <motion.span
-                      animate={{ x: [0, 4, 0] }}
-                      transition={{ repeat: Infinity, duration: 1.5, ease: 'easeInOut' }}
-                    >→</motion.span>
-                  </div>
-                </div>
-              </Card>
-            </Link>
-          </motion.div>
+            {cat}
+          </button>
         ))}
       </div>
 
-      {/* Bottom Info */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-24">
-        {[
-          { label: 'Real-time Physics', desc: 'Every simulation uses physically accurate models with adjustable parameters.' },
-          { label: 'Educational Overlays', desc: 'In-lab explanations guide you through the quantum principles at every step.' },
-          { label: 'Interactive Controls', desc: 'Sliders, buttons and state selectors let you probe every aspect of each experiment.' },
-        ].map(f => (
-          <div key={f.label} className="flex flex-col gap-8 p-20 rounded-2xl border border-brand-border bg-surface hover:border-brand-border-hover transition-colors">
-            <div className="text-xs font-orbitron font-bold text-brand-cyan uppercase tracking-widest">{f.label}</div>
-            <p className="text-xs text-slate-300 leading-relaxed">{f.desc}</p>
-          </div>
-        ))}
+      <div className="qi-exp-grid">
+        {visible.map((ex) => {
+          const st = getLabStats(ex.id);
+          return (
+            <article key={ex.id} className="qi-exp-card">
+              <div className="qi-exp-banner">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, zIndex: 1 }}>
+                  <span className="qi-lab-num" style={{ fontSize: 11, color: '#94a3b8' }}>
+                    LAB {ex.num}
+                  </span>
+                  <span className={`qi-exp-badge is-${ex.difficulty.toLowerCase()}`}>
+                    {ex.difficulty}
+                  </span>
+                </div>
+                <LabSchematic id={ex.id} />
+              </div>
+
+              <div className="qi-exp-body">
+                <div>
+                  <span className="qi-exp-tag">{ex.tag}</span>
+                  <h3>{ex.title}</h3>
+                </div>
+                <p>{ex.desc}</p>
+                <div className="qi-exp-concepts">
+                  {ex.concepts.map((c) => (
+                    <span key={c}>{c}</span>
+                  ))}
+                </div>
+                <div className="qi-exp-footer">
+                  <Link to={`/experiments/${ex.id}`} className="qi-exp-launch">
+                    Launch 3D Lab <ArrowRight size={15} />
+                  </Link>
+                  {st.total > 0 && (
+                    <button
+                      type="button"
+                      className="qi-mod-deck-btn"
+                      onClick={() => openQuickDrawer({ labId: ex.id })}
+                    >
+                      <Layers size={11} /> {st.total} cards
+                    </button>
+                  )}
+                </div>
+              </div>
+            </article>
+          );
+        })}
       </div>
+
+      <section className="qi-kpi-strip" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+        <div className="qi-kpi-card" style={{ cursor: 'default' }}>
+          <span className="qi-kpi-icon"><Sparkles size={18} /></span>
+          <span>
+            <strong>Exact & Educational Models</strong>
+            <small>Statevectors, Born rule, CHSH, T₁/T₂ & VQE</small>
+          </span>
+        </div>
+        <div className="qi-kpi-card" style={{ cursor: 'default' }}>
+          <span className="qi-kpi-icon"><Sliders size={18} /></span>
+          <span>
+            <strong>Classroom Ready</strong>
+            <small>Projector mode (P), share URLs & PNG snapshots</small>
+          </span>
+        </div>
+        <div className="qi-kpi-card" style={{ cursor: 'default' }}>
+          <span className="qi-kpi-icon"><ShieldCheck size={18} /></span>
+          <span>
+            <strong>Active Recall Built-In</strong>
+            <small>Flip lab flashcards right beside any 3D bench</small>
+          </span>
+        </div>
+      </section>
     </div>
   );
 }

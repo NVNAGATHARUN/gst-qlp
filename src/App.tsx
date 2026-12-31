@@ -28,10 +28,14 @@ import { ThemeProvider } from "./providers/ThemeProvider";
 import { RoleProvider } from "./providers/RoleProvider";
 import { AuthProvider } from "./providers/AuthProvider";
 import { QuantumSessionProvider } from "./providers/QuantumSessionProvider";
+import { FlashcardProvider } from "./providers/FlashcardProvider";
+import FlashcardQuickDrawer from "./components/flashcards/FlashcardQuickDrawer";
 import QuantumAssistant from "./components/QuantumAssistant";
 import { AuthModal } from "./components/AuthModal";
 
 // ─── Lazy-loaded routes ────────────────────────────────────────────────────────
+
+const Flashcards = lazy(() => import("./routes/Flashcards"));
 
 const Home = lazy(() => import("./routes/Home"));
 const JudgeDemo = lazy(() => import("./routes/JudgeDemo"));
@@ -107,6 +111,7 @@ export default function App() {
       <RoleProvider>
         <AuthProvider>
           <QuantumSessionProvider>
+            <FlashcardProvider>
             <AppShell>
               <div key={location.pathname} className="w-full h-full flex-1 flex flex-col min-h-0">
                 <ErrorBoundary>
@@ -114,6 +119,7 @@ export default function App() {
                     <Routes>
                       {/* ── PUBLIC / HOME ───────────────────────────────────── */}
                       <Route path="/" element={<Home />} />
+                      <Route path="/flashcards" element={<Flashcards />} />
                       <Route path="/judge" element={<JudgeDemo />} />
                       <Route
                         path="/app/home"
@@ -441,9 +447,13 @@ export default function App() {
               {/* Global floating AI mentor */}
               <QuantumAssistant />
 
+              {/* Global slide-over FSRS Flashcards Quick Drawer */}
+              <FlashcardQuickDrawer />
+
               {/* Authentication Modal */}
               <AuthModal />
             </AppShell>
+            </FlashcardProvider>
           </QuantumSessionProvider>
         </AuthProvider>
       </RoleProvider>

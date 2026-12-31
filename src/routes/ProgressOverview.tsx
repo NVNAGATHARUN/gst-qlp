@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FlaskConical,
+  Layers,
   Sparkles,
   Target,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import { V3_CURRICULUM } from "../content/curriculum";
 import { useLessonProgress } from "../hooks/useLessonProgress";
 import { useAuth } from "../providers/AuthProvider";
 import { useQuantumSession } from "../providers/QuantumSessionProvider";
+import { useFlashcards } from "../providers/FlashcardProvider";
 import { fetchClassrooms, fetchAssignments, type ClassroomAssignment } from "../api/classrooms";
 import { fetchProgressSummary, type StudentProgressSummary } from "../api/progress";
 import { fetchDiagnosticSummary, type DiagnosticSummary } from "../api/diagnostics";
@@ -35,6 +37,7 @@ export default function ProgressOverview() {
   }, [token, user?.role]);
   const { isCompleted, error, isLoading } = useLessonProgress();
   const { labRecords, simulatedCircuitsCount } = useQuantumSession();
+  const { cards: fcCards, dueCount: fcDue, masteredCount: fcMastered, avgRetention: fcRet, streak: fcStreak } = useFlashcards();
   const modules = V3_CURRICULUM.filter((m) => m.status === "available");
   const lessons = modules.flatMap((m) => m.lessons);
   const done = lessons.filter((l) => isCompleted(l.moduleId, l.id));
@@ -55,6 +58,22 @@ export default function ProgressOverview() {
           Keep learning <ArrowRight size={15} />
         </Link>
       </div>
+      <section className="qi-inline-deck-bar" style={{ padding: "18px 22px", marginBottom: 18 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <span className="qi-kpi-icon">
+            <Layers size={18} />
+          </span>
+          <div>
+            <p className="qi-kicker" style={{ marginBottom: 2 }}>SPACED REPETITION · FSRS</p>
+            <strong style={{ fontSize: 15, color: "#f8fafc" }}>
+              {fcMastered} / {fcCards.length} flashcards mastered · {fcRet}% avg recall · {fcStreak}d streak
+            </strong>
+          </div>
+        </div>
+        <Link to="/flashcards" className="qi-btn qi-btn-primary">
+          {fcDue > 0 ? `Review ${fcDue} due` : "Open Studio"} <ArrowRight size={14} />
+        </Link>
+      </section>
       {!user && (
         <div className="ql-progress-welcome">
           <Sparkles size={28} />

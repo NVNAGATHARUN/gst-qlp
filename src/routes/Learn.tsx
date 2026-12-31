@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock3,
+  Layers,
   LockKeyhole,
   Search,
   Sparkles,
@@ -13,6 +14,7 @@ import {
 import { V3_CURRICULUM } from "../content/curriculum";
 import { useLessonProgress } from "../hooks/useLessonProgress";
 import { useAuth } from "../providers/AuthProvider";
+import { useFlashcards } from "../providers/FlashcardProvider";
 
 export default function Learn() {
   const navigate = useNavigate();
@@ -21,6 +23,7 @@ export default function Learn() {
   const [filter, setFilter] = useState("All modules");
   const { isCompleted, error } = useLessonProgress();
   const { user, openAuthModal } = useAuth();
+  const { openQuickDrawer, getDeckStats } = useFlashcards();
   const availableLessons = V3_CURRICULUM.flatMap((m) => m.lessons).filter(
     (l) => l.status === "available",
   );
@@ -139,6 +142,23 @@ export default function Learn() {
                   {available && open && (
                     <div id={`lessons-${m.id}`} className="ql-module-lessons">
                       <p>{m.description}</p>
+                      {(() => {
+                        const ds = getDeckStats(m.id);
+                        return ds.total > 0 ? (
+                          <div className="qi-inline-deck-bar">
+                            <span>
+                              <strong>{ds.total} FSRS flashcards</strong> · {ds.mastered} mastered · {ds.due} due
+                            </span>
+                            <button
+                              type="button"
+                              className="qi-mod-deck-btn"
+                              onClick={() => openQuickDrawer({ deckId: m.id, title: `${m.number} · ${m.title}` })}
+                            >
+                              <Layers size={12} /> Flip module deck
+                            </button>
+                          </div>
+                        ) : null;
+                      })()}
                       {m.lessons.map((l, i) => (
                         <Link
                           key={l.id}

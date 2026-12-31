@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Check, FileDown, Link2, Maximize2, Minimize2, Camera, Sparkles } from 'lucide-react';
+import { Check, FileDown, Layers, Link2, Maximize2, Minimize2, Camera, Sparkles } from 'lucide-react';
+import { useFlashcards } from '../../providers/FlashcardProvider';
 
 export interface LabReportRow {
   label: string;
@@ -56,6 +57,7 @@ export default function LabClassroomBar({
   onRestoreParams,
   getReportData,
 }: LabClassroomBarProps) {
+  const { openQuickDrawer } = useFlashcards();
   const [projectorMode, setProjectorMode] = useState(false);
   const [copied, setCopied] = useState(false);
   const [exported, setExported] = useState(false);
@@ -249,6 +251,23 @@ export default function LabClassroomBar({
     window.setTimeout(() => setExported(false), 1800);
   };
 
+  const handleOpenCards = () => {
+    const path = window.location.pathname.toLowerCase();
+    const t = labTitle.toLowerCase();
+    let labId: string | undefined;
+    if (path.includes('stern-gerlach') || t.includes('stern')) labId = 'stern-gerlach';
+    else if (path.includes('mach-zehnder') || t.includes('mach')) labId = 'mach-zehnder';
+    else if (path.includes('double-slit') || t.includes('double-slit')) labId = 'double-slit';
+    else if (path.includes('bb84') || t.includes('bb84')) labId = 'bb84';
+    else if (path.includes('cavity') || t.includes('cavity')) labId = 'cavity-qed';
+    else if (path.includes('bell') || t.includes('bell') || t.includes('chsh')) labId = 'bell-state';
+    else if (path.includes('grover') || t.includes('grover')) labId = 'grover';
+    else if (path.includes('teleport') || t.includes('teleport')) labId = 'teleportation';
+    else if (path.includes('decoher') || path.includes('fragility') || t.includes('decoher')) labId = 'decoherence';
+    else if (path.includes('vqe') || t.includes('vqe')) labId = 'vqe';
+    openQuickDrawer(labId ? { labId } : { deckId: 'labs-3d' });
+  };
+
   const handleAskAria = () => {
     const { params, results } = getReportData();
     const pText = params.map((r) => `${r.label}: ${r.value}`).join(', ');
@@ -263,6 +282,15 @@ export default function LabClassroomBar({
 
   return (
     <div className="flex items-center gap-1 border-l border-slate-800 pl-2 ml-1">
+      <button
+        onClick={handleOpenCards}
+        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-cyan-400/35 bg-cyan-500/10 text-[11px] font-bold text-cyan-200 hover:bg-cyan-500/20 hover:text-white transition-colors"
+        title="Drill flashcards for this 3D lab (Ctrl+Shift+F)"
+      >
+        <Layers size={12} className="text-cyan-300" />
+        <span className="hidden xl:inline">Cards</span>
+      </button>
+
       <button
         onClick={handleAskAria}
         className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-indigo-400/45 bg-indigo-500/15 text-[11px] font-bold text-indigo-200 hover:bg-indigo-500/25 hover:text-white transition-colors"

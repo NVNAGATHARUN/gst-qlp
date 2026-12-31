@@ -39,6 +39,7 @@ import type { LessonDef, ModuleDef, CheckpointBlock, HeadingBlock } from '../con
 import LessonBlockRenderer from '../components/lesson/LessonBlockRenderer';
 import { useLessonProgress } from '../hooks/useLessonProgress';
 import { useAuth } from '../providers/AuthProvider';
+import { useFlashcards } from '../providers/FlashcardProvider';
 
 export default function LessonRunner() {
   const { moduleId, lessonId } = useParams<{ moduleId: string; lessonId: string }>();
@@ -46,6 +47,7 @@ export default function LessonRunner() {
 
   const { isAuthenticated } = useAuth();
   const { isCompleted, markComplete, recordCheckpointAttempt } = useLessonProgress();
+  const { openQuickDrawer, getDeckStats } = useFlashcards();
 
   const moduleDef = useMemo(() => (moduleId ? findModule(moduleId) : undefined), [moduleId]);
   const lessonDef = useMemo(
@@ -204,6 +206,17 @@ export default function LessonRunner() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openQuickDrawer({ deckId: moduleDef.id, title: `${moduleDef.number} · ${moduleDef.title}` })}
+            className="qi-mod-deck-btn"
+            style={{ padding: '6px 11px', fontSize: '11px' }}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">
+              {getDeckStats(moduleDef.id).total} Cards
+            </span>
+          </button>
           {lessonCompleted && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-medium">
               <CheckCircle2 className="w-3.5 h-3.5" />

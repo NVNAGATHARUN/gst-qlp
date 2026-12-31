@@ -10,6 +10,8 @@ import { useDialogFocus } from "../hooks/useDialogFocus";
 
 const destinations = [
   { title: "Overview", category: "Workspace", to: "/" },
+  { title: "Flashcards Studio (FSRS)", category: "Mastery", to: "/flashcards" },
+  { title: "3D Virtual Labs (All 10)", category: "Hands-On", to: "/experiments" },
   { title: "Circuit studio", category: "Workspace", to: "/labs/studio" },
   { title: "Learning path", category: "Workspace", to: "/learn" },
   { title: "Challenges", category: "Workspace", to: "/challenges" },
