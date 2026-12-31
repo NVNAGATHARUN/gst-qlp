@@ -69,9 +69,15 @@ html.light .qs-shell-bg {
 .qs-header-wrap {
   position: sticky;
   top: 0;
-  z-index: 50;
+  z-index: 30;
   padding: 12px 20px 0;
   pointer-events: none;
+}
+
+.ql-aria-backdrop,
+.ql-aria-overlay,
+.ql-modal-backdrop {
+  z-index: 95 !important;
 }
 
 .qs-nav {
