@@ -618,6 +618,46 @@ export default function Grover() {
 
           {rightTab === 'ampl' && (
             <div className="flex flex-col gap-3">
+              {/* Live Effective 2-State Grover Bloch Sphere Moment (|s⊥⟩ ↔ |w⟩) */}
+              {(() => {
+                const clampedP = Math.max(0, Math.min(1, snapshot.targetProb));
+                const blochThetaDeg = (2 * Math.asin(Math.sqrt(clampedP)) * 180) / Math.PI;
+                const isOracle = snapshot.phase === 'oracle';
+                const targetStr = `|${bitstring(targetIndex, numQubits)}⟩`;
+                return (
+                  <BlochMomentWidget
+                    compact
+                    title="Grover Bloch Moment"
+                    subtitle={`2-state subspace: |0⟩ = unmarked |s⊥⟩ · |1⟩ = target ${targetStr}`}
+                    positionLabel={
+                      snapshot.phase === 'init'
+                        ? 'Init · Uniform'
+                        : isOracle
+                          ? 'Oracle · −Phase'
+                          : `Diffusion #${snapshot.iteration}`
+                    }
+                    thetaDeg={blochThetaDeg}
+                    phiDeg={isOracle ? 180 : 0}
+                    purity={1}
+                    stateLabel={
+                      isOracle
+                        ? `Oracle flipped ${targetStr} phase by 180°`
+                        : `P(${targetStr}) = ${(clampedP * 100).toFixed(1)}% · k = ${snapshot.iteration}`
+                    }
+                    accentColor={isOracle ? '#fbbf24' : '#a855f7'}
+                    explanation={
+                      snapshot.phase === 'init'
+                        ? 'All N states start with equal amplitude, so the vector begins near the north pole (|s⊥⟩).'
+                        : isOracle
+                          ? 'The Oracle swings φ to 180° (negative phase on target below the plane) without changing probability yet!'
+                          : snapshot.iteration > kOpt
+                            ? 'Over-rotation! Stepping past k* rotates the vector back away from the target pole |w⟩.'
+                            : 'Diffusion reflects across the mean, pulling the vector closer to the south pole (100% target |w⟩).'
+                    }
+                  />
+                );
+              })()}
+
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
