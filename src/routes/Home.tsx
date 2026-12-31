@@ -80,34 +80,12 @@ export default function Home() {
                 <Cpu size={15} /> Inspect 15 mK Cryostat
               </Link>
             </div>
-
-            {/* Mobile/Compact Bloch dial inline under CTAs */}
-            <div className="qs-bloch-dock lg:hidden">
-              <div className="qs-bloch-row">
-                <span>LIVE BLOCH STATE |ψ⟩</span>
-                <strong>θ = {theta}°</strong>
-              </div>
-              <input
-                aria-label="Live Bloch polar angle theta"
-                type="range"
-                min={0}
-                max={180}
-                step={1}
-                value={theta}
-                onChange={(e) => setTheta(Number(e.target.value))}
-                className="qs-bloch-slider"
-              />
-              <div className="qs-bloch-eq">
-                <span>P(|0⟩) = {prob0}%</span>
-                <span>P(|1⟩) = {prob1}%</span>
-              </div>
-            </div>
           </motion.div>
         </div>
 
-        {/* Floating bottom-right interactive Bloch dial (Desktop) */}
+        {/* Single responsive live interactive Bloch dial (bottom-right on Desktop, stacked on Mobile) */}
         <motion.div
-          className="qs-bloch-dock hidden lg:flex"
+          className="qs-bloch-dock"
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}

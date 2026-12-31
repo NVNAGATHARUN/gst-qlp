@@ -760,11 +760,11 @@ export default function MachZehnder() {
                     position: `Pos 3 · φ=${Math.round(config.phaseDeg)}°`,
                     thetaDeg: 90,
                     phiDeg: config.phaseDeg,
-                    purity: config.blockedArm !== 'none' ? 0 : analysis.coherence,
-                    stateLabel: `(|0⟩ + e^{i${Math.round(config.phaseDeg)}°}|1⟩) / √2`,
+                    purity: config.blockedArm !== 'none' ? 0 : Math.min(1, 2 * analysis.coherence),
+                    stateLabel: `(|0⟩ + exp(i·${Math.round(config.phaseDeg)}°)|1⟩) / √2`,
                     accentColor: '#22d3ee',
                     explanation:
-                      config.blockedArm !== 'none' || analysis.coherence < 0.25
+                      config.blockedArm !== 'none' || 2 * analysis.coherence < 0.25
                         ? 'Which-way measurement collapses equatorial coherence — vector shrinks toward the center!'
                         : 'Phase shifter rotates the Bloch arrow around the equator without changing arm probabilities.',
                   },

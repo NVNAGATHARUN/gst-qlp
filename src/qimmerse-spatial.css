@@ -18,8 +18,8 @@
   --qs-accent: #0284c7;
   --qs-accent-2: #4f46e5;
   --qs-accent-soft: rgba(2, 132, 199, 0.1);
-  --qs-nav-bg: rgba(255, 255, 255, 0.82);
-  --qs-nav-shadow: 0 10px 36px rgba(15, 23, 42, 0.08);
+  --qs-nav-bg: rgba(255, 255, 255, 0.93);
+  --qs-nav-shadow: 0 10px 36px rgba(15, 23, 42, 0.09);
 }
 
 html.dark {
@@ -35,8 +35,8 @@ html.dark {
   --qs-accent: #38bdf8;
   --qs-accent-2: #818cf8;
   --qs-accent-soft: rgba(56, 189, 248, 0.12);
-  --qs-nav-bg: rgba(9, 13, 24, 0.78);
-  --qs-nav-shadow: 0 14px 44px rgba(0, 0, 0, 0.42);
+  --qs-nav-bg: rgba(9, 13, 24, 0.9);
+  --qs-nav-shadow: 0 14px 44px rgba(0, 0, 0, 0.45);
 }
 
 /* ── Spatial Full-Width App Shell (No Left Sidebar!) ──────────────────────── */
@@ -74,10 +74,12 @@ html.light .qs-shell-bg {
   pointer-events: none;
 }
 
+.ql-mentor-backdrop,
+.ql-aria-panel,
 .ql-aria-backdrop,
 .ql-aria-overlay,
 .ql-modal-backdrop {
-  z-index: 95 !important;
+  z-index: 120 !important;
 }
 
 .qs-nav {
@@ -535,7 +537,7 @@ html.dark .qs-btn-primary {
 .qs-bloch-dock {
   position: absolute;
   right: 28px;
-  bottom: 34px;
+  bottom: 84px;
   z-index: 4;
   width: 286px;
   padding: 14px 16px;
@@ -833,24 +835,45 @@ html.dark .qs-btn-primary {
   .qs-pillar-wide {
     grid-template-columns: 1fr;
   }
-  .qs-bloch-dock {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    width: 100%;
-    max-width: 380px;
-    margin: 18px 0 0;
-  }
   .qs-hero {
-    min-height: 76vh;
+    min-height: 0;
     max-height: none;
-    padding-top: 28px;
+    padding: 20px 0 36px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+  .qs-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(246, 248, 251, 0.72) 0%, rgba(246, 248, 251, 0.48) 55%, rgba(246, 248, 251, 0.88) 100%);
+  }
+  html.dark .qs-hero::before {
+    background: linear-gradient(180deg, rgba(4, 7, 14, 0.62) 0%, rgba(4, 7, 14, 0.36) 55%, rgba(4, 7, 14, 0.84) 100%);
   }
   .qs-hero-inner {
-    padding: 32px 20px 56px;
+    padding: 28px 20px 18px;
+  }
+  .qs-bloch-dock {
+    position: relative;
+    z-index: 3;
+    right: auto;
+    bottom: auto;
+    width: calc(100% - 40px);
+    max-width: 420px;
+    margin: 6px 20px 0;
   }
   .qs-band {
     padding: 0 18px 64px;
+  }
+}
+
+@media (min-width: 961px) {
+  .qs-footer {
+    padding-right: 170px;
   }
 }
 
@@ -877,4 +900,11 @@ html.dark .qs-btn-primary {
   .qs-footer {
     padding: 24px 18px 100px;
   }
+}
+
+/* Crisp light-mode flashcard kbd pills */
+html.light .qs-card-stage kbd {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
 }

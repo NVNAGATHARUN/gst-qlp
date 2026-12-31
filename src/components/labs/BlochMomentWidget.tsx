@@ -164,33 +164,34 @@ export default function BlochMomentWidget({
 
   return (
     <div
-      className="rounded-2xl border p-4 transition-colors"
+      className="rounded-2xl border p-4 text-slate-100"
       style={{
-        background: "var(--qs-surface, rgba(13,19,34,0.82))",
-        borderColor: "var(--qs-line-strong, rgba(148,163,184,0.22))",
+        background: "rgba(9, 14, 26, 0.92)",
+        borderColor: "rgba(148, 163, 184, 0.22)",
         backdropFilter: "blur(16px)",
+        color: "#e2e8f0",
       }}
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2 mb-2">
-        <div>
-          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest" style={{ color }}>
-            <Compass size={12} />
-            {title}
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider whitespace-nowrap" style={{ color }}>
+            <Compass size={12} className="shrink-0" />
+            <span>{title}</span>
           </div>
           {subtitle && (
-            <p className="text-[11px] m-0 mt-0.5" style={{ color: "var(--qs-muted, #94a3b8)" }}>
+            <p className="text-[11px] m-0 mt-0.5 text-slate-400">
               {subtitle}
             </p>
           )}
         </div>
         {pos && (
           <span
-            className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
+            className="text-[9.5px] font-mono font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0"
             style={{
               color,
-              background: `${color}1c`,
-              border: `1px solid ${color}44`,
+              background: `${color}1f`,
+              border: `1px solid ${color}4d`,
             }}
           >
             {pos}
@@ -355,11 +356,10 @@ export default function BlochMomentWidget({
         <div className="flex-1 w-full space-y-2.5 text-xs">
           {label && (
             <div
-              className="font-mono text-xs font-bold px-2.5 py-1.5 rounded-lg"
+              className="font-mono text-xs font-bold px-2.5 py-1.5 rounded-lg text-slate-100"
               style={{
-                background: `${color}14`,
-                border: `1px solid ${color}33`,
-                color: "var(--qs-ink, #f8fafc)",
+                background: `${color}18`,
+                border: `1px solid ${color}3d`,
               }}
             >
               {label}
@@ -367,17 +367,17 @@ export default function BlochMomentWidget({
           )}
 
           {/* Probability Bars */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 text-slate-200">
             <div className="flex items-center gap-2 font-mono text-[10.5px]">
               <span className="w-7 font-semibold">|0⟩</span>
-              <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "var(--qs-line, rgba(148,163,184,0.2))" }}>
+              <div className="flex-1 h-1.5 rounded-full overflow-hidden bg-white/10">
                 <div className="h-full rounded-full transition-all duration-200" style={{ width: `${p0}%`, background: color }} />
               </div>
               <span className="w-9 text-right font-semibold">{p0}%</span>
             </div>
             <div className="flex items-center gap-2 font-mono text-[10.5px]">
               <span className="w-7 font-semibold">|1⟩</span>
-              <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "var(--qs-line, rgba(148,163,184,0.2))" }}>
+              <div className="flex-1 h-1.5 rounded-full overflow-hidden bg-white/10">
                 <div className="h-full rounded-full transition-all duration-200" style={{ width: `${p1}%`, background: "#f59e0b" }} />
               </div>
               <span className="w-9 text-right font-semibold">{p1}%</span>
@@ -386,32 +386,26 @@ export default function BlochMomentWidget({
 
           {/* Angles & Bloch Vector Coordinates */}
           <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px] pt-1">
-            <div className="rounded-lg px-2 py-1 border" style={{ borderColor: "var(--qs-line, rgba(148,163,184,0.16))" }}>
-              <div style={{ color: "#f59e0b" }}>θ polar</div>
-              <strong className="text-[11px]">{Math.round(thDeg)}°</strong>
+            <div className="rounded-lg px-2 py-1 border border-white/10 bg-white/[0.03]">
+              <div style={{ color: "#fbbf24" }}>θ polar</div>
+              <strong className="text-[11px] text-white">{Math.round(thDeg)}°</strong>
             </div>
-            <div className="rounded-lg px-2 py-1 border" style={{ borderColor: "var(--qs-line, rgba(148,163,184,0.16))" }}>
-              <div style={{ color: "#10b981" }}>φ phase</div>
-              <strong className="text-[11px]">{Math.round(((phDeg % 360) + 360) % 360)}°</strong>
+            <div className="rounded-lg px-2 py-1 border border-white/10 bg-white/[0.03]">
+              <div style={{ color: "#34d399" }}>φ phase</div>
+              <strong className="text-[11px] text-white">{Math.round(((phDeg % 360) + 360) % 360)}°</strong>
             </div>
-            <div className="rounded-lg px-2 py-1 border" style={{ borderColor: "var(--qs-line, rgba(148,163,184,0.16))" }}>
-              <div style={{ color }}>|r| pure</div>
-              <strong className="text-[11px]">{formatNum(len)}</strong>
+            <div className="rounded-lg px-2 py-1 border border-white/10 bg-white/[0.03]">
+              <div style={{ color }}>|r| len</div>
+              <strong className="text-[11px] text-white">{formatNum(len)}</strong>
             </div>
           </div>
 
-          <div className="font-mono text-[9.5px]" style={{ color: "var(--qs-muted, #94a3b8)" }}>
+          <div className="font-mono text-[9.5px] text-slate-400">
             r = ({formatNum(vx)}, {formatNum(vy)}, {formatNum(vz)}) · Tr(ρ²) = {formatNum(trRho2)}
           </div>
 
           {note && (
-            <p
-              className="text-[11.5px] leading-relaxed m-0 pt-2 border-t"
-              style={{
-                borderColor: "var(--qs-line, rgba(148,163,184,0.16))",
-                color: "var(--qs-ink-2, #cbd5e1)",
-              }}
-            >
+            <p className="text-[11.5px] leading-relaxed m-0 pt-2 border-t border-white/10 text-slate-300">
               {note}
             </p>
           )}
