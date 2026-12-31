@@ -1,51 +1,102 @@
 /**
- * QuantumHardwarePage.tsx
- * Q-Immerse Interactive 3D Dilution Refrigerator & Quantum Hardware Atlas
+ * QuantumHardwarePage.tsx — Q-Immerse Interactive 3D Quantum Computer Studio
  *
- * Interactive 10-stage superconducting cryostat explorer designed for students:
- * - Top-left Q-IMMERSE 3D dilution model branding
- * - Top-right quick 300 K flange focus & tools
- * - Bottom-left back navigation
- * - Bottom-right viewport action icons (Camera Reset & Fullscreen toggle)
- * - Floating right-hand educational card with dual pill tabs:
- *     [Components] (accent orange #c85a17 active pill)
- *     [Description] (accent blue #0066cc active pill)
- *     Collapse/Expand toggle so the 3D model is never obscured
- * - Original, student-friendly descriptions of each thermal stage (300 K → <10 mK)
- * - Interactive 10-stage component list with live 3D camera focusing
- * - Advanced features:
- *     * Exploded view slider (0–100%)
- *     * Quantum Signal Tracing with Dynamic Chase Cam & Real-Time Telemetry HUD
- *     * POV Director: Dynamic Chase Cam, Stage Macro, Hero Wide, Free Orbit
- *     * Quick Room Temperature Flange (~300 K) focus view
+ * Top-tier obsidian-glass digital twin explorer for the 10-stage superconducting
+ * dilution refrigerator (300 K Room Temp Flange -> <10 mK QPU Chip):
+ *  - Full-chandelier hero framing on load & Reset (never cropped to top plate)
+ *  - Live clickable 3D stage callout labels (CSS2DRenderer)
+ *  - Interactive left vertical Thermal Ladder (300 K -> 50 K -> 4 K -> 0.8 K -> 100 mK -> 10 mK)
+ *  - Unified non-overlapping bottom dock: Camera Presets, Explode slider, Shields,
+ *    Auto-Rotate, Color Legend, Reset, Fullscreen
+ *  - Prominent Trace Signal button with Chase/Macro/Hero/Free POV Director HUD
+ *  - Sleek dark obsidian right-hand inspector with Isolate, Prev/Next, Ask Aria & FSRS Flashcards
  */
 
 import React, { useState, useCallback, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
-import CryostatScene, { type SignalPovMode, type ShieldMode } from "../components/CryostatScene";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Eye,
+  EyeOff,
+  Info,
+  Layers,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  RotateCcw,
+  RotateCw,
+  Search,
+  Shield,
+  Sparkles,
+  Tag,
+  X,
+  Zap,
+} from "lucide-react";
+import CryostatScene, {
+  type CameraPreset,
+  type ShieldMode,
+  type SignalPovMode,
+} from "../components/CryostatScene";
 import {
   HARDWARE_COMPONENTS,
   COMPONENT_ALIASES,
 } from "../lib/hardware-components";
 import { SIGNAL_FLOW_STEPS } from "../lib/signal-flow";
+import { useFlashcards } from "../providers/FlashcardProvider";
+
+const THERMAL_LADDER: { id: string; temp: string; label: string; color: string }[] = [
+  { id: "room-temperature-flange", temp: "300 K", label: "Top Flange", color: "#f87171" },
+  { id: "50k-flange", temp: "50 K", label: "50 K Shield", color: "#fb923c" },
+  { id: "4k-flange", temp: "4 K", label: "HEMT / 4 K", color: "#facc15" },
+  { id: "still-flange", temp: "0.8 K", label: "Still Stage", color: "#4ade80" },
+  { id: "cold-plate", temp: "100 mK", label: "Cold Plate", color: "#22d3ee" },
+  { id: "mixing-chamber-flange", temp: "<10 mK", label: "Mixing Cham.", color: "#38bdf8" },
+  { id: "experimental-space", temp: "10 mK", label: "QPU Chip", color: "#a78bfa" },
+];
+
+const CAMERA_PRESETS: { id: CameraPreset; label: string; title: string }[] = [
+  { id: "home", label: "Full", title: "Full chandelier view" },
+  { id: "top", label: "Top", title: "300 K feedthrough flange" },
+  { id: "isometric", label: "Iso", title: "Isometric overview" },
+  { id: "bottom", label: "Under", title: "Underside attenuators & QPU" },
+];
 
 export default function QuantumHardwarePage() {
-  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
-  const [selectedId, setSelectedId] = useState<string>("room-temperature-flange");
+  const { openQuickDrawer } = useFlashcards();
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 768
+  );
+
+  // Start at NULL so the camera frames the entire gleaming chandelier from 300 K to 10 mK!
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>("home");
+  const [presetTrigger, setPresetTrigger] = useState(0);
   const [shieldsOpen, setShieldsOpen] = useState(true);
   const [shieldMode, setShieldMode] = useState<ShieldMode>("cutaway");
-  const [activeTab, setActiveTab] = useState<"components" | "description">("description");
-  // Default collapsed on mobile so the 3D model is immediately visible & interactive
-  const [cardCollapsed, setCardCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
+  const [activeTab, setActiveTab] = useState<"description" | "components">("description");
+  const [panelOpen, setPanelOpen] = useState(
+    () => typeof window !== "undefined" && window.innerWidth >= 1024
+  );
   const [hiddenIds] = useState<Set<string>>(new Set());
   const [explodeFactor, setExplodeFactor] = useState(0);
-  const [showLabels] = useState(false);
+  const [showLabels, setShowLabels] = useState(
+    () => typeof window !== "undefined" && window.innerWidth >= 768
+  );
   const [autoRotate, setAutoRotate] = useState(false);
   const [isolated, setIsolated] = useState(false);
+  const [showLegend, setShowLegend] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showToolsDrawer, setShowToolsDrawer] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; name: string; temp?: string } | null>(null);
+  const [tooltip, setTooltip] = useState<{
+    x: number;
+    y: number;
+    name: string;
+    temp?: string;
+  } | null>(null);
 
   // Signal Tracing state
   const [signalTracingActive, setSignalTracingActive] = useState(false);
@@ -57,170 +108,111 @@ export default function QuantumHardwarePage() {
 
   const signalTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const signalProgressRef = useRef(0);
-  const tourRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const [tourRunning, setTourRunning] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Resize listener for mobile viewport
   useEffect(() => {
-    const handleResize = () => {
-      const mobile = window.innerWidth < 768;
-      setIsMobile(mobile);
-    };
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    const onResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Resolved selected component
-  const canonicalSelectedId = COMPONENT_ALIASES[selectedId] ?? selectedId;
-  const currentComponent = HARDWARE_COMPONENTS.find((c) => c.id === canonicalSelectedId) || HARDWARE_COMPONENTS[0];
-  const currentCompIndex = HARDWARE_COMPONENTS.findIndex((c) => c.id === canonicalSelectedId);
+  const canonicalSelectedId = selectedId
+    ? COMPONENT_ALIASES[selectedId] ?? selectedId
+    : null;
+  const currentComponent = canonicalSelectedId
+    ? HARDWARE_COMPONENTS.find((c) => c.id === canonicalSelectedId) ?? null
+    : null;
+  const currentCompIndex = canonicalSelectedId
+    ? HARDWARE_COMPONENTS.findIndex((c) => c.id === canonicalSelectedId)
+    : -1;
 
-  // Next / Prev stage navigation
-  const handlePrevComponent = useCallback(() => {
-    const prevIdx = currentCompIndex <= 0 ? HARDWARE_COMPONENTS.length - 1 : currentCompIndex - 1;
-    const target = HARDWARE_COMPONENTS[prevIdx];
-    setSelectedId(target.id);
-    if (target.id === "vacuum-enclosure-and-radiation-shields") {
-      setShieldsOpen(false);
-      setShieldMode("cutaway");
-    } else {
-      setShieldsOpen(true);
-    }
-  }, [currentCompIndex]);
-
-  const handleNextComponent = useCallback(() => {
-    const nextIdx = currentCompIndex >= HARDWARE_COMPONENTS.length - 1 ? 0 : currentCompIndex + 1;
-    const target = HARDWARE_COMPONENTS[nextIdx];
-    setSelectedId(target.id);
-    if (target.id === "vacuum-enclosure-and-radiation-shields") {
-      setShieldsOpen(false);
-      setShieldMode("cutaway");
-    } else {
-      setShieldsOpen(true);
-    }
-  }, [currentCompIndex]);
-
-  // Filtered components for the "Components" tab
   const filteredComponents = searchQuery.trim()
-    ? HARDWARE_COMPONENTS.filter(
-        (c) =>
-          c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          c.shortName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          c.temperature?.toLowerCase().includes(searchQuery.toLowerCase())
+    ? HARDWARE_COMPONENTS.filter((c) =>
+        `${c.name} ${c.shortName} ${c.temperature ?? ""} ${c.category}`
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase())
       )
     : HARDWARE_COMPONENTS;
 
-  /* Handle manual selection */
-  const handleSelectComponent = useCallback((id: string) => {
-    const canonical = COMPONENT_ALIASES[id] ?? id;
-    setSelectedId(canonical);
-    setIsolated(false);
-    setActiveTab("description");
-    if (!isMobile) {
-      setCardCollapsed(false); // auto-expand card on desktop
-    }
-    if (canonical === "vacuum-enclosure-and-radiation-shields") {
-      setShieldsOpen(false);
-      setShieldMode("cutaway");
-    } else {
-      setShieldsOpen(true);
-    }
-    if (tourRunning && tourRef.current) {
-      clearInterval(tourRef.current);
-      setTourRunning(false);
-    }
-  }, [tourRunning, isMobile]);
+  const handleSelectComponent = useCallback(
+    (id: string) => {
+      const canonical = COMPONENT_ALIASES[id] ?? id;
+      setSelectedId(canonical);
+      setIsolated(false);
+      setActiveTab("description");
+      if (!isMobile) setPanelOpen(true);
+      if (canonical === "vacuum-enclosure-and-radiation-shields") {
+        setShieldsOpen(false);
+        setShieldMode("cutaway");
+      } else {
+        setShieldsOpen(true);
+      }
+    },
+    [isMobile]
+  );
 
-  /* Reset View */
+  const handlePrevComponent = useCallback(() => {
+    const idx =
+      currentCompIndex <= 0 ? HARDWARE_COMPONENTS.length - 1 : currentCompIndex - 1;
+    handleSelectComponent(HARDWARE_COMPONENTS[idx].id);
+  }, [currentCompIndex, handleSelectComponent]);
+
+  const handleNextComponent = useCallback(() => {
+    const idx =
+      currentCompIndex < 0 || currentCompIndex >= HARDWARE_COMPONENTS.length - 1
+        ? 0
+        : currentCompIndex + 1;
+    handleSelectComponent(HARDWARE_COMPONENTS[idx].id);
+  }, [currentCompIndex, handleSelectComponent]);
+
+  const jumpPreset = useCallback((preset: CameraPreset) => {
+    setSignalTracingActive(false);
+    setSignalPlaying(false);
+    setSelectedId(null);
+    setIsolated(false);
+    setCameraPreset(preset);
+    setPresetTrigger((n) => n + 1);
+  }, []);
+
   const resetView = useCallback(() => {
-    setSelectedId("room-temperature-flange");
-    setActiveTab("description");
+    setSelectedId(null);
     setIsolated(false);
     setExplodeFactor(0);
     setShieldsOpen(true);
-    if (tourRunning && tourRef.current) {
-      clearInterval(tourRef.current);
-      setTourRunning(false);
-    }
-    if (signalTracingActive) {
-      setSignalTracingActive(false);
-      setSignalPlaying(false);
-    }
-  }, [tourRunning, signalTracingActive]);
-
-  /* Toggle Shields */
-  const toggleShields = useCallback(() => {
-    setShieldsOpen((prev) => !prev);
+    setAutoRotate(false);
+    setSignalTracingActive(false);
+    setSignalPlaying(false);
+    setCameraPreset("home");
+    setPresetTrigger((n) => n + 1);
   }, []);
 
-  /* Focus specifically on Room Temperature Flange (~300 K) */
-  const focusRoomTempFlange = useCallback(() => {
-    handleSelectComponent("room-temperature-flange");
-  }, [handleSelectComponent]);
-
-  /* Toggle Fullscreen */
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
       containerRef.current?.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
     } else {
       document.exitFullscreen().catch(() => {});
-      setIsFullscreen(false);
     }
   }, []);
 
   useEffect(() => {
-    const handleFsChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-    document.addEventListener("fullscreenchange", handleFsChange);
-    return () => document.removeEventListener("fullscreenchange", handleFsChange);
+    const onFs = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
-  /* Explode Tour */
-  const startTour = useCallback(() => {
-    if (tourRunning) {
-      if (tourRef.current) clearInterval(tourRef.current);
-      setTourRunning(false);
-      return;
-    }
-    setTourRunning(true);
-    let current = 0;
-    const steps = 180;
-    const duration = 6000;
-    const interval = duration / steps;
-    tourRef.current = setInterval(() => {
-      current += 1;
-      const t = current / steps;
-      const eased = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
-      setExplodeFactor(eased);
-      if (current >= steps) {
-        if (tourRef.current) clearInterval(tourRef.current);
-        setTourRunning(false);
-        setExplodeFactor(1);
-      }
-    }, interval);
-  }, [tourRunning]);
-
-  /* Quick Explode Toggle */
-  const toggleExplodeQuick = useCallback(() => {
-    setExplodeFactor((prev) => (prev > 0.1 ? 0 : 0.85));
-  }, []);
-
-  /* Signal tracing animation loop */
+  // Signal tracing playback loop
   useEffect(() => {
     if (!signalTracingActive || !signalPlaying) {
       if (signalTimerRef.current) clearInterval(signalTimerRef.current);
       return;
     }
-    const stepDurationMs = 2400 / playbackSpeed;
+    const stepDurationMs = 2500 / playbackSpeed;
     const tickMs = 25;
     const increment = tickMs / stepDurationMs;
 
     signalTimerRef.current = setInterval(() => {
       signalProgressRef.current += increment;
-      if (signalProgressRef.current >= 1.0) {
+      if (signalProgressRef.current >= 1) {
         signalProgressRef.current = 0;
         setSignalStepIndex((prev) => {
           const next = prev + 1;
@@ -241,167 +233,340 @@ export default function QuantumHardwarePage() {
     };
   }, [signalPlaying, signalTracingActive, playbackSpeed]);
 
-  const activeSignalStep = signalTracingActive ? SIGNAL_FLOW_STEPS[signalStepIndex] ?? null : null;
+  const activeSignalStep = signalTracingActive
+    ? SIGNAL_FLOW_STEPS[signalStepIndex] ?? null
+    : null;
 
-  /* Shared Component Details & List Content */
-  const renderCardBody = (isMobileSheet: boolean) => (
-    <div className="flex-1 flex flex-col min-h-0 bg-white text-slate-800 overflow-hidden">
-      {/* Top Dual Pill Tabs */}
-      <div className="flex items-center bg-[#f1f2f4] p-1.5 border-b border-[#e2e4e8] select-none gap-1.5 flex-shrink-0">
+  const toggleSignalTrace = () => {
+    if (signalTracingActive) {
+      setSignalTracingActive(false);
+      setSignalPlaying(false);
+      setSelectedId(null);
+      setCameraPreset("home");
+      setPresetTrigger((n) => n + 1);
+    } else {
+      setSignalTracingActive(true);
+      setSignalPlaying(true);
+      setSignalStepIndex(0);
+      setSignalProgress(0);
+      signalProgressRef.current = 0;
+      setSignalPovMode("chase");
+      setExplodeFactor(0);
+      setShieldsOpen(true);
+      setPanelOpen(false);
+    }
+  };
+
+  const askAriaAboutStage = () => {
+    const prompt = currentComponent
+      ? `Explain the physical role of the ${currentComponent.name} (${currentComponent.temperature ?? "cryostat"}) in a superconducting quantum computer and why students should care.`
+      : "Give me a clear beginner walkthrough of how a 15 mK superconducting dilution refrigerator cools a quantum chip from 300 K down to 10 mK.";
+    window.dispatchEvent(new CustomEvent("ql:open-aria", { detail: { prompt } }));
+  };
+
+  const renderInspectorBody = () => (
+    <div
+      className="flex-1 flex flex-col min-h-0 text-slate-100 overflow-hidden"
+      style={{ background: "rgba(9, 13, 22, 0.94)" }}
+    >
+      {/* Header Tabs */}
+      <div
+        className="flex items-center gap-1.5 p-2.5 flex-shrink-0"
+        style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}
+      >
         <button
-          onClick={() => setActiveTab("components")}
-          className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
-            activeTab === "components"
-              ? "bg-[#c85a17] text-white shadow-sm"
-              : "text-slate-600 hover:text-black hover:bg-black/5"
-          }`}
-        >
-          Components ({HARDWARE_COMPONENTS.length})
-        </button>
-        <button
+          type="button"
           onClick={() => setActiveTab("description")}
-          className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
+          className="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold tracking-wide transition-all cursor-pointer"
+          style={
             activeTab === "description"
-              ? "bg-[#0066cc] text-white shadow-sm"
-              : "text-slate-600 hover:text-black hover:bg-black/5"
-          }`}
+              ? {
+                  background: "rgba(34,211,238,0.14)",
+                  color: "#67e8f9",
+                  border: "1px solid rgba(34,211,238,0.34)",
+                }
+              : {
+                  background: "transparent",
+                  color: "#94a3b8",
+                  border: "1px solid transparent",
+                }
+          }
         >
-          Description
+          {currentComponent ? "Stage Details" : "Overview"}
         </button>
         <button
-          onClick={() => setCardCollapsed(true)}
-          title="Close panel"
-          className="w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-black/5 flex items-center justify-center transition-colors flex-shrink-0"
+          type="button"
+          onClick={() => setActiveTab("components")}
+          className="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold tracking-wide transition-all cursor-pointer"
+          style={
+            activeTab === "components"
+              ? {
+                  background: "rgba(34,211,238,0.14)",
+                  color: "#67e8f9",
+                  border: "1px solid rgba(34,211,238,0.34)",
+                }
+              : {
+                  background: "transparent",
+                  color: "#94a3b8",
+                  border: "1px solid transparent",
+                }
+          }
         >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          All Stages ({HARDWARE_COMPONENTS.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelOpen(false)}
+          aria-label="Close inspector"
+          className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex-shrink-0"
+        >
+          <X size={15} />
         </button>
       </div>
 
-      {/* Tab 1: Components List */}
-      {activeTab === "components" && (
-        <div className="flex-1 flex flex-col min-h-0 bg-white text-slate-800 overflow-hidden">
-          {/* Search filter */}
-          <div className="p-3 border-b border-slate-150 flex-shrink-0">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search stages, temperatures..."
-              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:border-[#0066cc] text-slate-900 placeholder:text-slate-400"
-            />
-          </div>
+      {/* Tab 1: Overview or Selected Stage Details */}
+      {activeTab === "description" && (
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {!currentComponent ? (
+            <>
+              <div>
+                <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-cyan-400 mb-1">
+                  Superconducting Dilution Refrigerator
+                </p>
+                <h2 className="text-lg font-bold text-white leading-tight">
+                  From 300 K Room Temp to a 10 mK Quantum Chip
+                </h2>
+              </div>
+              <p className="text-[12.5px] text-slate-300 leading-relaxed">
+                This 3D digital twin mirrors a real superconducting quantum computer chandelier. Click any glowing <strong className="text-white">3D stage label</strong>, any row in the <strong className="text-white">left temperature ladder</strong>, or any gold plate directly to zoom in and explore how it works.
+              </p>
 
-          {/* Scrollable list of components */}
-          <div
-            className="flex-1 overflow-y-auto divide-y divide-slate-100 overscroll-contain pb-6"
-            style={{
-              scrollbarWidth: "thin",
-              scrollbarColor: "#c85a17 #f1f2f4",
-            }}
-          >
+              <div
+                className="rounded-xl p-3 space-y-2"
+                style={{
+                  background: "rgba(255,255,255,0.035)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                }}
+              >
+                <div className="text-[10px] font-mono font-semibold uppercase tracking-widest text-slate-400">
+                  Quick Guide
+                </div>
+                <div className="text-[12px] text-slate-300 space-y-1.5">
+                  <div>• <strong className="text-white">Drag</strong> to orbit 360° · <strong className="text-white">Scroll</strong> to zoom in</div>
+                  <div>• Click <strong className="text-cyan-300">Trace Signal</strong> to watch a 5 GHz microwave pulse travel down to the qubits and back</div>
+                  <div>• Slide <strong className="text-cyan-300">Explode</strong> to separate all plates vertically</div>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={toggleSignalTrace}
+                  className="w-full py-2.5 px-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-all"
+                  style={{
+                    background: "#22d3ee",
+                    color: "#031318",
+                  }}
+                >
+                  <Zap size={14} /> Start Guided Signal Trace
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectComponent("experimental-space")}
+                  className="w-full py-2 px-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer text-slate-200 hover:text-white transition-all"
+                  style={{
+                    background: "rgba(255,255,255,0.05)",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                  }}
+                >
+                  Jump to 10 mK QPU Chip <ChevronRight size={14} />
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-2 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                <div>
+                  <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-cyan-400">
+                    {currentComponent.category} · Stage {currentCompIndex + 1}/{HARDWARE_COMPONENTS.length}
+                  </span>
+                  <h2 className="text-[17px] font-bold text-white leading-snug mt-0.5">
+                    {currentComponent.name}
+                  </h2>
+                </div>
+                {currentComponent.temperature && (
+                  <span
+                    className="px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold flex-shrink-0"
+                    style={{
+                      background: "rgba(34,211,238,0.12)",
+                      color: "#67e8f9",
+                      border: "1px solid rgba(34,211,238,0.28)",
+                    }}
+                  >
+                    {currentComponent.temperature}
+                  </span>
+                )}
+              </div>
+
+              {/* Action row: Isolate, Prev/Next */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handlePrevComponent}
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 cursor-pointer"
+                  title="Previous stage"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextComponent}
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 cursor-pointer"
+                  title="Next stage"
+                >
+                  <ChevronRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsolated((v) => !v)}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border cursor-pointer transition-colors"
+                  style={
+                    isolated
+                      ? {
+                          background: "rgba(245,158,11,0.15)",
+                          borderColor: "rgba(245,158,11,0.4)",
+                          color: "#fde68a",
+                        }
+                      : {
+                          background: "rgba(255,255,255,0.04)",
+                          borderColor: "rgba(255,255,255,0.1)",
+                          color: "#cbd5e1",
+                        }
+                  }
+                >
+                  {isolated ? <Eye size={13} /> : <EyeOff size={13} />}
+                  {isolated ? "Show Full Fridge" : "Isolate Part"}
+                </button>
+              </div>
+
+              <div className="text-[12.5px] text-slate-300 leading-relaxed space-y-2.5">
+                {currentComponent.fullDescription.split("\n\n").map((p, i) => (
+                  <p key={i} className="m-0">{p}</p>
+                ))}
+              </div>
+
+              <div
+                className="rounded-xl p-3 space-y-2.5 text-[11.5px]"
+                style={{
+                  background: "rgba(255,255,255,0.03)",
+                  border: "1px solid rgba(255,255,255,0.07)",
+                }}
+              >
+                <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-amber-400">
+                  Key Specs
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-mono">Primary Role</span>
+                  <span className="text-slate-200">{currentComponent.purpose}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-mono">Why It Matters</span>
+                  <span className="text-slate-200">{currentComponent.whyItMatters}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-mono">Materials</span>
+                  <span className="text-slate-300 font-mono text-[10.5px]">{currentComponent.material}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={askAriaAboutStage}
+                  className="flex-1 py-2 px-3 rounded-lg text-[11.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  style={{
+                    background: "rgba(34,211,238,0.12)",
+                    border: "1px solid rgba(34,211,238,0.3)",
+                    color: "#a5f3fc",
+                  }}
+                >
+                  <Sparkles size={13} /> Ask Aria
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openQuickDrawer({ deckId: "m08-real-systems", title: "08 · Cryostat & Hardware" })}
+                  className="flex-1 py-2 px-3 rounded-lg text-[11.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  style={{
+                    background: "rgba(255,255,255,0.05)",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    color: "#e2e8f0",
+                  }}
+                >
+                  <Layers size={13} /> Flip Cards
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: All 10 Stages List */}
+      {activeTab === "components" && (
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="p-2.5 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+            <div
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg"
+              style={{
+                background: "rgba(255,255,255,0.04)",
+                border: "1px solid rgba(255,255,255,0.09)",
+              }}
+            >
+              <Search size={13} className="text-slate-400" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search stage or temp…"
+                className="flex-1 bg-transparent text-xs text-white outline-none placeholder:text-slate-500"
+              />
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
             {filteredComponents.map((comp) => {
-              const isSelected = comp.id === canonicalSelectedId;
+              const isSel = comp.id === canonicalSelectedId;
               return (
                 <button
                   key={comp.id}
-                  onClick={() => {
-                    handleSelectComponent(comp.id);
-                    if (isMobileSheet) {
-                      setActiveTab("description");
-                    }
-                  }}
-                  className={`w-full text-left p-3.5 transition-colors flex items-center justify-between group cursor-pointer ${
-                    isSelected
-                      ? "bg-[#eef6ff] border-l-4 border-[#0066cc]"
-                      : "hover:bg-slate-50 active:bg-slate-100"
-                  }`}
+                  type="button"
+                  onClick={() => handleSelectComponent(comp.id)}
+                  className="w-full text-left p-2.5 rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                  style={
+                    isSel
+                      ? {
+                          background: "rgba(34,211,238,0.12)",
+                          border: "1px solid rgba(34,211,238,0.34)",
+                        }
+                      : {
+                          background: "transparent",
+                          border: "1px solid transparent",
+                        }
+                  }
                 >
-                  <div className="pr-3">
-                    <div
-                      className={`text-xs font-bold tracking-tight transition-colors ${
-                        isSelected ? "text-[#0066cc]" : "text-slate-800 group-hover:text-black"
-                      }`}
-                    >
-                      {comp.name}
+                  <div className="min-w-0">
+                    <div className={`text-xs font-semibold truncate ${isSel ? "text-cyan-200" : "text-slate-200"}`}>
+                      {comp.shortName}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
-                      {comp.shortDescription}
+                    <div className="text-[10.5px] text-slate-400 truncate mt-0.5">
+                      {comp.category} · {comp.shortDescription}
                     </div>
                   </div>
                   {comp.temperature && (
-                    <span
-                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded whitespace-nowrap flex-shrink-0 ${
-                        isSelected
-                          ? "bg-[#0066cc] text-white"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
+                    <span className="font-mono text-[10px] text-cyan-300 px-1.5 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/20 flex-shrink-0">
                       {comp.temperature}
                     </span>
                   )}
                 </button>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {/* Tab 2: Student-Friendly Stage Description */}
-      {activeTab === "description" && currentComponent && (
-        <div
-          className="flex-1 overflow-y-auto p-4 sm:p-5 md:p-6 bg-white text-slate-800 overscroll-contain pb-8"
-          style={{
-            scrollbarWidth: "thin",
-            scrollbarColor: "#c85a17 #f1f2f4",
-          }}
-        >
-          {/* Header with Title and Accent Underline */}
-          <div className="border-b-2 border-[#0066cc] pb-3 mb-4 flex items-start justify-between gap-3">
-            <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0066cc] block">
-                {currentComponent.category} Stage
-              </span>
-              <h2 className="text-lg sm:text-xl font-black text-slate-900 leading-tight">
-                {currentComponent.name}
-              </h2>
-            </div>
-            {currentComponent.temperature && (
-              <span className="px-2.5 py-1 rounded bg-[#0066cc]/10 text-[#0066cc] font-mono text-xs font-bold border border-[#0066cc]/20 flex-shrink-0">
-                {currentComponent.temperature}
-              </span>
-            )}
-          </div>
-
-          {/* Stage Description Paragraphs */}
-          <div className="text-[12.5px] sm:text-[13px] text-slate-700 leading-relaxed space-y-3 mb-5 font-normal">
-            {currentComponent.fullDescription.split("\n\n").map((para, i) => (
-              <p key={i}>{para}</p>
-            ))}
-          </div>
-
-          {/* Technical Specifications Matrix */}
-          <div className="bg-[#f8f9fa] rounded-xl p-3.5 sm:p-4 border border-slate-200 text-xs space-y-2 mb-4">
-            <div className="font-bold text-slate-900 border-b border-slate-200 pb-1.5 uppercase text-[10px] tracking-wider text-[#c85a17]">
-              Technical Specification
-            </div>
-            <div>
-              <span className="font-bold text-slate-600 block text-[10.5px]">Primary Role:</span>
-              <span className="text-slate-800">{currentComponent.purpose}</span>
-            </div>
-            <div>
-              <span className="font-bold text-slate-600 block text-[10.5px]">Quantum Connection:</span>
-              <span className="text-slate-800">{currentComponent.quantumConnection}</span>
-            </div>
-            <div>
-              <span className="font-bold text-slate-600 block text-[10.5px]">Cryogenic Materials:</span>
-              <span className="text-slate-800 font-mono text-[11px]">{currentComponent.material}</span>
-            </div>
-            <div>
-              <span className="font-bold text-slate-600 block text-[10.5px]">Location in Stack:</span>
-              <span className="text-slate-800">{currentComponent.location}</span>
-            </div>
           </div>
         </div>
       )}
@@ -413,77 +578,216 @@ export default function QuantumHardwarePage() {
       ref={containerRef}
       className="relative w-full h-screen overflow-hidden select-none text-white font-sans touch-manipulation"
       style={{
-        background: "radial-gradient(ellipse at 42% 50%, #15181d 0%, #0e1013 70%, #070809 100%)",
+        background:
+          "radial-gradient(ellipse 68% 65% at 40% 48%, #101724 0%, #070a10 68%, #04060a 100%)",
       }}
     >
-      {/* ── Top Bar ── */}
-      <div className="absolute top-3 sm:top-4 left-3 sm:left-6 right-3 sm:right-6 z-30 flex items-center justify-between pointer-events-none">
-        {/* Brand */}
-        <div className="flex items-center gap-2 pointer-events-auto bg-[#14171c]/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 shadow-lg">
-          <span className="w-2.5 h-2.5 rounded-full border-2 border-[#00c2ff] inline-block shadow-[0_0_10px_rgba(0,194,255,0.7)]" />
-          <span className="text-white text-xs sm:text-base font-black tracking-[0.14em] uppercase flex items-center gap-1.5">
-            Q-IMMERSE
-            <span className="text-[#00c2ff] text-[10px] sm:text-[11px] font-semibold tracking-normal lowercase border-l border-slate-700 pl-1.5 font-mono hidden sm:inline">
-              3d dilution model
-            </span>
-          </span>
-        </div>
-
-        {/* Top-Right Action Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
-          {/* Quick Flange Focus */}
-          <button
-            onClick={focusRoomTempFlange}
-            title="Focus on Room Temperature Flange (~300 K)"
-            className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-[#14171c]/90 hover:bg-[#1e2329] border border-cyan-500/40 hover:border-cyan-400 text-xs font-semibold text-cyan-300 transition-all shadow-lg active:scale-95 cursor-pointer"
-          >
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span className="hidden sm:inline">Room Temp Flange (~300 K)</span>
-            <span className="sm:hidden font-mono text-[11px]">300K</span>
-          </button>
-
-          {/* Ask Aria AI Co-pilot Button */}
-          <button
-            onClick={() => {
-              window.dispatchEvent(
-                new CustomEvent("ql:open-aria", {
-                  detail: {
-                    prompt: `Explain the physical role of the ${currentComponent.name} at ${currentComponent.temperature} in a superconducting dilution refrigerator.`,
-                  },
-                })
-              );
+      {/* ── Sleek Obsidian Top Bar ─────────────────────────────────────────── */}
+      <header className="absolute top-3 left-3 right-3 sm:left-5 sm:right-5 z-30 flex items-center justify-between gap-2 pointer-events-none">
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:text-white transition-colors"
+            style={{
+              background: "rgba(9,13,22,0.86)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              backdropFilter: "blur(14px)",
             }}
-            title="Ask Aria AI Co-pilot about Quantum Hardware & Cryogenics"
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-950 to-purple-950 hover:from-indigo-900 hover:to-purple-900 border border-indigo-400/50 hover:border-indigo-300 text-xs font-bold text-indigo-200 hover:text-white transition-all shadow-lg active:scale-95 cursor-pointer"
           >
-            <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-            <span className="hidden sm:inline">Ask Aria</span>
-            <span className="sm:hidden">Aria</span>
+            <ArrowLeft size={14} />
+            <span className="hidden sm:inline">Home</span>
+          </Link>
+          <div
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl"
+            style={{
+              background: "rgba(9,13,22,0.86)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              backdropFilter: "blur(14px)",
+            }}
+          >
+            <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
+            <span className="text-xs font-bold tracking-wide text-white">Q-Immerse 3D</span>
+            <span className="hidden md:inline text-[11px] font-mono text-slate-400 border-l border-white/10 pl-2">
+              {currentComponent
+                ? `${currentComponent.shortName} · ${currentComponent.temperature ?? ""}`
+                : "Full Chandelier · 300 K → 10 mK"}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 pointer-events-auto">
+          <button
+            type="button"
+            onClick={toggleSignalTrace}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all"
+            style={
+              signalTracingActive
+                ? {
+                    background: "#22d3ee",
+                    color: "#031318",
+                    border: "1px solid rgba(165,243,252,0.6)",
+                  }
+                : {
+                    background: "rgba(34,211,238,0.12)",
+                    color: "#67e8f9",
+                    border: "1px solid rgba(34,211,238,0.34)",
+                    backdropFilter: "blur(14px)",
+                  }
+            }
+          >
+            <Zap size={13} />
+            <span>{signalTracingActive ? "Stop Trace" : "Trace Signal"}</span>
           </button>
 
-          {/* Toggle Component Specs Button (Desktop & Mobile) */}
           <button
-            onClick={() => setCardCollapsed((prev) => !prev)}
-            title={cardCollapsed ? "Show Component Details" : "Hide Component Details"}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-lg active:scale-95 cursor-pointer border ${
-              !cardCollapsed
-                ? "bg-[#0066cc] text-white border-blue-400 shadow-[0_0_15px_rgba(0,102,204,0.4)]"
-                : "bg-[#14171c]/90 hover:bg-[#1e2329] text-slate-300 border-white/10 hover:text-white"
-            }`}
+            type="button"
+            onClick={() => setShowLabels((v) => !v)}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors"
+            style={
+              showLabels
+                ? {
+                    background: "rgba(255,255,255,0.1)",
+                    color: "#fff",
+                    border: "1px solid rgba(255,255,255,0.2)",
+                    backdropFilter: "blur(14px)",
+                  }
+                : {
+                    background: "rgba(9,13,22,0.82)",
+                    color: "#94a3b8",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    backdropFilter: "blur(14px)",
+                  }
+            }
+            title="Toggle 3D stage callout labels"
           >
-            <span className="w-2 h-2 rounded-full bg-[#00c2ff]" />
-            <span className="hidden sm:inline">{cardCollapsed ? "Component Specs" : "Hide Specs"}</span>
-            <span className="sm:hidden">Specs</span>
+            <Tag size={13} />
+            <span className="hidden lg:inline">Labels</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              openQuickDrawer({
+                deckId: "m08-real-systems",
+                title: "08 · Cryostat & Hardware",
+              })
+            }
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:text-white cursor-pointer"
+            style={{
+              background: "rgba(9,13,22,0.84)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              backdropFilter: "blur(14px)",
+            }}
+            title="Open hardware flashcards"
+          >
+            <Layers size={13} className="text-cyan-300" />
+            <span className="hidden lg:inline">Cards</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={askAriaAboutStage}
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-cyan-200 hover:text-white cursor-pointer"
+            style={{
+              background: "rgba(9,13,22,0.84)",
+              border: "1px solid rgba(34,211,238,0.25)",
+              backdropFilter: "blur(14px)",
+            }}
+          >
+            <Sparkles size={13} className="text-cyan-300" />
+            <span>Ask Aria</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPanelOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+            style={
+              panelOpen
+                ? {
+                    background: "rgba(255,255,255,0.12)",
+                    color: "#fff",
+                    border: "1px solid rgba(255,255,255,0.22)",
+                    backdropFilter: "blur(14px)",
+                  }
+                : {
+                    background: "rgba(9,13,22,0.86)",
+                    color: "#cbd5e1",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    backdropFilter: "blur(14px)",
+                  }
+            }
+          >
+            <Info size={13} />
+            <span className="hidden sm:inline">{panelOpen ? "Hide Guide" : "Guide"}</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* ── Mobile Touch Hint Banner ── */}
-      <div className="md:hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[10px] font-mono text-slate-300 flex items-center gap-1.5 whitespace-nowrap shadow-lg">
-        <span>👆 1-finger rotate · ✌️ 2-finger zoom</span>
-      </div>
+      {/* ── Left Vertical Thermal Stage Ladder (Desktop) ───────────────────── */}
+      {!signalTracingActive && (
+        <nav
+          aria-label="Thermal stage ladder"
+          className="hidden md:flex flex-col gap-1 absolute left-5 top-1/2 -translate-y-1/2 z-20 p-2 rounded-2xl pointer-events-auto"
+          style={{
+            background: "rgba(9,13,22,0.82)",
+            border: "1px solid rgba(255,255,255,0.09)",
+            backdropFilter: "blur(16px)",
+          }}
+        >
+          <div className="text-[9px] font-mono font-bold uppercase tracking-[0.14em] text-slate-500 px-2 pb-1">
+            Thermal Stack
+          </div>
+          {THERMAL_LADDER.map((st) => {
+            const active = canonicalSelectedId === st.id;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => handleSelectComponent(st.id)}
+                className="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-xl text-left transition-all cursor-pointer"
+                style={
+                  active
+                    ? {
+                        background: "rgba(255,255,255,0.1)",
+                        border: `1px solid ${st.color}88`,
+                      }
+                    : {
+                        background: "transparent",
+                        border: "1px solid transparent",
+                      }
+                }
+              >
+                <span className="flex items-center gap-2">
+                  <span
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ background: st.color, boxShadow: active ? `0 0 8px ${st.color}` : "none" }}
+                  />
+                  <span className={`text-[11px] font-medium ${active ? "text-white" : "text-slate-300"}`}>
+                    {st.label}
+                  </span>
+                </span>
+                <span
+                  className="font-mono text-[10px] font-bold"
+                  style={{ color: st.color }}
+                >
+                  {st.temp}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={resetView}
+            className="mt-1 pt-1.5 text-[10px] font-mono text-slate-400 hover:text-cyan-300 cursor-pointer flex items-center justify-center gap-1"
+            style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
+          >
+            <RotateCcw size={10} /> View All
+          </button>
+        </nav>
+      )}
 
-      {/* ── Main 3D Interactive Canvas ── */}
+      {/* ── Main 3D WebGL Canvas ───────────────────────────────────────────── */}
       <div className="absolute inset-0 z-0">
         <CryostatScene
           selectedId={selectedId}
@@ -495,6 +799,9 @@ export default function QuantumHardwarePage() {
           activeSignalStep={activeSignalStep}
           signalProgress={signalProgress}
           signalPovMode={signalPovMode}
+          cameraPreset={cameraPreset}
+          presetTrigger={presetTrigger}
+          panelOpen={panelOpen}
           shieldsOpen={shieldsOpen}
           shieldMode={shieldMode}
           onSelectComponent={handleSelectComponent}
@@ -503,299 +810,163 @@ export default function QuantumHardwarePage() {
         />
       </div>
 
-      {/* ── Hover Tooltip (Desktop) ── */}
+      {/* ── Hover Tooltip (Desktop) ────────────────────────────────────────── */}
       {tooltip && !isMobile && (
         <div
-          className="fixed z-50 pointer-events-none transform -translate-y-full px-3 py-1.5 rounded-md bg-[#111317]/95 text-white text-xs border border-white/20 shadow-2xl backdrop-blur-md transition-opacity duration-75 flex items-center gap-2"
-          style={{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }}
+          className="fixed z-50 pointer-events-none transform -translate-y-full px-2.5 py-1 rounded-lg text-[11px] flex items-center gap-2"
+          style={{
+            left: `${tooltip.x + 10}px`,
+            top: `${tooltip.y - 8}px`,
+            background: "rgba(9,13,22,0.92)",
+            border: "1px solid rgba(34,211,238,0.34)",
+            backdropFilter: "blur(10px)",
+          }}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0066cc]" />
-          <span className="font-semibold tracking-wide">{tooltip.name}</span>
+          <span className="font-semibold text-white">{tooltip.name}</span>
           {tooltip.temp && (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950/80 text-cyan-300 border border-cyan-800/60">
-              {tooltip.temp}
-            </span>
+            <span className="font-mono text-[10px] text-cyan-300">{tooltip.temp}</span>
           )}
         </div>
       )}
 
-      {/* ── Desktop Floating Right-Hand Card (Docked safely above bottom dock: stops at bottom-20) ── */}
-      <div className="hidden md:block">
-        {!cardCollapsed && (
-          <div
-            className="absolute top-[64px] right-6 bottom-20 z-30 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col pointer-events-auto border border-black/15 transition-all duration-300"
-            style={{
-              width: "380px",
-              maxWidth: "calc(100vw - 36px)",
-              maxHeight: "calc(100vh - 160px)",
-              backgroundColor: "#ffffff",
-            }}
-          >
-            {renderCardBody(false)}
-          </div>
-        )}
-      </div>
+      {/* ── Sleek Obsidian Right-Hand Inspector Panel (Desktop) ────────────── */}
+      {!isMobile && panelOpen && (
+        <aside
+          className="absolute top-[58px] right-5 bottom-[74px] z-30 rounded-2xl overflow-hidden flex flex-col pointer-events-auto shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+          style={{
+            width: "352px",
+            border: "1px solid rgba(255,255,255,0.1)",
+            backdropFilter: "blur(20px)",
+          }}
+        >
+          {renderInspectorBody()}
+        </aside>
+      )}
 
-      {/* ── Mobile Bottom Sheet Drawer (When Card is Open on Mobile) ── */}
-      {isMobile && !cardCollapsed && (
+      {/* ── Mobile Bottom Sheet Inspector ──────────────────────────────────── */}
+      {isMobile && panelOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end pointer-events-auto">
-          {/* Dimmed Backdrop Dismissal */}
+          <div onClick={() => setPanelOpen(false)} className="fixed inset-0 bg-black/65 backdrop-blur-sm" />
           <div
-            onClick={() => setCardCollapsed(true)}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-          />
-
-          {/* Bottom Sheet Card */}
-          <div className="relative z-10 w-full max-h-[80vh] bg-white text-slate-900 rounded-t-3xl shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-300">
-            {/* Drag Handle */}
-            <div className="w-12 h-1 bg-slate-300 rounded-full mx-auto my-2.5 flex-shrink-0" />
-            {renderCardBody(true)}
+            className="relative z-10 w-full max-h-[75vh] rounded-t-3xl flex flex-col overflow-hidden"
+            style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}
+          >
+            {renderInspectorBody()}
           </div>
         </div>
       )}
 
-      {/* ── Advanced Tools Drawer Popover (Docked safely above bottom bar at bottom-20) ── */}
-      {showToolsDrawer && (
-        <div className="absolute bottom-20 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-auto z-40 bg-[#1a1d22]/98 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl p-3.5 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-5 text-xs pointer-events-auto">
-          {/* Mobile title + close header */}
-          <div className="flex sm:hidden items-center justify-between pb-1 border-b border-white/10">
-            <span className="font-bold text-slate-200">Tools & Simulation</span>
-            <button
-              onClick={() => setShowToolsDrawer(false)}
-              className="w-5 h-5 rounded-full bg-white/10 text-slate-300 flex items-center justify-center text-xs"
-              title="Close Tools"
-            >
-              ✕
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between sm:justify-start gap-3">
-            <span className="font-semibold text-slate-300">Exploded View:</span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={explodeFactor}
-              onChange={(e) => setExplodeFactor(parseFloat(e.target.value))}
-              className="flex-1 sm:w-32 accent-cyan-400 cursor-pointer"
-            />
-            <span className="font-mono text-cyan-400 w-10 text-right">
-              {Math.round(explodeFactor * 100)}%
-            </span>
-            <button
-              onClick={startTour}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide transition-all cursor-pointer ${
-                tourRunning
-                  ? "bg-amber-600 text-white"
-                  : "bg-[#2b3036] hover:bg-[#373d45] text-slate-200"
-              }`}
-            >
-              {tourRunning ? "Pause" : "Auto"}
-            </button>
-          </div>
-
-          <div className="w-px h-6 bg-white/15 hidden sm:block" />
-
-          {/* Radiation Shields & Cans Controls */}
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <span className="font-semibold text-slate-300">Shields:</span>
-            <button
-              onClick={toggleShields}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide transition-all cursor-pointer ${
-                shieldsOpen
-                  ? "bg-amber-600/80 hover:bg-amber-600 text-white"
-                  : "bg-cyan-600/80 hover:bg-cyan-600 text-white"
-              }`}
-            >
-              {shieldsOpen ? "🛡️ Lowered (Chandelier)" : "🛡️ Raised (Shields Up)"}
-            </button>
-            {!shieldsOpen && (
-              <button
-                onClick={() => setShieldMode((m) => (m === "cutaway" ? "closed" : "cutaway"))}
-                className="px-2 py-1 rounded-lg text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-800 hover:bg-cyan-900 cursor-pointer"
-              >
-                {shieldMode === "cutaway" ? "Cutaway View" : "Full Enclosure"}
-              </button>
-            )}
-          </div>
-
-          <div className="w-px h-6 bg-white/15 hidden sm:block" />
-
-          <div className="flex items-center justify-between sm:justify-start gap-3">
-            <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-300">
-              <input
-                type="checkbox"
-                checked={autoRotate}
-                onChange={(e) => setAutoRotate(e.target.checked)}
-                className="accent-cyan-400"
-              />
-              Auto Rotate
-            </label>
-
-            <button
-              onClick={() => {
-                if (signalTracingActive) {
-                  setSignalTracingActive(false);
-                  setSignalPlaying(false);
-                } else {
-                  setSignalTracingActive(true);
-                  setSignalPlaying(true);
-                  setSignalStepIndex(0);
-                  setSignalPovMode("chase");
-                  setCardCollapsed(true); // Close card to provide full view of signal flow
-                  setShowToolsDrawer(false);
-                }
-              }}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs tracking-wide transition-all flex items-center gap-1.5 cursor-pointer ${
-                signalTracingActive
-                  ? "bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-500/30"
-                  : "bg-[#2b3036] hover:bg-[#373d45] text-cyan-400"
-              }`}
-            >
-              <span>⚡</span>
-              {signalTracingActive ? "Stop Signal" : "Play Signal Trace"}
-            </button>
-
-            {/* Desktop dismiss button */}
-            <button
-              onClick={() => setShowToolsDrawer(false)}
-              title="Close Tools Drawer"
-              className="hidden sm:flex w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white items-center justify-center text-xs transition-colors cursor-pointer ml-1"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Cinematic Flight Telemetry HUD & POV Director Overlay ── */}
+      {/* ── Signal Tracing Telemetry HUD ───────────────────────────────────── */}
       {signalTracingActive && activeSignalStep && (
         <div
-          className="absolute top-14 left-3 right-3 sm:top-[68px] sm:left-6 sm:right-auto z-40 bg-[#14171c]/95 backdrop-blur-xl border border-cyan-500/40 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.9)] p-4 sm:p-5 pointer-events-auto border-l-4 border-l-cyan-400"
-          style={{ width: isMobile ? "auto" : "400px", maxWidth: "calc(100vw - 24px)" }}
+          className="absolute top-[60px] left-3 right-3 sm:left-5 sm:right-auto z-40 rounded-2xl p-4 pointer-events-auto shadow-[0_20px_56px_rgba(0,0,0,0.8)]"
+          style={{
+            width: isMobile ? "auto" : "390px",
+            background: "rgba(9,13,22,0.94)",
+            border: "1px solid rgba(34,211,238,0.34)",
+            backdropFilter: "blur(20px)",
+          }}
         >
-          {/* Header & Close */}
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping inline-block" />
-              <span className="text-[10px] sm:text-[11px] font-black text-cyan-300 uppercase tracking-widest truncate">
-                Step {signalStepIndex + 1}/{SIGNAL_FLOW_STEPS.length} · {activeSignalStep.phaseLabel}
-              </span>
-            </div>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[10px] font-mono font-bold text-cyan-300 uppercase tracking-widest flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+              Step {signalStepIndex + 1}/{SIGNAL_FLOW_STEPS.length} · {activeSignalStep.phaseLabel}
+            </span>
             <button
-              onClick={() => {
-                setSignalTracingActive(false);
-                setSignalPlaying(false);
-              }}
-              className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center text-xs leading-none transition-all cursor-pointer"
+              type="button"
+              onClick={toggleSignalTrace}
+              className="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center cursor-pointer"
             >
-              ✕
+              <X size={13} />
             </button>
           </div>
-
-          <h3 className="font-black text-sm sm:text-base text-white mb-1 tracking-tight flex items-center justify-between gap-2">
-            <span className="truncate">{activeSignalStep.title}</span>
-            <span className="text-[10px] sm:text-xs font-mono font-bold text-cyan-400 px-2 py-0.5 rounded bg-cyan-950/70 border border-cyan-700/50 flex-shrink-0">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <h3 className="font-bold text-sm text-white truncate">{activeSignalStep.title}</h3>
+            <span className="font-mono text-[10px] font-bold text-cyan-300 px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/25 flex-shrink-0">
               {activeSignalStep.temperature}
             </span>
-          </h3>
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed mb-3">{activeSignalStep.summary}</p>
 
-          <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed mb-3 font-normal line-clamp-2 sm:line-clamp-none">
-            {activeSignalStep.summary}
-          </p>
+          <div className="grid grid-cols-4 gap-1 mb-3">
+            {(["chase", "macro", "hero", "free"] as SignalPovMode[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setSignalPovMode(m)}
+                className="py-1 rounded-lg text-[10.5px] font-semibold capitalize cursor-pointer transition-all"
+                style={
+                  signalPovMode === m
+                    ? { background: "#22d3ee", color: "#031318" }
+                    : { background: "rgba(255,255,255,0.05)", color: "#cbd5e1" }
+                }
+              >
+                {m}
+              </button>
+            ))}
+          </div>
 
-          {/* 🎬 POV Director Controls */}
-          <div className="mb-3 p-2 rounded-xl bg-black/40 border border-white/10 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-              <span>Cinematic POV Director</span>
-              <span className="text-cyan-400 font-mono">{signalPovMode.toUpperCase()}</span>
+          <div className="grid grid-cols-3 gap-1.5 mb-3 text-[10.5px]">
+            <div className="p-2 rounded-lg bg-white/[0.04] border border-white/[0.07]">
+              <span className="text-slate-400 block text-[9px] font-mono">FREQ</span>
+              <span className="font-mono font-bold text-white">{activeSignalStep.frequency.split(" ")[0]} GHz</span>
             </div>
-            <div className="grid grid-cols-4 gap-1">
-              {[
-                { id: "chase", label: "Chase" },
-                { id: "macro", label: "Macro" },
-                { id: "hero", label: "Hero" },
-                { id: "free", label: "Free" },
-              ].map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => setSignalPovMode(m.id as SignalPovMode)}
-                  className={`py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all text-center cursor-pointer ${
-                    signalPovMode === m.id
-                      ? "bg-cyan-500 text-black shadow-md shadow-cyan-500/30"
-                      : "bg-white/5 hover:bg-white/10 text-slate-300"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
+            <div className="p-2 rounded-lg bg-white/[0.04] border border-white/[0.07]">
+              <span className="text-slate-400 block text-[9px] font-mono">POWER</span>
+              <span className="font-mono font-bold text-cyan-300 truncate block">{activeSignalStep.powerLevel}</span>
+            </div>
+            <div className="p-2 rounded-lg bg-white/[0.04] border border-white/[0.07]">
+              <span className="text-slate-400 block text-[9px] font-mono">STAGE</span>
+              <span className="font-mono font-bold text-amber-300">{activeSignalStep.temperature}</span>
             </div>
           </div>
 
-          {/* Real-time Physical Telemetry Badges */}
-          <div className="grid grid-cols-3 gap-1.5 mb-3 text-[10px] sm:text-[11px]">
-            <div className="p-1.5 sm:p-2 rounded-lg bg-black/30 border border-white/5 flex flex-col">
-              <span className="text-slate-400 text-[9px]">Noise:</span>
-              <span className="font-mono font-bold text-amber-300 truncate">
-                {signalStepIndex < 2 ? "1,300 phot" : signalStepIndex < 4 ? "0.02 phot" : "< 10⁻⁵ phot"}
-              </span>
-            </div>
-            <div className="p-1.5 sm:p-2 rounded-lg bg-black/30 border border-white/5 flex flex-col">
-              <span className="text-slate-400 text-[9px]">Attenuation:</span>
-              <span className="font-mono font-bold text-cyan-300 truncate">
-                {signalStepIndex === 0 ? "0 dB" : signalStepIndex === 1 ? "-20 dB" : signalStepIndex < 4 ? "-50 dB" : "+40 dB"}
-              </span>
-            </div>
-            <div className="p-1.5 sm:p-2 rounded-lg bg-black/30 border border-white/5 flex flex-col">
-              <span className="text-slate-400 text-[9px]">State:</span>
-              <span className="font-mono font-bold text-purple-300 truncate">
-                {signalStepIndex < 3 ? "|0⟩" : signalStepIndex === 3 ? "|+⟩" : "|1⟩"}
-              </span>
-            </div>
-          </div>
-
-          {/* Transport Controls & Playback Speed */}
-          <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+          <div className="flex items-center justify-between pt-2 border-t border-white/10">
             <div className="flex items-center gap-1.5">
               <button
+                type="button"
                 onClick={() => setSignalPlaying((p) => !p)}
-                className="px-2.5 py-1 bg-cyan-500 hover:bg-cyan-400 text-black rounded-lg font-black tracking-wide shadow-md active:scale-95 cursor-pointer text-xs"
+                className="px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
+                style={{ background: "#22d3ee", color: "#031318" }}
               >
+                {signalPlaying ? <Pause size={12} /> : <Play size={12} />}
                 {signalPlaying ? "Pause" : "Play"}
               </button>
               <button
+                type="button"
                 onClick={() => {
-                  setSignalStepIndex((prev) => Math.max(0, prev - 1));
+                  setSignalStepIndex((p) => Math.max(0, p - 1));
                   setSignalProgress(0);
                   signalProgressRef.current = 0;
                 }}
-                className="px-2 py-1 bg-[#25292e] text-slate-200 rounded-lg hover:bg-[#2d3238] font-semibold text-xs cursor-pointer"
+                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 cursor-pointer"
               >
-                ◀
+                <ChevronLeft size={13} />
               </button>
               <button
+                type="button"
                 onClick={() => {
-                  setSignalStepIndex((prev) => Math.min(SIGNAL_FLOW_STEPS.length - 1, prev + 1));
+                  setSignalStepIndex((p) => Math.min(SIGNAL_FLOW_STEPS.length - 1, p + 1));
                   setSignalProgress(0);
                   signalProgressRef.current = 0;
                 }}
-                className="px-2 py-1 bg-[#25292e] text-slate-200 rounded-lg hover:bg-[#2d3238] font-semibold text-xs cursor-pointer"
+                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 cursor-pointer"
               >
-                ▶
+                <ChevronRight size={13} />
               </button>
             </div>
-
-            <div className="flex items-center gap-1 bg-black/40 p-1 rounded-lg border border-white/5">
+            <div className="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-white/10">
               {([0.5, 1, 1.5, 2] as const).map((spd) => (
                 <button
                   key={spd}
+                  type="button"
                   onClick={() => setPlaybackSpeed(spd)}
-                  className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold transition-all cursor-pointer ${
+                  className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold cursor-pointer"
+                  style={
                     playbackSpeed === spd
-                      ? "bg-cyan-500 text-black"
-                      : "text-slate-400 hover:text-white"
-                  }`}
+                      ? { background: "#22d3ee", color: "#031318" }
+                      : { color: "#94a3b8" }
+                  }
                 >
                   {spd}x
                 </button>
@@ -805,125 +976,165 @@ export default function QuantumHardwarePage() {
         </div>
       )}
 
-      {/* ── UNIFIED NON-OVERLAPPING BOTTOM DOCK ── */}
-      <div className="absolute bottom-3 sm:bottom-4 left-3 sm:left-6 right-3 sm:right-6 z-30 flex items-center justify-between pointer-events-none gap-1.5 sm:gap-2">
-        {/* Left: "< Back" Link */}
-        <div className="pointer-events-auto flex-shrink-0">
-          <Link
-            to="/"
-            className="text-white hover:text-[#00c2ff] text-xs sm:text-sm font-black tracking-widest uppercase transition-colors flex items-center gap-1 sm:gap-1.5 drop-shadow-md bg-[#16181b]/90 backdrop-blur-md px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-white/10 hover:border-[#00c2ff]/40 shadow-lg cursor-pointer"
-          >
-            <span className="text-base leading-none">‹</span>
-            <span>Back</span>
-          </Link>
+      {/* ── Color Legend Popover (Optional toggle) ─────────────────────────── */}
+      {showLegend && (
+        <div
+          className="absolute bottom-[74px] right-5 z-40 rounded-2xl p-3.5 text-xs space-y-2 pointer-events-auto shadow-2xl"
+          style={{
+            width: "240px",
+            background: "rgba(9,13,22,0.95)",
+            border: "1px solid rgba(255,255,255,0.12)",
+            backdropFilter: "blur(18px)",
+          }}
+        >
+          <div className="flex items-center justify-between text-[10px] font-mono font-bold uppercase tracking-widest text-slate-400">
+            <span>Hardware Legend</span>
+            <button type="button" onClick={() => setShowLegend(false)} className="text-slate-400 hover:text-white cursor-pointer">
+              <X size={12} />
+            </button>
+          </div>
+          <div className="flex items-center gap-2 text-slate-200"><span className="w-3 h-1 rounded-full bg-[#ebb129]" /> Gold plates: OFHC thermal stages</div>
+          <div className="flex items-center gap-2 text-slate-200"><span className="w-3 h-1 rounded-full bg-[#0284c7]" /> Blue coax: RF microwave drive</div>
+          <div className="flex items-center gap-2 text-slate-200"><span className="w-3 h-1 rounded-full bg-[#cc5e29]" /> Copper: Heat exchangers & readout</div>
+          <div className="flex items-center gap-2 text-slate-200"><span className="w-3 h-1 rounded-full bg-[#cbd5e1]" /> Silver: DC / flux bias & supports</div>
         </div>
+      )}
 
-        {/* Center: Stage Cycler & Status Indicator */}
-        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 bg-[#14171c]/95 backdrop-blur-xl border border-white/15 px-2 sm:px-3 py-1.5 rounded-2xl shadow-2xl max-w-[46vw] sm:max-w-none">
-          <button
-            onClick={handlePrevComponent}
-            aria-label="Previous component stage"
-            title="Previous Stage"
-            className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/5 hover:bg-white/15 active:bg-white/20 flex items-center justify-center text-slate-300 text-sm font-bold flex-shrink-0 cursor-pointer transition-colors"
-          >
-            ‹
-          </button>
-
-          <div
-            onClick={() => {
-              setActiveTab("description");
-              setCardCollapsed((p) => !p);
-            }}
-            className="flex items-center gap-1.5 sm:gap-2 cursor-pointer px-1 min-w-0"
-            title="Click to view stage technical details"
-          >
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse flex-shrink-0" />
-            <span className="text-xs font-bold text-white truncate max-w-[85px] sm:max-w-[200px]">
-              {currentComponent.name}
-            </span>
-            {currentComponent.temperature && (
-              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-800 flex-shrink-0">
-                {currentComponent.temperature}
-              </span>
-            )}
+      {/* ── Unified Non-Overlapping Bottom Control Dock ────────────────────── */}
+      <footer className="absolute bottom-3 left-3 right-3 sm:left-5 sm:right-5 z-30 flex items-center justify-center pointer-events-none">
+        <div
+          className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.65)] max-w-full overflow-x-auto"
+          style={{
+            background: "rgba(9,13,22,0.92)",
+            border: "1px solid rgba(255,255,255,0.1)",
+            backdropFilter: "blur(20px)",
+          }}
+        >
+          {/* Camera Presets */}
+          <div className="flex items-center gap-1 pr-2 border-r border-white/10">
+            {CAMERA_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                title={p.title}
+                onClick={() => jumpPreset(p.id)}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                style={
+                  cameraPreset === p.id && !selectedId
+                    ? { background: "rgba(34,211,238,0.18)", color: "#67e8f9", border: "1px solid rgba(34,211,238,0.35)" }
+                    : { background: "transparent", color: "#94a3b8", border: "1px solid transparent" }
+                }
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
 
-          <button
-            onClick={handleNextComponent}
-            aria-label="Next component stage"
-            title="Next Stage"
-            className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/5 hover:bg-white/15 active:bg-white/20 flex items-center justify-center text-slate-300 text-sm font-bold flex-shrink-0 cursor-pointer transition-colors"
-          >
-            ›
-          </button>
-        </div>
+          {/* Inline Explode Slider */}
+          <div className="hidden sm:flex items-center gap-2 pr-2 border-r border-white/10">
+            <span className="text-[10.5px] font-mono text-slate-400">Explode</span>
+            <input
+              aria-label="Explode cryostat stages"
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={explodeFactor}
+              onChange={(e) => setExplodeFactor(parseFloat(e.target.value))}
+              className="w-20 lg:w-28 accent-cyan-400 cursor-pointer"
+            />
+            <span className="text-[10.5px] font-mono font-bold text-cyan-300 w-8">
+              {Math.round(explodeFactor * 100)}%
+            </span>
+          </div>
 
-        {/* Right: 3D Camera, Fullscreen & Tools */}
-        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 flex-shrink-0">
-          {/* Quick Explode View Toggle */}
+          {/* Shields Toggle */}
           <button
-            onClick={toggleExplodeQuick}
-            title="Quick Explode View (0% ↔ 85%)"
-            className="hidden sm:flex px-3 h-9 rounded-xl bg-[#1e2227]/90 hover:bg-[#2a3036] text-cyan-300 items-center justify-center font-mono text-xs font-bold border border-cyan-500/30 shadow-lg active:scale-95 cursor-pointer transition-colors"
+            type="button"
+            onClick={() => {
+              if (shieldsOpen) {
+                setShieldsOpen(false);
+                setShieldMode("cutaway");
+              } else if (shieldMode === "cutaway") {
+                setShieldMode("closed");
+              } else {
+                setShieldsOpen(true);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer whitespace-nowrap border"
+            style={
+              !shieldsOpen
+                ? { background: "rgba(34,211,238,0.14)", borderColor: "rgba(34,211,238,0.35)", color: "#67e8f9" }
+                : { background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.09)", color: "#cbd5e1" }
+            }
+            title="Cycle: Chandelier → Cutaway → Full Enclosure"
           >
-            {explodeFactor > 0.1 ? "Collapse" : "Explode"}
+            <Shield size={12} />
+            <span>{shieldsOpen ? "Shields Off" : shieldMode === "cutaway" ? "Cutaway" : "Closed"}</span>
           </button>
 
-          {/* Quick Shields View Toggle */}
+          {/* Auto-Rotate */}
           <button
-            onClick={toggleShields}
-            title={shieldsOpen ? "Raise Vacuum Enclosure & Shields" : "Lower Shields to View Interior Chandelier"}
-            className={`hidden sm:flex px-3 h-9 rounded-xl items-center justify-center font-mono text-xs font-bold border shadow-lg active:scale-95 cursor-pointer transition-colors gap-1.5 ${
-              shieldsOpen
-                ? "bg-[#1e2227]/90 hover:bg-[#2a3036] text-amber-300 border-amber-500/30"
-                : "bg-cyan-950/80 hover:bg-cyan-900 border-cyan-500/40 text-cyan-300"
-            }`}
+            type="button"
+            onClick={() => setAutoRotate((v) => !v)}
+            className="p-1.5 rounded-lg border cursor-pointer transition-colors"
+            style={
+              autoRotate
+                ? { background: "rgba(34,211,238,0.15)", borderColor: "rgba(34,211,238,0.35)", color: "#67e8f9" }
+                : { background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.09)", color: "#94a3b8" }
+            }
+            title="Toggle auto-rotate"
+            aria-label="Toggle auto-rotate"
           >
-            <span>{shieldsOpen ? "🛡️ Shields Down" : "🛡️ Shields Up"}</span>
+            <RotateCw size={14} />
           </button>
 
-          {/* Reset Camera View */}
+          {/* Color Legend */}
           <button
+            type="button"
+            onClick={() => setShowLegend((v) => !v)}
+            className="p-1.5 rounded-lg border cursor-pointer transition-colors"
+            style={
+              showLegend
+                ? { background: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.22)", color: "#fff" }
+                : { background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.09)", color: "#94a3b8" }
+            }
+            title="Hardware color legend"
+            aria-label="Hardware color legend"
+          >
+            <Compass size={14} />
+          </button>
+
+          {/* Reset Camera */}
+          <button
+            type="button"
             onClick={resetView}
-            title="Reset Camera View to Home"
-            className="w-8 sm:w-10 h-8 sm:h-10 rounded-xl bg-[#1e2227]/90 hover:bg-[#2a3036] text-white flex items-center justify-center transition-all border border-white/10 shadow-lg active:scale-95 cursor-pointer"
+            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 cursor-pointer"
+            title="Reset camera to full chandelier"
             aria-label="Reset View"
           >
-            <svg className="w-4 sm:w-5 h-4 sm:h-5 fill-none stroke-current" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
+            <RotateCcw size={14} />
           </button>
 
-          {/* Fullscreen Toggle */}
+          {/* Fullscreen */}
           <button
+            type="button"
             onClick={toggleFullscreen}
-            title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-            className="w-8 sm:w-10 h-8 sm:h-10 rounded-xl bg-[#1e2227]/90 hover:bg-[#2a3036] text-white flex items-center justify-center transition-all border border-white/10 shadow-lg active:scale-95 cursor-pointer"
+            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 cursor-pointer"
+            title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
             aria-label="Toggle Fullscreen"
           >
-            <svg className="w-4 sm:w-5 h-4 sm:h-5 fill-none stroke-current" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-            </svg>
-          </button>
-
-          {/* Tools Button */}
-          <button
-            onClick={() => setShowToolsDrawer((prev) => !prev)}
-            title="Advanced Tools (Exploded View & Signal Tracing)"
-            className={`h-8 sm:h-10 px-2 sm:px-3 rounded-xl text-xs font-bold tracking-wide flex items-center gap-1.5 transition-all border shadow-lg cursor-pointer ${
-              showToolsDrawer
-                ? "bg-cyan-600 border-cyan-400 text-white"
-                : "bg-[#1e2227]/90 border-white/10 text-slate-300 hover:text-white hover:bg-[#2a3036]"
-            }`}
-          >
-            <span>Tools</span>
-            <svg className={`w-3 h-3 transition-transform ${showToolsDrawer ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
+            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
         </div>
-      </div>
+      </footer>
+
+      {/* Subtle desktop interaction hint */}
+      {!signalTracingActive && (
+        <div className="hidden xl:block absolute bottom-[72px] left-5 z-20 pointer-events-none text-[10px] font-mono text-slate-500">
+          Drag to orbit · Scroll to zoom · Click any stage or label
+        </div>
+      )}
     </div>
   );
 }

@@ -42,6 +42,7 @@ import React, { useRef, useEffect } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { CSS2DRenderer, CSS2DObject } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import {
   HARDWARE_COMPONENTS,
   COMPONENT_ALIASES,
@@ -80,6 +81,8 @@ interface SceneProps {
   vacuumEnclosureVisible?: boolean;
   cutawayMode?: boolean;
   inspectTrigger?: number;
+  panelOpen?: boolean;
+  presetTrigger?: number;
 }
 
 interface MeshMeta {
@@ -117,55 +120,55 @@ function makeMat(params: {
 
 /* ─── Photorealistic PBR Materials ───────────────────────── */
 const MAT = {
-  // Active Bluefors Selection Highlight
+  // Active Selection Highlight (non-destructive fallback)
   selectedBlue: makeMat({
-    color: 0x0077ff,
-    roughness: 0.15,
-    metalness: 0.30,
-    emissive: 0x0044aa,
-    emissiveIntensity: 0.65,
+    color: 0xf5ba2a,
+    roughness: 0.18,
+    metalness: 0.92,
+    emissive: 0x06b6d4,
+    emissiveIntensity: 0.28,
   }),
   selectedBlueGlass: makeMat({
     color: 0x38bdf8,
-    roughness: 0.08,
-    metalness: 0.10,
+    roughness: 0.12,
+    metalness: 0.12,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.22,
     emissive: 0x0284c7,
-    emissiveIntensity: 0.30,
+    emissiveIntensity: 0.20,
     side: THREE.DoubleSide,
   }),
 
-  // Mirror-Polished 24K Gold-Plated OFHC Copper (High Specular Contrast)
-  goldPlate: makeMat({ color: 0xf5ba2a, roughness: 0.12, metalness: 0.97 }),
-  goldRim: makeMat({ color: 0xe6a81e, roughness: 0.15, metalness: 0.95 }),
-  goldHardware: makeMat({ color: 0xf8c43a, roughness: 0.13, metalness: 0.96 }),
-  goldBright: makeMat({ color: 0xfcc838, roughness: 0.08, metalness: 0.98 }),
+  // Mirror-Polished 24K Gold-Plated OFHC Copper (Balanced Specular Contrast)
+  goldPlate: makeMat({ color: 0xebb129, roughness: 0.22, metalness: 0.92 }),
+  goldRim: makeMat({ color: 0xdca11f, roughness: 0.24, metalness: 0.90 }),
+  goldHardware: makeMat({ color: 0xf0bb35, roughness: 0.20, metalness: 0.92 }),
+  goldBright: makeMat({ color: 0xf5c445, roughness: 0.16, metalness: 0.94 }),
   goldCircuits: makeMat({
     color: 0xffd700,
-    roughness: 0.02,
-    metalness: 0.99,
-    emissive: 0x553300,
-    emissiveIntensity: 0.45,
+    roughness: 0.10,
+    metalness: 0.95,
+    emissive: 0x442800,
+    emissiveIntensity: 0.30,
   }),
-  smaGold: makeMat({ color: 0xefa924, roughness: 0.16, metalness: 0.94 }),
-  brassCoupling: makeMat({ color: 0xd89e22, roughness: 0.22, metalness: 0.90 }),
+  smaGold: makeMat({ color: 0xe3a024, roughness: 0.24, metalness: 0.90 }),
+  brassCoupling: makeMat({ color: 0xcf9422, roughness: 0.26, metalness: 0.88 }),
 
-  // Polished Stainless Steel & Chrome
-  polishedSteel: makeMat({ color: 0xf8fafc, roughness: 0.07, metalness: 0.98 }),
-  brushedSteel: makeMat({ color: 0x94a3b8, roughness: 0.22, metalness: 0.92 }),
-  silverMirror: makeMat({ color: 0xf1f5f9, roughness: 0.05, metalness: 0.98 }),
-  helicalSilver: makeMat({ color: 0xe2e8f0, roughness: 0.12, metalness: 0.96 }),
-  vacuumHoseSteel: makeMat({ color: 0xa0aec0, roughness: 0.32, metalness: 0.90 }),
+  // Machined Stainless Steel & Brushed Aluminum (Zero White Blowout)
+  polishedSteel: makeMat({ color: 0xdbe3ec, roughness: 0.24, metalness: 0.90 }),
+  brushedSteel: makeMat({ color: 0x8b99ad, roughness: 0.32, metalness: 0.86 }),
+  silverMirror: makeMat({ color: 0xcfd8e3, roughness: 0.20, metalness: 0.92 }),
+  helicalSilver: makeMat({ color: 0xcad4e0, roughness: 0.24, metalness: 0.90 }),
+  vacuumHoseSteel: makeMat({ color: 0x94a3b8, roughness: 0.36, metalness: 0.85 }),
 
   // Dark Anodized CNC Top Flange & Screws
-  topFlangeDark: makeMat({ color: 0x16191f, roughness: 0.25, metalness: 0.85 }),
-  plateHoleDark: makeMat({ color: 0x121418, roughness: 0.40, metalness: 0.70 }),
+  topFlangeDark: makeMat({ color: 0x1b2029, roughness: 0.32, metalness: 0.80 }),
+  plateHoleDark: makeMat({ color: 0x101318, roughness: 0.45, metalness: 0.65 }),
 
   // OFHC Copper & Ribbed Heat Exchangers
-  copperOFHC: makeMat({ color: 0xd4642c, roughness: 0.14, metalness: 0.96 }),
-  copperRibbed: makeMat({ color: 0xdb682e, roughness: 0.13, metalness: 0.97 }),
-  copperTubing: makeMat({ color: 0xb85226, roughness: 0.20, metalness: 0.93 }),
+  copperOFHC: makeMat({ color: 0xcc5e29, roughness: 0.22, metalness: 0.92 }),
+  copperRibbed: makeMat({ color: 0xd1612b, roughness: 0.22, metalness: 0.92 }),
+  copperTubing: makeMat({ color: 0xb34e22, roughness: 0.28, metalness: 0.88 }),
   copperBraid: makeMat({ color: 0xd97538, roughness: 0.35, metalness: 0.90 }),
 
   // Pulse Tube Cryocooler
@@ -1025,6 +1028,7 @@ export default function CryostatScene({
   selectedId,
   hiddenIds,
   explodeFactor,
+  showLabels,
   autoRotate,
   isolated,
   activeSignalStep,
@@ -1036,9 +1040,9 @@ export default function CryostatScene({
   renderMode = "presentation",
   shieldsOpen = true,
   shieldMode = "cutaway",
-  vacuumEnclosureVisible = false,
-  cutawayMode = false,
   inspectTrigger = 0,
+  panelOpen = false,
+  presetTrigger = 0,
 }: SceneProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -1074,11 +1078,22 @@ export default function CryostatScene({
   const signalProgressRef = useRef<number>(0);
   const signalPovModeRef = useRef<SignalPovMode>("chase");
   const explodeFactorRef = useRef<number>(0);
+  const autoRotateRef = useRef<boolean>(autoRotate);
+  const showLabelsRef = useRef<boolean>(showLabels);
+  const panelOpenRef = useRef<boolean>(panelOpen);
+  const onSelectRef = useRef(onSelectComponent);
+  onSelectRef.current = onSelectComponent;
+  const labelObjectsRef = useRef<{ obj: CSS2DObject; compId: string; assembledY: number; explodedY: number; el: HTMLButtonElement; color: string }[]>([]);
+  const highlightMatCacheRef = useRef<Map<THREE.Material, THREE.Material>>(new Map());
 
   const shieldsOpenRef = useRef<boolean>(shieldsOpen);
   const shieldModeRef = useRef<ShieldMode>(shieldMode);
   const shieldGroupRef = useRef<THREE.Group | null>(null);
   const shieldYRef = useRef<number>(shieldsOpen ? -5.6 : 0.0);
+
+  useEffect(() => { autoRotateRef.current = autoRotate; }, [autoRotate]);
+  useEffect(() => { showLabelsRef.current = showLabels; }, [showLabels]);
+  useEffect(() => { panelOpenRef.current = panelOpen; }, [panelOpen]);
 
   useEffect(() => {
     shieldsOpenRef.current = shieldsOpen;
@@ -1104,40 +1119,43 @@ export default function CryostatScene({
     explodeFactorRef.current = explodeFactor;
   }, [explodeFactor]);
 
-  // Camera Presets Map with Mobile-Aware Responsive Framing
+  // Camera Presets Map — Full-Chandelier Hero Framing (300 K down to <10 mK QPU)
   const isMobileInitial = typeof window !== "undefined" && window.innerWidth < 768;
+  const getHomeTargetX = () => (!isMobileInitial && panelOpenRef.current ? 0.85 : 0);
   const PRESET_VECTORS: Record<CameraPreset, { pos: THREE.Vector3; target: THREE.Vector3 }> = {
     home: {
-      pos: isMobileInitial ? new THREE.Vector3(2.0, 0.35, 6.8) : new THREE.Vector3(1.6, 0.45, 5.2),
-      target: new THREE.Vector3(0, 0.25, 0),
+      pos: isMobileInitial
+        ? new THREE.Vector3(2.2, 1.05, 8.8)
+        : new THREE.Vector3(2.6, 1.35, 8.1),
+      target: new THREE.Vector3(getHomeTargetX(), 0.62, 0),
     },
-    top: { pos: new THREE.Vector3(0.001, 6.2, 0.001), target: new THREE.Vector3(0, 2.65, 0) },
-    bottom: { pos: new THREE.Vector3(0.001, -4.4, 0.001), target: new THREE.Vector3(0, -1.1, 0) },
+    top: { pos: new THREE.Vector3(0.01, 6.2, 1.2), target: new THREE.Vector3(0, 2.55, 0) },
+    bottom: { pos: new THREE.Vector3(0.3, -4.1, 1.4), target: new THREE.Vector3(0, -1.25, 0) },
     front: {
-      pos: isMobileInitial ? new THREE.Vector3(0, 0.40, 6.6) : new THREE.Vector3(0, 0.40, 5.0),
-      target: new THREE.Vector3(0, 0.25, 0),
+      pos: isMobileInitial ? new THREE.Vector3(0, 0.75, 8.6) : new THREE.Vector3(getHomeTargetX(), 0.68, 7.9),
+      target: new THREE.Vector3(getHomeTargetX(), 0.62, 0),
     },
     back: {
-      pos: isMobileInitial ? new THREE.Vector3(0, 0.40, -6.6) : new THREE.Vector3(0, 0.40, -5.0),
-      target: new THREE.Vector3(0, 0.25, 0),
+      pos: isMobileInitial ? new THREE.Vector3(0, 0.75, -8.6) : new THREE.Vector3(0, 0.68, -7.9),
+      target: new THREE.Vector3(0, 0.62, 0),
     },
     left: {
-      pos: isMobileInitial ? new THREE.Vector3(-6.6, 0.40, 0) : new THREE.Vector3(-5.0, 0.40, 0),
-      target: new THREE.Vector3(0, 0.25, 0),
+      pos: isMobileInitial ? new THREE.Vector3(-8.6, 0.75, 0) : new THREE.Vector3(-7.9, 0.68, 0),
+      target: new THREE.Vector3(0, 0.62, 0),
     },
     right: {
-      pos: isMobileInitial ? new THREE.Vector3(6.6, 0.40, 0) : new THREE.Vector3(5.0, 0.40, 0),
-      target: new THREE.Vector3(0, 0.25, 0),
+      pos: isMobileInitial ? new THREE.Vector3(8.6, 0.75, 0) : new THREE.Vector3(7.9, 0.68, 0),
+      target: new THREE.Vector3(0, 0.62, 0),
     },
     isometric: {
-      pos: isMobileInitial ? new THREE.Vector3(4.5, 4.0, 4.5) : new THREE.Vector3(3.8, 3.4, 3.8),
-      target: new THREE.Vector3(0, 0.25, 0),
+      pos: isMobileInitial ? new THREE.Vector3(5.2, 3.8, 5.8) : new THREE.Vector3(4.8, 3.4, 5.4),
+      target: new THREE.Vector3(getHomeTargetX() * 0.6, 0.55, 0),
     },
   };
 
   const camTargetPos = useRef(PRESET_VECTORS.home.pos.clone());
   const camTargetLookAt = useRef(PRESET_VECTORS.home.target.clone());
-  const camLerping = useRef(true);
+  const camLerping = useRef(false);
   const prevSignalActiveRef = useRef(false);
 
   /* ── Three.js Lifecycle ──────────────────────────────────── */
@@ -1150,20 +1168,25 @@ export default function CryostatScene({
     const isPortrait = width < height && width < 768;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0a0d12);
+    scene.background = new THREE.Color(0x070a10);
     sceneRef.current = scene;
 
-    const initialFov = isPortrait ? 52 : 46;
-    const camera = new THREE.PerspectiveCamera(initialFov, width / height, 0.02, 60);
+    const initialFov = isPortrait ? 50 : 44;
+    const camera = new THREE.PerspectiveCamera(initialFov, width / height, 0.05, 65);
     camera.position.copy(PRESET_VECTORS.home.pos);
     cameraRef.current = camera;
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: true,
+      });
     } catch {
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false });
+        renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, preserveDrawingBuffer: true });
       } catch (err) {
         console.warn("WebGL not supported:", err);
         return;
@@ -1174,79 +1197,95 @@ export default function CryostatScene({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 0.90;
     rendererRef.current = renderer;
     mountEl.appendChild(renderer.domElement);
 
-    // Environment map for specular reflections
+    // Interactive 3D Stage Callout Labels (CSS2DRenderer)
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(width, height);
+    labelRenderer.domElement.style.position = "absolute";
+    labelRenderer.domElement.style.inset = "0";
+    labelRenderer.domElement.style.pointerEvents = "none";
+    labelRenderer.domElement.style.zIndex = "5";
+    mountEl.appendChild(labelRenderer.domElement);
+
+    // Balanced Environment Map (keeps 24K gold rich instead of blown-out white)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    (scene as unknown as { environmentIntensity: number }).environmentIntensity = 0.54;
     pmremGenerator.dispose();
 
-    // Studio 3D HDR Selective Bloom + Cinematic Teal/Amber Color Grading + Vignette
+    // Subtle HDR Selective Bloom ONLY on true signal pulses & QPU sparks
     const studioComposer: StudioComposerBundle = createStudioComposer(renderer, scene, camera, width, height, {
-      bloomStrength: 0.36,
-      bloomRadius: 0.38,
-      bloomThreshold: 0.88,
+      bloomStrength: 0.07,
+      bloomRadius: 0.22,
+      bloomThreshold: 1.3,
     });
 
-    // Subtle cleanroom cryogenic flux particles drifting around the chandelier
-    const fluxParticles = createAmbientFluxParticles(240, { x: 8, y: 7.5, z: 8 });
-    fluxParticles.points.position.set(0, -1.8, 0);
+    // Subtle cleanroom cryogenic flux particles drifting softly
+    const fluxParticles = createAmbientFluxParticles(120, { x: 9, y: 8.5, z: 9 });
+    fluxParticles.points.position.set(0, -1.6, 0);
     scene.add(fluxParticles.points);
 
-    // Studio Lighting (Low Ambient for High Specular Contrast)
-    const ambLight = new THREE.AmbientLight(0xffffff, 0.30);
+    // Balanced Museum Studio Lighting (Zero harsh hotspots)
+    const ambLight = new THREE.AmbientLight(0xdbeafe, 0.36);
     scene.add(ambLight);
     ambLightRef.current = ambLight;
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 3.4);
-    keyLight.position.set(5, 8, 6);
+    const keyLight = new THREE.DirectionalLight(0xfff7e6, 1.80);
+    keyLight.position.set(5.5, 7.5, 6.5);
     scene.add(keyLight);
     keyLightRef.current = keyLight;
 
-    const fillLight = new THREE.DirectionalLight(0xffeedd, 1.2);
-    fillLight.position.set(-6, 2, -4);
+    const fillLight = new THREE.DirectionalLight(0xbfdbfe, 0.85);
+    fillLight.position.set(-6, 2.5, -3.5);
     scene.add(fillLight);
     fillLightRef.current = fillLight;
 
-    // Electric Cyan Rim Light
-    const rimLight1 = new THREE.DirectionalLight(0x00c2ff, 2.8);
-    rimLight1.position.set(-4, -1, 5);
+    // Subtle Cyan Rim Separation Light
+    const rimLight1 = new THREE.DirectionalLight(0x38bdf8, 0.90);
+    rimLight1.position.set(-4.5, 0.5, 4.5);
     scene.add(rimLight1);
     rimLightRef.current = rimLight1;
 
-    const rimLight2 = new THREE.DirectionalLight(0x38bdf8, 1.8);
-    rimLight2.position.set(2, -3, -4);
+    const rimLight2 = new THREE.DirectionalLight(0x7dd3fc, 0.55);
+    rimLight2.position.set(3, -2.5, -4.5);
     scene.add(rimLight2);
 
-    // Warm Golden Internal Core Glow inside Mixing Chamber
-    const coreLight = new THREE.PointLight(0xf59e0b, 2.6, 6.0);
-    coreLight.position.set(0, -0.85, 0);
+    // Warm Golden Mixing Chamber Core Accent
+    const coreLight = new THREE.PointLight(0xf59e0b, 0.95, 5.5);
+    coreLight.position.set(0, -0.85, 0.6);
     scene.add(coreLight);
 
-    // Overhead Flange Accent Light
-    const topLight = new THREE.PointLight(0xe0f2fe, 1.8, 5.0);
-    topLight.position.set(0, 4.5, 0);
+    // Soft Top Flange Rim Accent
+    const topLight = new THREE.PointLight(0xe0f2fe, 0.70, 5.0);
+    topLight.position.set(0, 4.4, 1.2);
     scene.add(topLight);
 
     // OrbitControls: Full-Sphere 360° Inspection
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
-    controls.minDistance = 0.20;
+    controls.dampingFactor = 0.075;
+    controls.minDistance = 0.35;
     controls.maxDistance = 16.0;
-    controls.minPolarAngle = 0.01;
-    controls.maxPolarAngle = Math.PI - 0.01;
-    controls.zoomSpeed = 1.1;
-    controls.rotateSpeed = 0.85;
+    controls.minPolarAngle = 0.05;
+    controls.maxPolarAngle = Math.PI - 0.05;
+    controls.zoomSpeed = 1.0;
+    controls.rotateSpeed = 0.8;
     controls.panSpeed = 0.8;
     controls.touches = {
       ONE: THREE.TOUCH.ROTATE,
       TWO: THREE.TOUCH.DOLLY_PAN,
     };
     controls.target.copy(PRESET_VECTORS.home.target);
+    controls.update();
     controlsRef.current = controls;
+
+    // Cancel auto-lerp immediately when user grabs the camera
+    controls.addEventListener("start", () => {
+      camLerping.current = false;
+    });
 
     // Build Cryostat Model
     const root = new THREE.Group();
@@ -1254,10 +1293,53 @@ export default function CryostatScene({
     scene.add(root);
     rootRef.current = root;
 
+    // Build Interactive Clickable Stage Callout Labels
+    const STAGE_CALLOUTS: { compId: string; label: string; temp: string; x: number; y: number; explodedY: number; z: number; color: string }[] = [
+      { compId: "room-temperature-flange", label: "Room Temp Flange", temp: "300 K", x: -1.32, y: 2.65, explodedY: 3.55, z: 0, color: "#f87171" },
+      { compId: "50k-flange", label: "50 K Shield", temp: "50 K", x: -1.24, y: 1.95, explodedY: 2.75, z: 0, color: "#fb923c" },
+      { compId: "4k-flange", label: "4 K Condensing", temp: "4 K", x: -1.16, y: 1.25, explodedY: 1.92, z: 0, color: "#facc15" },
+      { compId: "still-flange", label: "Still Stage", temp: "0.8 K", x: -1.08, y: 0.50, explodedY: 0.95, z: 0, color: "#4ade80" },
+      { compId: "cold-plate", label: "Cold Plate", temp: "100 mK", x: -1.00, y: -0.15, explodedY: 0.08, z: 0, color: "#22d3ee" },
+      { compId: "mixing-chamber-flange", label: "Mixing Chamber", temp: "<10 mK", x: -0.94, y: -0.85, explodedY: -0.85, z: 0, color: "#38bdf8" },
+      { compId: "experimental-space", label: "QPU Chip", temp: "10 mK", x: 0.90, y: -1.36, explodedY: -1.96, z: 0.16, color: "#a78bfa" },
+    ];
+    const labels: typeof labelObjectsRef.current = [];
+    STAGE_CALLOUTS.forEach((sc) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.style.pointerEvents = "auto";
+      btn.style.display = "inline-flex";
+      btn.style.alignItems = "center";
+      btn.style.gap = "6px";
+      btn.style.padding = "4px 9px";
+      btn.style.borderRadius = "999px";
+      btn.style.fontFamily = "'JetBrains Mono', monospace";
+      btn.style.fontSize = "10px";
+      btn.style.fontWeight = "600";
+      btn.style.color = "#f1f5f9";
+      btn.style.background = "rgba(8, 12, 20, 0.86)";
+      btn.style.border = `1px solid ${sc.color}66`;
+      btn.style.backdropFilter = "blur(8px)";
+      btn.style.cursor = "pointer";
+      btn.style.whiteSpace = "nowrap";
+      btn.style.boxShadow = "0 4px 14px rgba(0,0,0,0.45)";
+      btn.style.transition = "transform 0.15s ease, border-color 0.15s ease, background 0.15s ease";
+      btn.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:${sc.color};display:inline-block"></span><span>${sc.label}</span><span style="color:${sc.color}">${sc.temp}</span>`;
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        onSelectRef.current(sc.compId);
+      });
+      const obj = new CSS2DObject(btn);
+      obj.position.set(sc.x, sc.y, sc.z);
+      root.add(obj);
+      labels.push({ obj, compId: sc.compId, assembledY: sc.y, explodedY: sc.explodedY, el: btn, color: sc.color });
+    });
+    labelObjectsRef.current = labels;
+
     const shieldGroup = (root.getObjectByName("ShieldGroup") as THREE.Group) || null;
     shieldGroupRef.current = shieldGroup;
     if (shieldGroup) {
-      shieldGroup.position.y = shieldsOpenRef.current ? -5.0 : 0.0;
+      shieldGroup.position.y = shieldsOpenRef.current ? -5.6 : 0.0;
       shieldYRef.current = shieldGroup.position.y;
     }
 
@@ -1487,6 +1569,7 @@ export default function CryostatScene({
       }
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      labelRenderer.setSize(w, h);
       studioComposer.setSize(w, h);
     });
     ro.observe(mountEl);
@@ -1497,8 +1580,8 @@ export default function CryostatScene({
       rafRef.current = requestAnimationFrame(animate);
       frame++;
 
-      if (autoRotate && !camLerping.current) {
-        root.rotation.y += 0.003;
+      if (autoRotateRef.current && !camLerping.current) {
+        root.rotation.y += 0.0028;
       }
 
       // Exploded View Interpolation
@@ -1510,6 +1593,20 @@ export default function CryostatScene({
         if (!meta) return;
         const f = stageFactors[meta.componentId] ?? currentExplode;
         obj.position.lerpVectors(meta.assembledPos, meta.explodedPos, f);
+        // Hide dangling wire looms slightly during deep explode so stacked plates read cleanly
+        if (obj.name.startsWith("CoaxLoom_")) {
+          obj.visible = currentExplode < 0.55;
+        }
+      });
+
+      // Keep 3D stage callout labels synced with explodeFactor & showLabels toggle
+      const labelsVisible = showLabelsRef.current && !activeSignalStepRef.current;
+      labelObjectsRef.current.forEach((entry) => {
+        entry.obj.visible = labelsVisible;
+        if (labelsVisible) {
+          const f = stageFactors[entry.compId] ?? currentExplode;
+          entry.obj.position.y = THREE.MathUtils.lerp(entry.assembledY, entry.explodedY, f);
+        }
       });
 
       // Signal Flow Telemetry & Chase Cam
@@ -1732,6 +1829,7 @@ export default function CryostatScene({
 
       fluxParticles.update(performance.now() * 0.001, 0.1);
       studioComposer.render();
+      labelRenderer.render(scene, camera);
     }
 
     animate();
@@ -1750,17 +1848,22 @@ export default function CryostatScene({
       if (mountEl.contains(renderer.domElement)) {
         mountEl.removeChild(renderer.domElement);
       }
+      if (mountEl.contains(labelRenderer.domElement)) {
+        mountEl.removeChild(labelRenderer.domElement);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /* ── Camera Preset Updates ───────────────────────────────── */
   useEffect(() => {
+    if (presetTrigger === 0 && cameraPreset === "home") return;
     const target = PRESET_VECTORS[cameraPreset] ?? PRESET_VECTORS.home;
     camTargetPos.current.copy(target.pos);
     camTargetLookAt.current.copy(target.target);
     camLerping.current = true;
-  }, [cameraPreset]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraPreset, presetTrigger]);
 
   /* ── Component Inspection Zoom Trigger ───────────────────── */
   useEffect(() => {
@@ -1770,7 +1873,7 @@ export default function CryostatScene({
     if (!comp) return;
 
     const [tx, ty, tz] = comp.cameraTarget.position;
-    const d = comp.cameraTarget.distance * 0.70;
+    const d = comp.cameraTarget.distance * 0.85;
 
     camTargetLookAt.current.set(tx, ty, tz);
     camTargetPos.current.set(tx + d * 0.48, ty + d * 0.22, tz + d * 0.78);
@@ -1781,20 +1884,20 @@ export default function CryostatScene({
   useEffect(() => {
     if (!rendererRef.current) return;
     if (renderMode === "presentation") {
-      rendererRef.current.toneMappingExposure = 1.15;
-      if (ambLightRef.current) ambLightRef.current.intensity = 0.30;
-      if (keyLightRef.current) keyLightRef.current.intensity = 3.4;
-      if (rimLightRef.current) rimLightRef.current.intensity = 2.8;
+      rendererRef.current.toneMappingExposure = 0.90;
+      if (ambLightRef.current) ambLightRef.current.intensity = 0.36;
+      if (keyLightRef.current) keyLightRef.current.intensity = 1.80;
+      if (rimLightRef.current) rimLightRef.current.intensity = 0.90;
     } else if (renderMode === "engineering") {
-      rendererRef.current.toneMappingExposure = 1.30;
-      if (ambLightRef.current) ambLightRef.current.intensity = 0.55;
-      if (keyLightRef.current) keyLightRef.current.intensity = 3.8;
-      if (rimLightRef.current) rimLightRef.current.intensity = 3.2;
+      rendererRef.current.toneMappingExposure = 1.02;
+      if (ambLightRef.current) ambLightRef.current.intensity = 0.50;
+      if (keyLightRef.current) keyLightRef.current.intensity = 2.05;
+      if (rimLightRef.current) rimLightRef.current.intensity = 1.15;
     } else if (renderMode === "inspection") {
-      rendererRef.current.toneMappingExposure = 1.20;
-      if (ambLightRef.current) ambLightRef.current.intensity = 0.18;
-      if (keyLightRef.current) keyLightRef.current.intensity = 4.4;
-      if (rimLightRef.current) rimLightRef.current.intensity = 3.8;
+      rendererRef.current.toneMappingExposure = 0.96;
+      if (ambLightRef.current) ambLightRef.current.intensity = 0.28;
+      if (keyLightRef.current) keyLightRef.current.intensity = 2.25;
+      if (rimLightRef.current) rimLightRef.current.intensity = 1.25;
     }
   }, [renderMode]);
 
@@ -1824,7 +1927,7 @@ export default function CryostatScene({
     }
   }, [shieldMode, shieldsOpen]);
 
-  /* ── Selection Highlight Updates ─────────────────────────── */
+  /* ── Selection Highlight Updates (Preserves Rich Gold!) ──── */
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -1832,6 +1935,17 @@ export default function CryostatScene({
     const canonicalSelected = selectedId
       ? COMPONENT_ALIASES[selectedId] ?? selectedId
       : null;
+
+    // Update floating 3D callout label active pill styling
+    labelObjectsRef.current.forEach((entry) => {
+      const isSel = canonicalSelected !== null && entry.compId === canonicalSelected;
+      entry.el.style.borderColor = isSel ? entry.color : `${entry.color}66`;
+      entry.el.style.background = isSel ? "rgba(14, 24, 38, 0.96)" : "rgba(8, 12, 20, 0.84)";
+      entry.el.style.transform = isSel ? "scale(1.06)" : "scale(1)";
+      entry.el.style.boxShadow = isSel
+        ? `0 0 18px ${entry.color}55, 0 4px 16px rgba(0,0,0,0.6)`
+        : "0 4px 14px rgba(0,0,0,0.45)";
+    });
 
     root.traverse((obj) => {
       const meta = (obj as unknown as Record<string, unknown>)[META_KEY] as MeshMeta | undefined;
@@ -1849,6 +1963,16 @@ export default function CryostatScene({
           } else if (origMat) {
             mesh.material = origMat;
           }
+        } else if (origMat && origMat instanceof THREE.MeshStandardMaterial) {
+          let cached = highlightMatCacheRef.current.get(origMat);
+          if (!cached) {
+            const cloned = origMat.clone();
+            cloned.emissive = new THREE.Color(0x06b6d4);
+            cloned.emissiveIntensity = 0.24;
+            cached = cloned;
+            highlightMatCacheRef.current.set(origMat, cached);
+          }
+          mesh.material = cached;
         } else {
           mesh.material = MAT.selectedBlue;
         }
@@ -1893,15 +2017,15 @@ export default function CryostatScene({
     const canonical = COMPONENT_ALIASES[selectedId] ?? selectedId;
 
     if (canonical === "room-temperature-flange") {
-      camTargetLookAt.current.set(0, 2.75, 0);
-      camTargetPos.current.set(1.1, 3.8, 2.0);
+      camTargetLookAt.current.set(getHomeTargetX() * 0.4, 2.65, 0);
+      camTargetPos.current.set(1.5, 3.85, 3.2);
       camLerping.current = true;
       return;
     }
 
     if (canonical === "vacuum-enclosure-and-radiation-shields") {
-      camTargetLookAt.current.set(0, 0.45, 0);
-      camTargetPos.current.set(2.0, 0.9, 5.2);
+      camTargetLookAt.current.set(getHomeTargetX(), 0.55, 0);
+      camTargetPos.current.set(2.6, 1.35, 8.2);
       camLerping.current = true;
       return;
     }
@@ -1910,11 +2034,12 @@ export default function CryostatScene({
     if (!comp) return;
 
     const [tx, ty, tz] = comp.cameraTarget.position;
-    const d = comp.cameraTarget.distance;
+    const d = Math.max(2.9, comp.cameraTarget.distance * 1.25);
 
-    camTargetLookAt.current.set(tx, ty, tz);
-    camTargetPos.current.set(tx + d * 0.55, ty + d * 0.28, tz + d * 0.82);
+    camTargetLookAt.current.set(tx + getHomeTargetX() * 0.35, ty, tz);
+    camTargetPos.current.set(tx + d * 0.58, ty + d * 0.25, tz + d * 0.88);
     camLerping.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
 
   return (
