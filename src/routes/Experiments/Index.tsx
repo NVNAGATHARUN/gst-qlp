@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Layers, ShieldCheck, Sliders, Sparkles } from 'lucide-react';
-import { useFlashcards } from '../providers/FlashcardProvider';
+import { useFlashcards } from '../../providers/FlashcardProvider';
 
 type LabCategory = 'All' | 'Optics & Wave' | 'Spin & Qubits' | 'Entanglement & Crypto' | 'Algorithms & NISQ';
 
