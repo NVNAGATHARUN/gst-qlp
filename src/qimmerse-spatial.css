@@ -74,14 +74,6 @@ html.light .qs-shell-bg {
   pointer-events: none;
 }
 
-.ql-mentor-backdrop,
-.ql-aria-panel,
-.ql-aria-backdrop,
-.ql-aria-overlay,
-.ql-modal-backdrop {
-  z-index: 120 !important;
-}
-
 .qs-nav {
   pointer-events: auto;
   max-width: 1320px;
@@ -295,7 +287,6 @@ html.dark .qs-nav-link.is-active {
 .qs-main {
   flex: 1;
   position: relative;
-  z-index: 1;
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
