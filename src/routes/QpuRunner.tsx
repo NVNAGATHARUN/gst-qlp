@@ -155,15 +155,10 @@ export default function QpuRunner() {
                   key={p.id}
                   type="button"
                   onClick={() => setPresetId(p.id)}
-                  className="text-left px-3 py-2.5 rounded-xl border text-xs cursor-pointer transition-all"
-                  style={
-                    presetId === p.id
-                      ? { background: 'rgba(34,211,238,0.12)', borderColor: 'rgba(34,211,238,0.4)', color: '#fff' }
-                      : { background: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.08)', color: '#cbd5e1' }
-                  }
+                  className={`qi-preset-btn text-left px-3 py-2.5 rounded-xl border text-xs cursor-pointer transition-all ${presetId === p.id ? 'is-active' : ''}`}
                 >
                   <strong className="block">{p.name}</strong>
-                  <span className="font-mono text-[10px] text-slate-400">
+                  <span className="font-mono text-[10px] opacity-75">
                     {p.qubits} {p.qubits === 1 ? 'qubit' : 'qubits'} · {p.cxCount} CX · depth {p.depth}
                   </span>
                 </button>
@@ -298,7 +293,7 @@ export default function QpuRunner() {
                 {copied ? 'Copied Python!' : 'Copy Qiskit Script'}
               </button>
             </div>
-            <pre className="text-[11px] font-mono text-slate-200 bg-black/40 border border-white/10 rounded-xl p-3 overflow-x-auto m-0">
+            <pre className="qi-code-box text-[11px] font-mono rounded-xl p-3.5 overflow-x-auto m-0">
               {preset.qiskit}
             </pre>
           </div>

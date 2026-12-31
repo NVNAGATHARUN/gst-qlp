@@ -136,12 +136,9 @@ export default function UseCasesHub() {
                     <td className="py-3 pr-3 font-mono text-slate-300">{row.nqmPillar}</td>
                     <td className="py-3 pr-3">
                       <span
-                        className="font-mono text-[10px] px-2 py-0.5 rounded-full whitespace-nowrap"
-                        style={
-                          row.modelType === 'Exact'
-                            ? { background: 'rgba(16,185,129,0.14)', color: '#6ee7b7', border: '1px solid rgba(16,185,129,0.3)' }
-                            : { background: 'rgba(245,158,11,0.14)', color: '#fde68a', border: '1px solid rgba(245,158,11,0.3)' }
-                        }
+                        className={`qi-model-badge font-mono text-[10px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
+                          row.modelType === 'Exact' ? 'is-exact' : 'is-edu'
+                        }`}
                       >
                         {row.modelType}
                       </span>

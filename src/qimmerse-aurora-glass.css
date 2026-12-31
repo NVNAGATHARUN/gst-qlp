@@ -724,6 +724,96 @@ html.light .ql-topbar {
   }
 }
 
+/* ── Final Contrast & Mobile Containment Polish ──────────────────────────── */
+.ql-main-shell,
+.ql-main,
+.qi-page {
+  min-width: 0;
+  max-width: 100%;
+}
+.ql-main-shell {
+  overflow-x: clip;
+}
+html.dark .ql-topbar {
+  background: rgba(7, 10, 18, 0.96) !important;
+}
+html.light .ql-topbar {
+  background: rgba(255, 255, 255, 0.97) !important;
+}
+@media (max-width: 760px) {
+  html.dark .qi-mobile-nav {
+    background: rgba(9, 13, 22, 0.96) !important;
+  }
+  html.light .qi-mobile-nav {
+    background: rgba(255, 255, 255, 0.97) !important;
+  }
+}
+
+/* Preset buttons (/qpu-runner) */
+.qi-preset-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+.qi-preset-btn.is-active {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.45);
+  color: #f8fafc;
+}
+html.light .qi-preset-btn {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.11);
+  color: #334155;
+}
+html.light .qi-preset-btn:hover {
+  background: #f1f5f9;
+  border-color: rgba(2, 132, 199, 0.35);
+}
+html.light .qi-preset-btn.is-active {
+  background: rgba(2, 132, 199, 0.1);
+  border-color: rgba(2, 132, 199, 0.45);
+  color: #0f172a;
+}
+
+/* Code preview block (/qpu-runner) — crisp dark IDE slab in BOTH themes */
+.qi-code-box {
+  background: #0b1120 !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  line-height: 1.6;
+}
+
+/* Semantic model badges (/use-cases) */
+.qi-model-badge.is-exact {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.34);
+}
+.qi-model-badge.is-edu {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.34);
+}
+html.light .qi-model-badge.is-exact {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #6ee7b7;
+}
+html.light .qi-model-badge.is-edu {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+/* Light-mode kbd badges inside flashcards & topbar */
+html.light .qi-page kbd,
+html.light .qi-fc-foot kbd,
+html.light .ql-search-trigger kbd {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .qi-aurora-orb,
   .qi-tilt-card {

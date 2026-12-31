@@ -420,7 +420,7 @@ export default function Flashcards() {
           <p className="qi-kicker">SPACED REPETITION · FSRS ENGINE</p>
           <h1>Quantum Flashcards Studio</h1>
           <p className="qi-lead">
-            Active recall powered by KaTeX equations, 3D flip physics, misconception busters, and direct links to all 10 Studio 3D labs.
+            Active recall powered by KaTeX equations, 3D flip physics, misconception busters, and direct links to all 12 Studio 3D labs.
           </p>
         </div>
         <div className="qi-head-actions">
