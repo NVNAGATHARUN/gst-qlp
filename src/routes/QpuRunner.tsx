@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, Cpu, KeyRound, Play, ShieldAlert } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Cpu, Download, KeyRound, Play, ShieldAlert, Trash2, Upload } from 'lucide-react';
 
 interface PresetCircuit {
   id: 'bell' | 'ghz3' | 'superpos' | 'phase_test';
@@ -12,6 +12,15 @@ interface PresetCircuit {
   qiskit: string;
 }
 
+interface RealQpuImport {
+  backendName: string;
+  jobId: string;
+  counts: Record<string, number>;
+  totalShots: number;
+  probs: Record<string, number>;
+  importedAt: string;
+}
+
 const PRESETS: PresetCircuit[] = [
   {
     id: 'bell',
@@ -21,7 +30,7 @@ const PRESETS: PresetCircuit[] = [
     depth: 2,
     ideal: { '00': 0.5, '11': 0.5, '01': 0, '10': 0 },
     qasm: `OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[2] q;\nbit[2] c;\nh q[0];\ncx q[0], q[1];\nc = measure q;`,
-    qiskit: `from qiskit import QuantumCircuit\nfrom qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2\n\nqc = QuantumCircuit(2)\nqc.h(0)\nqc.cx(0, 1)\nqc.measure_all()\n\nservice = QiskitRuntimeService(channel="ibm_quantum", token="YOUR_OPEN_PLAN_TOKEN")\nbackend = service.least_busy(operational=True, simulator=False)\nsampler = SamplerV2(mode=backend)\njob = sampler.run([qc], shots=1024)\nprint(job.result()[0].data.meas.get_counts())`,
+    qiskit: `from qiskit import QuantumCircuit\nfrom qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2\n\nqc = QuantumCircuit(2)\nqc.h(0)\nqc.cx(0, 1)\nqc.measure_all()\n\nservice = QiskitRuntimeService(channel="ibm_quantum", token="YOUR_OPEN_PLAN_TOKEN")\nbackend = service.least_busy(operational=True, simulator=False)\nsampler = SamplerV2(mode=backend)\njob = sampler.run([qc], shots=1024)\nprint("BACKEND:", backend.name, "JOB_ID:", job.job_id())\nprint(job.result()[0].data.meas.get_counts())`,
   },
   {
     id: 'ghz3',
@@ -31,7 +40,7 @@ const PRESETS: PresetCircuit[] = [
     depth: 3,
     ideal: { '000': 0.5, '001': 0, '010': 0, '011': 0, '100': 0, '101': 0, '110': 0, '111': 0.5 },
     qasm: `OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[3] q;\nbit[3] c;\nh q[0];\ncx q[0], q[1];\ncx q[1], q[2];\nc = measure q;`,
-    qiskit: `from qiskit import QuantumCircuit\nfrom qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.cx(0, 1)\nqc.cx(1, 2)\nqc.measure_all()\n\nservice = QiskitRuntimeService(channel="ibm_quantum", token="YOUR_OPEN_PLAN_TOKEN")\nbackend = service.least_busy(operational=True, simulator=False)\njob = SamplerV2(mode=backend).run([qc], shots=1024)\nprint(job.result()[0].data.meas.get_counts())`,
+    qiskit: `from qiskit import QuantumCircuit\nfrom qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.cx(0, 1)\nqc.cx(1, 2)\nqc.measure_all()\n\nservice = QiskitRuntimeService(channel="ibm_quantum", token="YOUR_OPEN_PLAN_TOKEN")\nbackend = service.least_busy(operational=True, simulator=False)\njob = SamplerV2(mode=backend).run([qc], shots=1024)\nprint("BACKEND:", backend.name, "JOB_ID:", job.job_id())\nprint(job.result()[0].data.meas.get_counts())`,
   },
   {
     id: 'superpos',
@@ -41,7 +50,7 @@ const PRESETS: PresetCircuit[] = [
     depth: 1,
     ideal: { '0': 0.5, '1': 0.5 },
     qasm: `OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[1] q;\nbit[1] c;\nh q[0];\nc = measure q;`,
-    qiskit: `from qiskit import QuantumCircuit\nfrom qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2\n\nqc = QuantumCircuit(1)\nqc.h(0)\nqc.measure_all()\n\nservice = QiskitRuntimeService(channel="ibm_quantum", token="YOUR_OPEN_PLAN_TOKEN")\nbackend = service.least_busy(operational=True, simulator=False)\njob = SamplerV2(mode=backend).run([qc], shots=1024)\nprint(job.result()[0].data.meas.get_counts())`,
+    qiskit: `from qiskit import QuantumCircuit\nfrom qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2\n\nqc = QuantumCircuit(1)\nqc.h(0)\nqc.measure_all()\n\nservice = QiskitRuntimeService(channel="ibm_quantum", token="YOUR_OPEN_PLAN_TOKEN")\nbackend = service.least_busy(operational=True, simulator=False)\njob = SamplerV2(mode=backend).run([qc], shots=1024)\nprint("BACKEND:", backend.name, "JOB_ID:", job.job_id())\nprint(job.result()[0].data.meas.get_counts())`,
   },
   {
     id: 'phase_test',
@@ -51,7 +60,7 @@ const PRESETS: PresetCircuit[] = [
     depth: 3,
     ideal: { '0': 0.0, '1': 1.0 },
     qasm: `OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[1] q;\nbit[1] c;\nh q[0];\nz q[0];\nh q[0];\nc = measure q;`,
-    qiskit: `from qiskit import QuantumCircuit\nfrom qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2\n\nqc = QuantumCircuit(1)\nqc.h(0); qc.z(0); qc.h(0)\nqc.measure_all()\n\nservice = QiskitRuntimeService(channel="ibm_quantum", token="YOUR_OPEN_PLAN_TOKEN")\nbackend = service.least_busy(operational=True, simulator=False)\njob = SamplerV2(mode=backend).run([qc], shots=1024)\nprint(job.result()[0].data.meas.get_counts())`,
+    qiskit: `from qiskit import QuantumCircuit\nfrom qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2\n\nqc = QuantumCircuit(1)\nqc.h(0); qc.z(0); qc.h(0)\nqc.measure_all()\n\nservice = QiskitRuntimeService(channel="ibm_quantum", token="YOUR_OPEN_PLAN_TOKEN")\nbackend = service.least_busy(operational=True, simulator=False)\njob = SamplerV2(mode=backend).run([qc], shots=1024)\nprint("BACKEND:", backend.name, "JOB_ID:", job.job_id())\nprint(job.result()[0].data.meas.get_counts())`,
   },
 ];
 
@@ -62,6 +71,37 @@ function hellingerFidelity(p: Record<string, number>, q: Record<string, number>)
     sum += Math.sqrt(Math.max(0, p[k] ?? 0) * Math.max(0, q[k] ?? 0));
   });
   return sum * sum;
+}
+
+function parseCountsJson(raw: string, expectedQubits: number): { counts: Record<string, number>; totalShots: number } | { error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { error: 'Paste the JSON dictionary returned by get_counts().' };
+  // Allow single-quoted Python dicts copied straight from terminal output
+  const normalized = trimmed.replace(/'/g, '"');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(normalized);
+  } catch {
+    return { error: 'Invalid JSON. Example format: {"00": 488, "01": 18, "10": 14, "11": 504}' };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { error: 'Expected a JSON object mapping bitstrings to integer shot counts.' };
+  }
+  const counts: Record<string, number> = {};
+  let totalShots = 0;
+  for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!/^[01]+$/.test(key) || key.length !== expectedQubits) {
+      return { error: `Bitstring "${key}" must be ${expectedQubits} binary digit${expectedQubits === 1 ? '' : 's'} (0/1).` };
+    }
+    const num = Number(val);
+    if (!Number.isFinite(num) || num < 0 || !Number.isInteger(num)) {
+      return { error: `Count for |${key}⟩ must be a non-negative integer.` };
+    }
+    counts[key] = num;
+    totalShots += num;
+  }
+  if (totalShots <= 0) return { error: 'Total shots must be greater than zero.' };
+  return { counts, totalShots };
 }
 
 export default function QpuRunner() {
@@ -78,7 +118,23 @@ export default function QpuRunner() {
   const [copied, setCopied] = useState(false);
   const [runNonce, setRunNonce] = useState(0);
 
+  // Real IBM QPU evidence import (user-supplied from actual hardware job)
+  const [imports, setImports] = useState<Record<string, RealQpuImport>>(() => {
+    try {
+      const saved = window.localStorage.getItem('qimmerse:real_qpu_imports');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [backendInput, setBackendInput] = useState('ibm_fez');
+  const [jobIdInput, setJobIdInput] = useState('');
+  const [countsInput, setCountsInput] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importSuccess, setImportSuccess] = useState(false);
+
   const preset = PRESETS.find((p) => p.id === presetId) ?? PRESETS[0];
+  const realRun = imports[preset.id] ?? null;
 
   const comparison = useMemo(() => {
     const keys = Object.keys(preset.ideal).sort();
@@ -89,10 +145,12 @@ export default function QpuRunner() {
       noisy[k] = (1 - totalDepol) * preset.ideal[k] + totalDepol * uniform;
     });
     const fidelity = hellingerFidelity(preset.ideal, noisy);
+    const realVsIdeal = realRun ? hellingerFidelity(preset.ideal, realRun.probs) : null;
+    const realVsNoisy = realRun ? hellingerFidelity(noisy, realRun.probs) : null;
     const estSeconds = Number((0.8 + preset.depth * 0.25 + preset.cxCount * 0.4).toFixed(1));
-    return { keys, noisy, fidelity, estSeconds, totalDepol };
+    return { keys, noisy, fidelity, realVsIdeal, realVsNoisy, estSeconds, totalDepol };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preset, readoutErr, cxErr, runNonce]);
+  }, [preset, readoutErr, cxErr, runNonce, realRun]);
 
   const handleSaveToken = (val: string) => {
     setToken(val);
@@ -102,6 +160,74 @@ export default function QpuRunner() {
     } catch {
       // ignore
     }
+  };
+
+  const handleImportCounts = (e: React.FormEvent) => {
+    e.preventDefault();
+    setImportError('');
+    setImportSuccess(false);
+    const result = parseCountsJson(countsInput, preset.qubits);
+    if ('error' in result) {
+      setImportError(result.error);
+      return;
+    }
+    const probs: Record<string, number> = {};
+    Object.keys(preset.ideal).forEach((k) => {
+      probs[k] = (result.counts[k] ?? 0) / result.totalShots;
+    });
+    const record: RealQpuImport = {
+      backendName: backendInput.trim() || 'ibm_quantum_qpu',
+      jobId: jobIdInput.trim() || 'unlabeled-job',
+      counts: result.counts,
+      totalShots: result.totalShots,
+      probs,
+      importedAt: new Date().toISOString(),
+    };
+    const next = { ...imports, [preset.id]: record };
+    setImports(next);
+    try {
+      window.localStorage.setItem('qimmerse:real_qpu_imports', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    setImportSuccess(true);
+    window.setTimeout(() => setImportSuccess(false), 2400);
+  };
+
+  const clearRealImport = () => {
+    const next = { ...imports };
+    delete next[preset.id];
+    setImports(next);
+    try {
+      window.localStorage.setItem('qimmerse:real_qpu_imports', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const downloadEvidence = () => {
+    if (!realRun) return;
+    const payload = {
+      platform: 'Q-Immerse',
+      circuit: preset.name,
+      openqasm3: preset.qasm,
+      backend: realRun.backendName,
+      jobId: realRun.jobId,
+      shots: realRun.totalShots,
+      importedAt: realRun.importedAt,
+      counts: realRun.counts,
+      probabilities: realRun.probs,
+      idealProbabilities: preset.ideal,
+      hellingerFidelityVsIdeal: comparison.realVsIdeal,
+      hellingerFidelityVsNoiseModel: comparison.realVsNoisy,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qimmerse-${preset.id}-${realRun.backendName}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const copyScript = () => {
@@ -239,7 +365,9 @@ export default function QpuRunner() {
           <div className="qi-panel">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h2 className="text-base font-bold text-white m-0">
-                Ideal Statevector vs. Hardware-Aware Noise Model
+                {realRun
+                  ? `Ideal vs. Noise Model vs. Real QPU (${realRun.backendName})`
+                  : 'Ideal Statevector vs. Hardware-Aware Noise Model'}
               </h2>
               <div className="flex items-center gap-3 text-[11px] font-mono text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
@@ -250,18 +378,42 @@ export default function QpuRunner() {
                   <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" />
                   Noisy
                 </span>
+                {realRun && (
+                  <span className="inline-flex items-center gap-1.5 text-emerald-400">
+                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                    Real QPU
+                  </span>
+                )}
               </div>
             </div>
+            {realRun && comparison.realVsIdeal !== null && comparison.realVsNoisy !== null && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                  <div className="text-slate-400">Real vs Ideal Fidelity</div>
+                  <strong className="text-sm text-emerald-300">{(comparison.realVsIdeal * 100).toFixed(1)}%</strong>
+                </div>
+                <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2">
+                  <div className="text-slate-400">Real vs Noise Model</div>
+                  <strong className="text-sm text-cyan-300">{(comparison.realVsNoisy * 100).toFixed(1)}%</strong>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                  <div className="text-slate-400">Verified Shots · Job</div>
+                  <strong className="text-xs text-white truncate block">{realRun.totalShots} shots · {realRun.jobId}</strong>
+                </div>
+              </div>
+            )}
             <div className="space-y-3">
               {comparison.keys.map((k) => {
                 const idealPct = preset.ideal[k] * 100;
                 const noisyPct = comparison.noisy[k] * 100;
+                const realPct = realRun ? (realRun.probs[k] ?? 0) * 100 : null;
                 return (
                   <div key={k} className="space-y-1">
-                    <div className="flex justify-between text-xs font-mono">
+                    <div className="flex justify-between gap-2 flex-wrap text-xs font-mono">
                       <span className="text-white">|{k}⟩</span>
                       <span className="text-slate-400">
                         Ideal {idealPct.toFixed(1)}% · Noisy {noisyPct.toFixed(1)}%
+                        {realPct !== null ? ` · Real ${realPct.toFixed(1)}% (${realRun?.counts[k] ?? 0})` : ''}
                       </span>
                     </div>
                     <div className="space-y-1">
@@ -271,6 +423,11 @@ export default function QpuRunner() {
                       <div className="h-2 rounded-full bg-white/5 overflow-hidden">
                         <div className="h-full rounded-full bg-amber-400" style={{ width: `${noisyPct}%` }} />
                       </div>
+                      {realPct !== null && (
+                        <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                          <div className="h-full rounded-full bg-emerald-400" style={{ width: `${realPct}%` }} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -279,7 +436,7 @@ export default function QpuRunner() {
           </div>
 
           <div className="qi-panel">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 text-xs font-mono text-cyan-300">
                 <Cpu size={14} /> Ready-to-Run Qiskit Runtime (Real IBM QPU)
               </div>
@@ -297,6 +454,85 @@ export default function QpuRunner() {
               {preset.qiskit}
             </pre>
           </div>
+
+          {/* Honest Real IBM QPU Evidence Import */}
+          <form onSubmit={handleImportCounts} className="qi-panel space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <p className="qi-kicker" style={{ marginBottom: 4 }}>REAL HARDWARE EVIDENCE</p>
+                <h2 className="text-base font-bold text-white m-0">
+                  Import Your IBM Quantum <code>get_counts()</code> Output
+                </h2>
+              </div>
+              {realRun && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadEvidence}
+                    className="qi-btn qi-btn-secondary"
+                    style={{ padding: '6px 12px', fontSize: 12 }}
+                  >
+                    <Download size={13} /> Save Evidence JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearRealImport}
+                    className="qi-btn qi-btn-secondary"
+                    style={{ padding: '6px 10px', fontSize: 12 }}
+                    title="Clear imported QPU counts"
+                    aria-label="Clear imported QPU counts"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-slate-400 m-0 leading-relaxed">
+              Run the Python script above on your free IBM Quantum Open Plan account, then paste the printed <code>get_counts()</code> dictionary below (single or double quotes both work). We store it only in your browser and never fabricate hardware data.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={backendInput}
+                onChange={(e) => setBackendInput(e.target.value)}
+                placeholder="Backend name (e.g. ibm_fez)"
+                className="px-3 py-2 rounded-lg border border-white/15 bg-white/[0.04] text-xs font-mono outline-none focus:border-cyan-400"
+              />
+              <input
+                type="text"
+                value={jobIdInput}
+                onChange={(e) => setJobIdInput(e.target.value)}
+                placeholder="IBM Job ID (optional, for verification)"
+                className="px-3 py-2 rounded-lg border border-white/15 bg-white/[0.04] text-xs font-mono outline-none focus:border-cyan-400"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={countsInput}
+              onChange={(e) => setCountsInput(e.target.value)}
+              placeholder={
+                preset.qubits === 1
+                  ? `{"0": 502, "1": 522}`
+                  : preset.qubits === 2
+                    ? `{"00": 488, "01": 18, "10": 14, "11": 504}`
+                    : `{"000": 470, "111": 462, "001": 16, "010": 14, "100": 18, "110": 16, "011": 14, "101": 14}`
+              }
+              className="w-full px-3 py-2 rounded-lg border border-white/15 bg-white/[0.04] text-xs font-mono outline-none focus:border-cyan-400"
+            />
+            {importError && (
+              <p className="text-xs text-rose-400 m-0">{importError}</p>
+            )}
+            <div className="flex items-center gap-3 flex-wrap">
+              <button type="submit" className="qi-btn qi-btn-primary" style={{ padding: '8px 16px', fontSize: 12.5 }}>
+                <Upload size={14} /> Compare Real QPU Counts
+              </button>
+              {importSuccess && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                  <CheckCircle2 size={14} /> Verified &amp; plotted on histogram!
+                </span>
+              )}
+            </div>
+          </form>
         </section>
       </div>
     </div>

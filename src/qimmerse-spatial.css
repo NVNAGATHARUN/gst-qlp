@@ -899,3 +899,52 @@ html.light .qs-card-stage kbd {
   color: #0f172a !important;
   border: 1px solid #cbd5e1 !important;
 }
+
+/* ── Mobile UX Polish Across All 12 Inner 3D Labs ([data-lab-root="true"]) ── */
+@media (max-width: 760px) {
+  .qs-main:has([data-lab-root="true"]) {
+    padding: 8px 6px 104px !important;
+  }
+  [data-lab-root="true"] {
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  [data-lab-root="true"] > header {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+  [data-lab-root="true"] > header > div {
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  [data-lab-root="true"] > header > div::-webkit-scrollbar {
+    display: none;
+  }
+  [data-lab-root="true"] > header button,
+  [data-lab-root="true"] > header a {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  [data-lab-root="true"] main {
+    min-height: 360px !important;
+  }
+  [data-lab-root="true"] main > div:first-child {
+    min-height: 340px !important;
+  }
+  [data-lab-root="true"] .ql-aria-launcher {
+    bottom: 84px !important;
+    right: 12px !important;
+  }
+}
+
+html.light .qi-page input[type="text"],
+html.light .qi-page input[type="password"],
+html.light .qi-page textarea {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  color: #0f172a !important;
+}
