@@ -55,7 +55,7 @@ const THERMAL_LADDER: { id: string; temp: string; label: string; color: string }
   { id: "still-flange", temp: "0.8 K", label: "Still Stage", color: "#4ade80" },
   { id: "cold-plate", temp: "100 mK", label: "Cold Plate", color: "#22d3ee" },
   { id: "mixing-chamber-flange", temp: "<10 mK", label: "Mixing Cham.", color: "#38bdf8" },
-  { id: "experimental-space", temp: "10 mK", label: "QPU Chip", color: "#a78bfa" },
+  { id: "experimental-space", temp: "<10 mK", label: "QPU Chip", color: "#a78bfa" },
 ];
 
 const CAMERA_PRESETS: { id: CameraPreset; label: string; title: string }[] = [
@@ -608,9 +608,11 @@ export default function QuantumHardwarePage() {
             <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
             <span className="text-xs font-bold tracking-wide text-white">Q-Immerse 3D</span>
             <span className="hidden md:inline text-[11px] font-mono text-slate-400 border-l border-white/10 pl-2">
-              {currentComponent
-                ? `${currentComponent.shortName} · ${currentComponent.temperature ?? ""}`
-                : "Full Chandelier · 300 K → 10 mK"}
+              {activeSignalStep
+                ? `Signal Trace · Step ${signalStepIndex + 1}/${SIGNAL_FLOW_STEPS.length} · ${activeSignalStep.temperature}`
+                : currentComponent
+                  ? `${currentComponent.shortName} · ${currentComponent.temperature ?? ""}`
+                  : "Full Chandelier · 300 K → <10 mK"}
             </span>
           </div>
         </div>

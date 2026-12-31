@@ -1295,13 +1295,13 @@ export default function CryostatScene({
 
     // Build Interactive Clickable Stage Callout Labels
     const STAGE_CALLOUTS: { compId: string; label: string; temp: string; x: number; y: number; explodedY: number; z: number; color: string }[] = [
-      { compId: "room-temperature-flange", label: "Room Temp Flange", temp: "300 K", x: -1.32, y: 2.65, explodedY: 3.55, z: 0, color: "#f87171" },
-      { compId: "50k-flange", label: "50 K Shield", temp: "50 K", x: -1.24, y: 1.95, explodedY: 2.75, z: 0, color: "#fb923c" },
-      { compId: "4k-flange", label: "4 K Condensing", temp: "4 K", x: -1.16, y: 1.25, explodedY: 1.92, z: 0, color: "#facc15" },
-      { compId: "still-flange", label: "Still Stage", temp: "0.8 K", x: -1.08, y: 0.50, explodedY: 0.95, z: 0, color: "#4ade80" },
-      { compId: "cold-plate", label: "Cold Plate", temp: "100 mK", x: -1.00, y: -0.15, explodedY: 0.08, z: 0, color: "#22d3ee" },
-      { compId: "mixing-chamber-flange", label: "Mixing Chamber", temp: "<10 mK", x: -0.94, y: -0.85, explodedY: -0.85, z: 0, color: "#38bdf8" },
-      { compId: "experimental-space", label: "QPU Chip", temp: "10 mK", x: 0.90, y: -1.36, explodedY: -1.96, z: 0.16, color: "#a78bfa" },
+      { compId: "room-temperature-flange", label: "Top Flange", temp: "300 K", x: -1.52, y: 2.65, explodedY: 3.55, z: 0, color: "#f87171" },
+      { compId: "50k-flange", label: "50 K Shield", temp: "50 K", x: -1.44, y: 1.95, explodedY: 2.75, z: 0, color: "#fb923c" },
+      { compId: "4k-flange", label: "HEMT / 4 K", temp: "4 K", x: -1.36, y: 1.25, explodedY: 1.92, z: 0, color: "#facc15" },
+      { compId: "still-flange", label: "Still Stage", temp: "0.8 K", x: -1.26, y: 0.50, explodedY: 0.95, z: 0, color: "#4ade80" },
+      { compId: "cold-plate", label: "Cold Plate", temp: "100 mK", x: -1.16, y: -0.15, explodedY: 0.08, z: 0, color: "#22d3ee" },
+      { compId: "mixing-chamber-flange", label: "Mixing Chamber", temp: "<10 mK", x: -1.12, y: -0.85, explodedY: -0.85, z: 0, color: "#38bdf8" },
+      { compId: "experimental-space", label: "QPU Chip", temp: "<10 mK", x: 1.04, y: -1.36, explodedY: -1.96, z: 0.16, color: "#a78bfa" },
     ];
     const labels: typeof labelObjectsRef.current = [];
     STAGE_CALLOUTS.forEach((sc) => {
@@ -1310,21 +1310,20 @@ export default function CryostatScene({
       btn.style.pointerEvents = "auto";
       btn.style.display = "inline-flex";
       btn.style.alignItems = "center";
-      btn.style.gap = "6px";
-      btn.style.padding = "4px 9px";
+      btn.style.padding = "4px 10px";
       btn.style.borderRadius = "999px";
       btn.style.fontFamily = "'JetBrains Mono', monospace";
       btn.style.fontSize = "10px";
       btn.style.fontWeight = "600";
       btn.style.color = "#f1f5f9";
-      btn.style.background = "rgba(8, 12, 20, 0.86)";
-      btn.style.border = `1px solid ${sc.color}66`;
+      btn.style.background = "rgba(8, 12, 20, 0.88)";
+      btn.style.border = `1px solid ${sc.color}77`;
       btn.style.backdropFilter = "blur(8px)";
       btn.style.cursor = "pointer";
       btn.style.whiteSpace = "nowrap";
-      btn.style.boxShadow = "0 4px 14px rgba(0,0,0,0.45)";
+      btn.style.boxShadow = "0 4px 14px rgba(0,0,0,0.48)";
       btn.style.transition = "transform 0.15s ease, border-color 0.15s ease, background 0.15s ease";
-      btn.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:${sc.color};display:inline-block"></span><span>${sc.label}</span><span style="color:${sc.color}">${sc.temp}</span>`;
+      btn.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:${sc.color};display:inline-block;margin-right:6px;flex-shrink:0"></span><span>${sc.label}</span><span style="color:${sc.color};margin-left:8px;font-weight:700">${sc.temp}</span>`;
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         onSelectRef.current(sc.compId);
@@ -1339,7 +1338,7 @@ export default function CryostatScene({
     const shieldGroup = (root.getObjectByName("ShieldGroup") as THREE.Group) || null;
     shieldGroupRef.current = shieldGroup;
     if (shieldGroup) {
-      shieldGroup.position.y = shieldsOpenRef.current ? -5.6 : 0.0;
+      shieldGroup.position.y = shieldsOpenRef.current ? -9.0 : 0.0;
       shieldYRef.current = shieldGroup.position.y;
     }
 
@@ -1593,9 +1592,13 @@ export default function CryostatScene({
         if (!meta) return;
         const f = stageFactors[meta.componentId] ?? currentExplode;
         obj.position.lerpVectors(meta.assembledPos, meta.explodedPos, f);
-        // Hide dangling wire looms slightly during deep explode so stacked plates read cleanly
-        if (obj.name.startsWith("CoaxLoom_")) {
-          obj.visible = currentExplode < 0.55;
+        // Hide dangling wire looms & radial bulkhead dots during deep explode so stacked plates read cleanly
+        if (
+          obj.name.startsWith("CoaxLoom_") ||
+          obj.name.startsWith("CoaxBulkhead_") ||
+          obj.name.startsWith("CableComb_")
+        ) {
+          obj.visible = currentExplode < 0.35;
         }
       });
 
@@ -1793,7 +1796,7 @@ export default function CryostatScene({
       }
 
       // Smooth animated shield elevator movement (opening/closing)
-      const targetShieldY = shieldsOpenRef.current ? -5.6 : 0.0;
+      const targetShieldY = shieldsOpenRef.current ? -9.0 : 0.0;
       shieldYRef.current += (targetShieldY - shieldYRef.current) * 0.08;
       if (shieldGroupRef.current) {
         shieldGroupRef.current.position.y = shieldYRef.current;
