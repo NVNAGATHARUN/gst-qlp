@@ -22,6 +22,7 @@ import Grover3DWorkbench, {
   type GroverCameraPreset,
 } from '../../components/virtual-lab/Grover3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
+import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
 import {
   GROVER_PRESETS,
   bitstring,
