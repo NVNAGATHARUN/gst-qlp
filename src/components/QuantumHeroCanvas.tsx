@@ -68,19 +68,27 @@ export default function QuantumHeroCanvas({ thetaDeg, isDark }: QuantumHeroCanva
     const root = new THREE.Group();
     scene.add(root);
 
-    const updateLayoutOffset = (w: number) => {
-      if (w >= 960) {
+    const updateLayoutOffset = (w: number, h: number) => {
+      const aspect = w / Math.max(h, 1);
+      if (w >= 1120) {
+        camera.position.z = 7.4;
         root.position.set(1.85, 0.05, 0);
         root.scale.setScalar(1.06);
+      } else if (w >= 900) {
+        camera.position.z = aspect < 1.25 ? 8.8 : 7.8;
+        root.position.set(1.55, 0.05, 0);
+        root.scale.setScalar(0.92);
       } else if (w >= 640) {
+        camera.position.z = 8.8;
         root.position.set(0.6, 0.35, -0.6);
-        root.scale.setScalar(0.88);
+        root.scale.setScalar(0.84);
       } else {
-        root.position.set(0, 0.9, -1.6);
-        root.scale.setScalar(0.76);
+        camera.position.z = 9.2;
+        root.position.set(0, 0.85, -1.2);
+        root.scale.setScalar(0.74);
       }
     };
-    updateLayoutOffset(width);
+    updateLayoutOffset(width, height);
 
     // Lighting for glass refraction sheen
     const ambient = new THREE.AmbientLight(0xffffff, 0.9);
@@ -280,7 +288,7 @@ export default function QuantumHeroCanvas({ thetaDeg, isDark }: QuantumHeroCanva
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
-      updateLayoutOffset(width);
+      updateLayoutOffset(width, height);
     };
     const resizeObs = new ResizeObserver(onResize);
     resizeObs.observe(container);

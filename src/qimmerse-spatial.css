@@ -389,8 +389,8 @@ html.dark .qs-nav-link.is-active {
 
 .qs-hero {
   position: relative;
-  min-height: calc(100vh - 76px);
-  max-height: 920px;
+  min-height: clamp(580px, 82vh, 840px);
+  max-height: 860px;
   width: 100%;
   display: flex;
   align-items: center;
