@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
   Activity,
   ArrowRight,
@@ -12,8 +13,10 @@ import {
   Layers,
   Lock,
   Mountain,
+  Orbit,
   Radio,
   Search,
+  Share2,
   Sparkles,
   Waves,
   Zap,
@@ -23,6 +26,7 @@ import { useAuth } from "../providers/AuthProvider";
 import { useLessonProgress } from "../hooks/useLessonProgress";
 import { useFlashcards } from "../providers/FlashcardProvider";
 import FlashcardDeckView from "../components/flashcards/FlashcardDeckView";
+import GlassTiltCard from "../components/GlassTiltCard";
 
 const FEATURED_3D_LABS = [
   {
@@ -104,6 +108,22 @@ const FEATURED_3D_LABS = [
     desc: "Roll a trial qubit down H₂ molecular valleys.",
     meta: "HYBRID · H₂",
     icon: Mountain,
+  },
+  {
+    num: "11",
+    to: "/experiments/qaoa",
+    title: "QAOA Optimizer 3D",
+    desc: "Exact p=1 Max-Cut graph partitioning on AP grids.",
+    meta: "QAIC · MAX-CUT",
+    icon: Share2,
+  },
+  {
+    num: "12",
+    to: "/experiments/qft",
+    title: "QFT Phase Wheel 3D",
+    desc: "Exact N=2ⁿ frequency wheels & inverse QFT⁻¹.",
+    meta: "PHASING · EXACT",
+    icon: Orbit,
   },
 ];
 
@@ -237,7 +257,13 @@ export default function Home() {
   return (
     <div className="qi-page">
       {/* ── Single Decisive Hero with Generated Cryostat Artwork ───────────── */}
-      <section className="qi-hero-card" aria-label="Q-Immerse overview">
+      <motion.section
+        className="qi-hero-card"
+        aria-label="Q-Immerse overview"
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      >
         <div
           className="qi-hero-bg"
           style={{ backgroundImage: "url('/images/qimmerse-cryostat-hero.jpg')" }}
@@ -261,11 +287,11 @@ export default function Home() {
               )}
           </h1>
           <p className="qi-hero-desc">
-            Explore 10 interactive HDR virtual physics labs, inspect a 15 mK dilution refrigerator, drill FSRS spaced-repetition flashcards with KaTeX math, and ask Aria AI right inside every experiment.
+            Explore 12 interactive HDR virtual physics labs, inspect a 15 mK dilution refrigerator, drill FSRS spaced-repetition flashcards with KaTeX math, and ask Aria AI right inside every experiment.
           </p>
           <div className="qi-hero-actions">
             <Link to="/experiments" className="qi-btn qi-btn-primary">
-              Explore 10 3D Labs <ArrowRight size={15} />
+              Explore 12 3D Labs <ArrowRight size={15} />
             </Link>
             <Link to="/flashcards" className="qi-btn qi-btn-secondary">
               <Layers size={15} />
@@ -273,7 +299,7 @@ export default function Home() {
             </Link>
           </div>
           <div className="qi-hero-meta">
-            <span><FlaskConical size={13} /> 10 Studio 3D Labs</span>
+            <span><FlaskConical size={13} /> 12 Studio 3D Labs</span>
             <span><Layers size={13} /> {cards.length} FSRS Flashcards</span>
             <span><BookOpen size={13} /> 8 Modules · {lessons.length} Lessons</span>
           </div>
@@ -295,16 +321,22 @@ export default function Home() {
             <small>Study Streak</small>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* ── Crisp 4-Card KPI Strip ─────────────────────────────────────────── */}
-      <section className="qi-kpi-strip" aria-label="Workspace telemetry">
+      <motion.section
+        className="qi-kpi-strip"
+        aria-label="Workspace telemetry"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+      >
         <Link to="/experiments" className="qi-kpi-card">
           <span className="qi-kpi-icon">
             <FlaskConical size={18} />
           </span>
           <span>
-            <strong>10 Studio 3D Labs</strong>
+            <strong>12 Studio 3D Labs</strong>
             <small>HDR bloom · Projector mode</small>
           </span>
         </Link>
@@ -420,8 +452,14 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── 10 Studio 3D Virtual Labs (Clean Obsidian Grid) ────────────────── */}
-      <section aria-label="Studio 3D virtual labs">
+      {/* ── 12 Studio 3D Virtual Labs (Glass Tilt Grid) ───────────────────── */}
+      <motion.section
+        aria-label="Studio 3D virtual labs"
+        initial={{ opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+      >
         <div className="qi-section-head">
           <div>
             <p className="qi-kicker">STUDIO 3D WORKBENCHES</p>
@@ -437,28 +475,30 @@ export default function Home() {
           {FEATURED_3D_LABS.map((lab) => {
             const Icon = lab.icon;
             return (
-              <Link key={lab.to} to={lab.to} className="qi-lab-tile">
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div className="qi-lab-tile-top">
-                    <span className="qi-lab-glyph">
-                      <Icon size={16} />
-                    </span>
-                    <span className="qi-lab-num">LAB {lab.num}</span>
+              <GlassTiltCard key={lab.to} maxTilt={5}>
+                <Link to={lab.to} className="qi-lab-tile" style={{ height: "100%" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div className="qi-lab-tile-top">
+                      <span className="qi-lab-glyph">
+                        <Icon size={16} />
+                      </span>
+                      <span className="qi-lab-num">LAB {lab.num}</span>
+                    </div>
+                    <div>
+                      <h3>{lab.title}</h3>
+                      <p>{lab.desc}</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3>{lab.title}</h3>
-                    <p>{lab.desc}</p>
+                  <div className="qi-lab-foot">
+                    <span>{lab.meta}</span>
+                    <ArrowUpRight size={13} />
                   </div>
-                </div>
-                <div className="qi-lab-foot">
-                  <span>{lab.meta}</span>
-                  <ArrowUpRight size={13} />
-                </div>
-              </Link>
+                </Link>
+              </GlassTiltCard>
             );
           })}
         </div>
-      </section>
+      </motion.section>
 
       {/* ── Balanced 4×2 Structured Curriculum (ZERO Orphan Slot!) ─────────── */}
       <section aria-label="Structured learning path">

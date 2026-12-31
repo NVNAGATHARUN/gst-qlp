@@ -1,0 +1,733 @@
+/* ==========================================================================
+   Q-Immerse Aurora Glass UI — Dual-Theme Design System (Light × Dark)
+   Apple × Stripe × Brilliant.org Light Mode  |  Liquid Obsidian Dark Mode
+   Appended after qimmerse-studio-ui.css so both themes feel intentional,
+   translucent, animated, and native-grade on BOTH Desktop and Mobile.
+   ========================================================================== */
+
+@keyframes qiAuroraDrift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(3%, -2%, 0) scale(1.06); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes qiSoftFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+/* ── Global Ambient Aurora Backdrop ──────────────────────────────────────── */
+.qi-aurora-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.qi-aurora-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(88px);
+  will-change: transform;
+  animation: qiAuroraDrift 18s ease-in-out infinite;
+}
+.qi-aurora-orb.is-a {
+  width: 520px;
+  height: 520px;
+  top: -160px;
+  right: -120px;
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.22), transparent 70%);
+}
+.qi-aurora-orb.is-b {
+  width: 480px;
+  height: 480px;
+  bottom: -140px;
+  left: 16%;
+  animation-delay: -6s;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.16), transparent 70%);
+}
+.qi-aurora-orb.is-c {
+  width: 360px;
+  height: 360px;
+  top: 40%;
+  left: -100px;
+  animation-delay: -11s;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.14), transparent 70%);
+}
+html.dark .qi-aurora-orb.is-a { background: radial-gradient(circle, rgba(34, 211, 238, 0.13), transparent 70%); }
+html.dark .qi-aurora-orb.is-b { background: radial-gradient(circle, rgba(99, 102, 241, 0.14), transparent 70%); }
+html.dark .qi-aurora-orb.is-c { background: radial-gradient(circle, rgba(16, 185, 129, 0.08), transparent 70%); }
+
+.ql-main-shell,
+.ql-main {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── 3D Tilt + Cursor Spotlight Card ─────────────────────────────────────── */
+.qi-tilt-card {
+  position: relative;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, border-color 0.24s ease;
+  will-change: transform;
+}
+.qi-tilt-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(34, 211, 238, 0.15),
+    transparent 65%
+  );
+}
+.qi-tilt-card:hover::after {
+  opacity: 1;
+}
+
+/* ── Theme Switcher Pill ─────────────────────────────────────────────────── */
+.qi-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+.qi-theme-toggle:hover {
+  transform: translateY(-1px);
+  border-color: rgba(34, 211, 238, 0.5);
+}
+
+/* ── Native-Grade Mobile Bottom Navigation Bar ───────────────────────────── */
+.qi-mobile-nav {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .qi-mobile-nav {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 60;
+    height: 62px;
+    padding: 6px;
+    border-radius: 20px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.22);
+    background: rgba(9, 13, 22, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  html.light .qi-mobile-nav {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    box-shadow: 0 14px 38px rgba(15, 23, 42, 0.14);
+  }
+  .qi-mnav-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border-radius: 14px;
+    font-size: 10px;
+    font-weight: 600;
+    text-decoration: none;
+    color: #94a3b8;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  html.light .qi-mnav-item {
+    color: #64748b;
+  }
+  .qi-mnav-item.is-active {
+    color: #22d3ee;
+    background: rgba(34, 211, 238, 0.12);
+  }
+  html.light .qi-mnav-item.is-active {
+    color: #0284c7;
+    background: rgba(2, 132, 199, 0.1);
+  }
+  .qi-mnav-badge {
+    position: absolute;
+    top: 4px;
+    right: 12px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 99px;
+    font-family: var(--qi-mono);
+    font-size: 9px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    background: #f59e0b;
+    color: #0f172a;
+  }
+  .ql-aria-launcher {
+    bottom: 82px !important;
+    right: 14px !important;
+  }
+  .ql-main {
+    padding: 18px 14px 106px !important;
+  }
+  .ql-footer {
+    padding-bottom: 92px !important;
+  }
+  .qi-hero-card {
+    min-height: 0 !important;
+    border-radius: 22px !important;
+  }
+  .qi-hero-content {
+    padding: 24px 20px !important;
+  }
+  .qi-hero-content h1 {
+    font-size: 30px !important;
+  }
+  .qi-labs-grid,
+  .qi-modules-grid,
+  .qi-kpi-strip,
+  .qi-fc-telemetry {
+    grid-template-columns: 1fr !important;
+  }
+  .qi-fc-rating-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* ==========================================================================
+   APPLE × STRIPE LIGHT MODE (html.light) — Bright, Crisp, Glassmorphic
+   ========================================================================== */
+html.light,
+:root.light {
+  --qi-bg: #f4f7fb;
+  --qi-bg-elev: #eef2f8;
+  --qi-surface: rgba(255, 255, 255, 0.82);
+  --qi-surface-hover: rgba(255, 255, 255, 0.96);
+  --qi-surface-raised: #ffffff;
+  --qi-line: rgba(15, 23, 42, 0.085);
+  --qi-line-strong: rgba(15, 23, 42, 0.16);
+  --qi-line-accent: rgba(2, 132, 199, 0.34);
+  --qi-ink: #0f172a;
+  --qi-ink-2: #334155;
+  --qi-muted: #64748b;
+  --qi-cyan: #0284c7;
+  --qi-blue: #2563eb;
+  --qi-emerald: #059669;
+  --qi-amber: #d97706;
+  --qi-rose: #e11d48;
+  --qi-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --qi-shadow: 0 12px 32px rgba(15, 23, 42, 0.07);
+  --qi-shadow-hover: 0 20px 48px rgba(15, 23, 42, 0.12);
+
+  /* Sync legacy --ql-* tokens so ALL pages (Learn, Labs, Progress, Studio) gleam in Light Mode */
+  --ql-bg: #f4f7fb;
+  --ql-panel: #ffffff;
+  --ql-soft: #eef2f8;
+  --ql-ink: #0f172a;
+  --ql-muted: #64748b;
+  --ql-line: rgba(15, 23, 42, 0.09);
+  --ql-accent: #0284c7;
+  --ql-accent-soft: rgba(2, 132, 199, 0.08);
+  --color-background: #f4f7fb;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f8fafc;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #64748b;
+  --color-border: rgba(15, 23, 42, 0.09);
+  --color-brand-border: rgba(15, 23, 42, 0.09);
+}
+
+html.light body,
+html.light .ql-app {
+  background: var(--qi-bg) !important;
+  color: var(--qi-ink) !important;
+}
+
+/* Light Frosted Sidebar */
+html.light .ql-sidebar {
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(24px) saturate(160%) !important;
+  border-right: 1px solid rgba(15, 23, 42, 0.08) !important;
+  color: #334155 !important;
+}
+html.light .ql-brand {
+  color: #0f172a !important;
+}
+html.light .ql-brand-mark {
+  background: linear-gradient(145deg, #e0f2fe, #eef2ff) !important;
+  border-color: rgba(2, 132, 199, 0.28) !important;
+  color: #0284c7 !important;
+}
+html.light .ql-brand-light {
+  color: #0284c7 !important;
+}
+html.light .ql-nav-link {
+  color: #475569 !important;
+}
+html.light .ql-nav-link:hover {
+  background: rgba(15, 23, 42, 0.045) !important;
+  color: #0f172a !important;
+}
+html.light .ql-nav-link.is-active {
+  background: rgba(2, 132, 199, 0.09) !important;
+  border-color: rgba(2, 132, 199, 0.22) !important;
+  color: #0369a1 !important;
+}
+html.light .ql-nav-link.is-active svg {
+  color: #0284c7 !important;
+}
+html.light .ql-nav-link.is-active::before {
+  background: #0284c7 !important;
+}
+html.light .ql-nav-tag {
+  background: rgba(15, 23, 42, 0.05) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+  color: #334155 !important;
+}
+html.light .ql-nav-tag.is-due {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(217, 119, 6, 0.35) !important;
+  color: #92400e !important;
+}
+html.light .ql-sidebar-bottom {
+  border-top-color: rgba(15, 23, 42, 0.08) !important;
+}
+html.light .ql-account strong { color: #0f172a !important; }
+html.light .ql-account small { color: #64748b !important; }
+html.light .ql-avatar {
+  background: #e0f2fe !important;
+  border-color: rgba(2, 132, 199, 0.28) !important;
+  color: #0369a1 !important;
+}
+
+/* Light Frosted Sticky Topbar */
+html.light .ql-topbar {
+  background: rgba(244, 247, 251, 0.88) !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
+}
+html.light .ql-breadcrumb { color: #64748b !important; }
+html.light .ql-breadcrumb strong { color: #0f172a !important; }
+html.light .ql-search-trigger {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #475569 !important;
+}
+html.light .ql-search-trigger kbd {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+html.light .qi-topbar-chip {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #1e293b !important;
+}
+html.light .qi-topbar-chip.is-due {
+  background: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  color: #92400e !important;
+}
+html.light .qi-theme-toggle {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+html.light .ql-mentor-trigger {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+html.light .ql-mentor-trigger svg { color: #e0f2fe !important; }
+html.light .ql-mentor-trigger:hover { background: #0369a1 !important; }
+html.light .ql-footer {
+  border-top-color: rgba(15, 23, 42, 0.08) !important;
+  color: #64748b !important;
+}
+
+/* Light Floating Aria Pill */
+html.light .ql-aria-launcher {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(2, 132, 199, 0.34) !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14) !important;
+}
+html.light .ql-aria-launcher-label { color: #0f172a !important; }
+html.light .ql-aria-launcher-sparkle {
+  background: #e0f2fe !important;
+  color: #0284c7 !important;
+}
+
+/* Light Glass Cards, Hero, KPIs & Labs */
+html.light .qi-panel,
+html.light .qi-kpi-card,
+html.light .qi-lab-tile,
+html.light .qi-mod-card,
+html.light .qi-exp-card,
+html.light .qi-stat-card,
+html.light .qi-fc-decks,
+html.light .qi-quiz-box,
+html.light .qi-match-wrap,
+html.light .qi-browse-row,
+html.light .qi-browse-bar,
+html.light .qi-fc-empty,
+html.light .qi-inline-deck-bar {
+  background: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(15, 23, 42, 0.085) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 10px 30px rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+}
+html.light .qi-lab-tile:hover,
+html.light .qi-exp-card:hover,
+html.light .qi-kpi-card:hover,
+html.light .qi-mod-card:hover {
+  border-color: rgba(2, 132, 199, 0.36) !important;
+  box-shadow: 0 20px 44px rgba(2, 132, 199, 0.12), 0 8px 20px rgba(15, 23, 42, 0.06) !important;
+}
+html.light .qi-hero-card {
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+html.light .qi-page-head h1,
+html.light .qi-section-head h2,
+html.light .qi-panel-head h2,
+html.light .qi-lab-tile h3,
+html.light .qi-exp-body h3,
+html.light .qi-mod-title,
+html.light .qi-stat-val,
+html.light .qi-kpi-card strong,
+html.light .qi-browse-copy h4,
+html.light .qi-quiz-prompt h3,
+html.light .qi-fc-empty h3 {
+  color: #0f172a !important;
+}
+html.light .qi-btn-primary {
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 10px 26px rgba(2, 132, 199, 0.28) !important;
+}
+html.light .qi-btn-secondary {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+html.light .qi-lab-glyph,
+html.light .qi-kpi-icon {
+  background: #e0f2fe !important;
+  border-color: rgba(2, 132, 199, 0.22) !important;
+  color: #0284c7 !important;
+}
+html.light .qi-lab-foot,
+html.light .qi-mod-foot,
+html.light .qi-exp-footer {
+  border-top-color: rgba(15, 23, 42, 0.08) !important;
+}
+html.light .qi-mod-link { color: #334155 !important; }
+html.light .qi-mod-deck-btn {
+  background: #e0f2fe !important;
+  border-color: rgba(2, 132, 199, 0.25) !important;
+  color: #0369a1 !important;
+}
+html.light .qi-mod-visual {
+  background: radial-gradient(ellipse at 70% 20%, rgba(2, 132, 199, 0.11), rgba(241, 245, 249, 0.96)) !important;
+  border-bottom-color: rgba(15, 23, 42, 0.07) !important;
+}
+html.light .qi-exp-banner {
+  background: radial-gradient(ellipse 65% 110% at 88% 50%, rgba(2, 132, 199, 0.12), transparent 72%), linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%) !important;
+  border-bottom-color: rgba(15, 23, 42, 0.07) !important;
+}
+html.light .qi-exp-concepts span {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+  color: #334155 !important;
+}
+html.light .qi-exp-badge {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+html.light .qi-filter-pill {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #475569 !important;
+}
+html.light .qi-filter-pill.is-active {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+html.light .qi-qubit-equation {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+/* Light 3D Flip Flashcards */
+html.light .qi-fc-face {
+  background: radial-gradient(ellipse 90% 60% at 50% 0%, rgba(2, 132, 199, 0.08), transparent 65%), #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 20px 46px rgba(15, 23, 42, 0.1) !important;
+}
+html.light .qi-fc-back {
+  background: radial-gradient(ellipse 90% 60% at 50% 0%, rgba(16, 185, 129, 0.09), transparent 65%), #f8fffb !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+html.light .qi-fc-question,
+html.light .qi-fc-answer {
+  color: #0f172a !important;
+}
+html.light .qi-fc-math {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+html.light .qi-fc-why {
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+}
+html.light .qi-fc-why strong { color: #047857 !important; }
+html.light .qi-fc-hint {
+  background: #fef3c7 !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+html.light .qi-fc-inline-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #1e293b !important;
+}
+html.light .qi-fc-face-bottom {
+  border-top-color: rgba(15, 23, 42, 0.08) !important;
+}
+html.light .qi-fc-rate {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+html.light .qi-fc-rate.is-again strong { color: #e11d48 !important; }
+html.light .qi-fc-rate.is-hard strong { color: #d97706 !important; }
+html.light .qi-fc-rate.is-good strong { color: #0284c7 !important; }
+html.light .qi-fc-rate.is-easy strong { color: #059669 !important; }
+html.light .qi-fc-modes {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+html.light .qi-mode-tab { color: #475569 !important; }
+html.light .qi-mode-tab.is-active {
+  background: #0f172a !important;
+  color: #ffffff !important;
+}
+html.light .qi-deck-item { color: #334155 !important; }
+html.light .qi-deck-item:hover { background: rgba(15, 23, 42, 0.04) !important; color: #0f172a !important; }
+html.light .qi-deck-item.is-active {
+  background: rgba(2, 132, 199, 0.1) !important;
+  border-color: rgba(2, 132, 199, 0.3) !important;
+  color: #0369a1 !important;
+}
+html.light .qi-drawer-panel {
+  background: #ffffff !important;
+  border-left-color: rgba(15, 23, 42, 0.1) !important;
+}
+html.light .qi-drawer-header h2,
+html.light .qi-modal-head h2 { color: #0f172a !important; }
+html.light .qi-modal {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+html.light .qi-field input,
+html.light .qi-field textarea,
+html.light .qi-browse-bar input {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+html.light .qi-quiz-opt,
+html.light .qi-match-tile {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+/* Harmonize legacy pages (Learn, Progress, About, Explore, Labs) in Light Mode */
+html.light .ql-path-intro,
+html.light .ql-module,
+html.light .ql-panel,
+html.light .ql-path-tip,
+html.light .ql-choice-card,
+html.light .ql-feature-banner,
+html.light .ql-library-intro,
+html.light .ql-hardware-banner,
+html.light .ql-progress-welcome,
+html.light .ql-stat-card {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+  color: #0f172a !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05) !important;
+}
+html.light .ql-module h2,
+html.light .ql-page-heading h1,
+html.light .ql-path-intro h2,
+html.light .ql-lesson-row strong,
+html.light .ql-choice-card h2,
+html.light .ql-library-intro h2 {
+  color: #0f172a !important;
+}
+html.light .ql-module-lessons,
+html.light .ql-lesson-row {
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+html.light .ql-lesson-row:hover {
+  background: #f1f5f9 !important;
+}
+html.light .ql-tabs button {
+  color: #475569 !important;
+}
+html.light .ql-tabs button.active {
+  background: #0f172a !important;
+  color: #ffffff !important;
+}
+html.light .ql-inline-search {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+/* Harmonize Dark-mode Tailwind utility classes on inner routes in Light Mode */
+html.light .text-white {
+  color: inherit;
+}
+html.light .qi-hero-card .text-white,
+html.light .qi-hero-content h1,
+html.light .qi-hero-desc,
+html.light .qi-hero-stat strong,
+html.light .qi-btn-primary,
+html.light .ql-mentor-trigger,
+html.light .qi-filter-pill.is-active,
+html.light .qi-mode-tab.is-active {
+  color: #f8fafc !important;
+}
+html.light .qi-page .bg-\[\#0d121d\],
+html.light .qi-page .bg-\[\#0c111d\],
+html.light .qi-page .bg-\[\#0b101b\] {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #0f172a !important;
+}
+html.light .qi-page .text-slate-300,
+html.light .qi-page .text-slate-200 {
+  color: #334155 !important;
+}
+html.light .qi-page .text-slate-400 {
+  color: #64748b !important;
+}
+html.light .qi-page .text-cyan-300,
+html.light .qi-page .text-cyan-400 {
+  color: #0284c7 !important;
+}
+html.light .qi-page .text-emerald-300 {
+  color: #059669 !important;
+}
+html.light .qi-page .text-amber-300,
+html.light .qi-page .text-amber-200 {
+  color: #b45309 !important;
+}
+html.light .qi-hero-card .text-cyan-400,
+html.light .qi-hero-card .qi-kicker {
+  color: #22d3ee !important;
+}
+html.light .qi-hero-card .qi-hero-content h1 span {
+  color: #22d3ee !important;
+}
+html.light .qi-hero-card .qi-hero-desc {
+  color: #e2e8f0 !important;
+}
+
+/* ── Audit Fixes: Frosted Topbar, Mobile Aria FAB, Telugu Font & Tilt ────── */
+.qi-telugu {
+  font-family: "Noto Sans Telugu", "Inter", system-ui, sans-serif;
+  line-height: 1.65;
+}
+.ql-topbar {
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+}
+html.dark .ql-topbar {
+  background: rgba(7, 10, 18, 0.90) !important;
+}
+html.light .ql-topbar {
+  background: rgba(255, 255, 255, 0.92) !important;
+}
+.qi-tilt-card > a.qi-lab-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+.qi-lab-foot {
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .ql-aria-launcher {
+    bottom: 84px !important;
+    right: 14px !important;
+    width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    border-radius: 999px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .ql-aria-launcher .ql-aria-launcher-sparkle {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 28px !important;
+    height: 28px !important;
+    margin: 0 !important;
+  }
+  .ql-aria-launcher .ql-aria-launcher-label,
+  .ql-aria-launcher .ql-aria-launcher-tag {
+    display: none !important;
+  }
+  .qi-page kbd,
+  .qi-fc-shortcut {
+    display: none !important;
+  }
+  .qi-fc-modes {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .qi-fc-modes .qi-mode-tab {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qi-aurora-orb,
+  .qi-tilt-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}

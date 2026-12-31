@@ -29,7 +29,7 @@ const PRESETS: PresetCircuit[] = [
     qubits: 3,
     cxCount: 2,
     depth: 3,
-    ideal: { '000': 0.5, '111': 0.5, '001': 0, '010': 0, '100': 0, '110': 0 },
+    ideal: { '000': 0.5, '001': 0, '010': 0, '011': 0, '100': 0, '101': 0, '110': 0, '111': 0.5 },
     qasm: `OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[3] q;\nbit[3] c;\nh q[0];\ncx q[0], q[1];\ncx q[1], q[2];\nc = measure q;`,
     qiskit: `from qiskit import QuantumCircuit\nfrom qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2\n\nqc = QuantumCircuit(3)\nqc.h(0)\nqc.cx(0, 1)\nqc.cx(1, 2)\nqc.measure_all()\n\nservice = QiskitRuntimeService(channel="ibm_quantum", token="YOUR_OPEN_PLAN_TOKEN")\nbackend = service.least_busy(operational=True, simulator=False)\njob = SamplerV2(mode=backend).run([qc], shots=1024)\nprint(job.result()[0].data.meas.get_counts())`,
   },
@@ -81,7 +81,7 @@ export default function QpuRunner() {
   const preset = PRESETS.find((p) => p.id === presetId) ?? PRESETS[0];
 
   const comparison = useMemo(() => {
-    const keys = Object.keys(preset.ideal);
+    const keys = Object.keys(preset.ideal).sort();
     const totalDepol = Math.min(0.45, preset.cxCount * cxErr * 2.2 + preset.qubits * readoutErr * 1.1);
     const uniform = 1 / keys.length;
     const noisy: Record<string, number> = {};
@@ -132,11 +132,16 @@ export default function QpuRunner() {
         </button>
       </header>
 
-      <div className="qi-inline-deck-bar" style={{ borderColor: 'rgba(245,158,11,0.32)', background: 'rgba(245,158,11,0.07)' }}>
-        <span className="flex items-center gap-2 text-amber-200 text-xs">
-          <ShieldAlert size={15} />
-          <strong>Privacy & Honesty:</strong> Your IBM Quantum token stays strictly in browser <code>sessionStorage</code> — never uploaded to our servers. Browser CORS blocks direct IBM cloud calls, so this workbench runs exact Ideal vs. Noisy simulation live and exports a one-click Qiskit Runtime script for real hardware submission.
-        </span>
+      <div
+        className="flex items-start gap-3 rounded-2xl border px-4 py-3 text-xs leading-relaxed"
+        style={{ borderColor: 'rgba(245,158,11,0.34)', background: 'rgba(245,158,11,0.08)' }}
+      >
+        <ShieldAlert size={16} className="text-amber-400 shrink-0 mt-0.5" />
+        <p className="text-amber-200 m-0">
+          <strong>Privacy &amp; Honesty:</strong> Your IBM Quantum token stays strictly in browser{' '}
+          <code className="px-1.5 py-0.5 rounded bg-amber-500/15 font-mono text-[11px]">sessionStorage</code>{' '}
+          — never uploaded to our servers. Browser CORS blocks direct IBM cloud calls, so this workbench runs exact Ideal vs. Noisy simulation live and exports a one-click Qiskit Runtime script for real hardware submission.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -159,7 +164,7 @@ export default function QpuRunner() {
                 >
                   <strong className="block">{p.name}</strong>
                   <span className="font-mono text-[10px] text-slate-400">
-                    {p.qubits} qubits · {p.cxCount} CX · depth {p.depth}
+                    {p.qubits} {p.qubits === 1 ? 'qubit' : 'qubits'} · {p.cxCount} CX · depth {p.depth}
                   </span>
                 </button>
               ))}
@@ -232,14 +237,26 @@ export default function QpuRunner() {
             <div className="qi-stat-card">
               <span className="qi-stat-top">Transpiled 2Q Cost</span>
               <div className="qi-stat-val text-amber-300">{preset.cxCount} CX</div>
-              <span className="qi-stat-sub">Depth {preset.depth} · {preset.qubits} qubits</span>
+              <span className="qi-stat-sub">Depth {preset.depth} · {preset.qubits} {preset.qubits === 1 ? 'qubit' : 'qubits'}</span>
             </div>
           </div>
 
           <div className="qi-panel">
-            <h2 className="text-base font-bold text-white m-0">
-              Ideal Statevector vs. Hardware-Aware Noise Model
-            </h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-base font-bold text-white m-0">
+                Ideal Statevector vs. Hardware-Aware Noise Model
+              </h2>
+              <div className="flex items-center gap-3 text-[11px] font-mono text-slate-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400" />
+                  Ideal
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" />
+                  Noisy
+                </span>
+              </div>
+            </div>
             <div className="space-y-3">
               {comparison.keys.map((k) => {
                 const idealPct = preset.ideal[k] * 100;

@@ -17,8 +17,10 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   Search,
   Sparkles,
+  Sun,
   Trophy,
   X,
 } from "lucide-react";
@@ -26,6 +28,7 @@ import CommandPalette from "./CommandPalette";
 import { useAuth } from "../providers/AuthProvider";
 import { useRole } from "../providers/RoleProvider";
 import { useFlashcards } from "../providers/FlashcardProvider";
+import { useTheme } from "../providers/ThemeProvider";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 
 const NAV_GROUPS: {
@@ -83,6 +86,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, openAuthModal, logout } = useAuth();
   const { isInstructor } = useRole();
   const { dueCount, openQuickDrawer } = useFlashcards();
+  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const menuRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -141,6 +145,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="ql-app">
+      <div className="qi-aurora-bg" aria-hidden="true">
+        <span className="qi-aurora-orb is-a" />
+        <span className="qi-aurora-orb is-b" />
+        <span className="qi-aurora-orb is-c" />
+      </div>
       <a className="ql-skip" href="#main-content">
         Skip to content
       </a>
@@ -270,6 +279,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
+              className="qi-theme-toggle"
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              onClick={toggleTheme}
+              title={`Switch to ${theme === "dark" ? "Light" : "Dark"} theme`}
+            >
+              {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
+              <span className="hidden sm:inline">
+                {theme === "dark" ? "Light" : "Dark"}
+              </span>
+            </button>
+
+            <button
+              type="button"
               className={`qi-topbar-chip ${dueCount > 0 ? "is-due" : ""}`}
               aria-label="Open quick flashcard review drawer"
               onClick={() => openQuickDrawer({ deckId: dueCount > 0 ? "due" : "all" })}
@@ -332,6 +354,51 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </footer>
         )}
       </div>
+      {!isImmersive && (
+        <nav className="qi-mobile-nav" aria-label="Mobile navigation">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) => `qi-mnav-item ${isActive ? "is-active" : ""}`}
+          >
+            <LayoutDashboard size={18} />
+            <span>Home</span>
+          </NavLink>
+          <NavLink
+            to="/experiments"
+            className={({ isActive }) => `qi-mnav-item ${isActive ? "is-active" : ""}`}
+          >
+            <FlaskConical size={18} />
+            <span>Labs</span>
+          </NavLink>
+          <NavLink
+            to="/flashcards"
+            className={({ isActive }) => `qi-mnav-item ${isActive ? "is-active" : ""}`}
+          >
+            <Layers size={18} />
+            <span>Cards</span>
+            {dueCount > 0 && (
+              <span className="qi-mnav-badge">{dueCount > 99 ? "99+" : dueCount}</span>
+            )}
+          </NavLink>
+          <NavLink
+            to="/learn"
+            className={({ isActive }) => `qi-mnav-item ${isActive ? "is-active" : ""}`}
+          >
+            <BookOpen size={18} />
+            <span>Learn</span>
+          </NavLink>
+          <button
+            type="button"
+            className={`qi-mnav-item ${mobileOpen ? "is-active" : ""}`}
+            aria-label="Open full menu"
+            onClick={() => setMobileOpen(true)}
+          >
+            <Menu size={18} />
+            <span>Menu</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

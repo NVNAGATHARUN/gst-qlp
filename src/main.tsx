@@ -7,6 +7,7 @@ import './index.css'
 import './workspace.css'
 import './algorithm-labs.css'
 import './qimmerse-studio-ui.css'
+import './qimmerse-aurora-glass.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
