@@ -266,7 +266,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 {user?.full_name?.charAt(0).toUpperCase() || "Q"}
               </span>
               <span className="qs-user-label">
-                {user ? user.full_name.split(" ")[0] : "Curious explorer"}
+                {user ? user.full_name : "Curious explorer"}
               </span>
             </button>
           </div>
