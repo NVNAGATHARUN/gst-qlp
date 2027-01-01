@@ -258,3 +258,56 @@ html.dark .qs-main .qi-page .bg-white\/\[0\.04\] {
   outline: 2px solid var(--qs-accent);
   outline-offset: 2px;
 }
+
+/* Fix /learn Module 01 inline flashcard summary bar contrast in Light Mode */
+html.light .qi-inline-deck-bar {
+  background: rgba(2, 132, 199, 0.06) !important;
+  border-color: rgba(2, 132, 199, 0.22) !important;
+}
+html.light .qi-inline-deck-bar span {
+  color: #334155 !important;
+}
+html.light .qi-inline-deck-bar strong {
+  color: #0f172a !important;
+}
+
+/* Keep ALL 12 3D WebGL labs ([data-lab-root="true"], including QFT & QAOA) cinematically dark even in Light Mode */
+html.light [data-lab-root="true"] {
+  background: #060912 !important;
+  color: #e2e8f0 !important;
+  border-radius: 22px;
+  padding: 16px;
+}
+html.light [data-lab-root="true"] .text-white {
+  color: #f8fafc !important;
+}
+html.light [data-lab-root="true"] .text-slate-200 {
+  color: #e2e8f0 !important;
+}
+html.light [data-lab-root="true"] .text-slate-300 {
+  color: #cbd5e1 !important;
+}
+html.light [data-lab-root="true"] .text-slate-400 {
+  color: #94a3b8 !important;
+}
+html.light [data-lab-root="true"] .text-cyan-200 {
+  color: #a5f3fc !important;
+}
+html.light [data-lab-root="true"] .text-cyan-300 {
+  color: #67e8f9 !important;
+}
+html.light [data-lab-root="true"] .text-cyan-400 {
+  color: #22d3ee !important;
+}
+html.light [data-lab-root="true"] .text-emerald-300 {
+  color: #6ee7b7 !important;
+}
+html.light [data-lab-root="true"] .text-amber-300 {
+  color: #fcd34d !important;
+}
+html.light [data-lab-root="true"] .border-white\/10 {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+html.light [data-lab-root="true"] .bg-white\/5 {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
