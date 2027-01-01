@@ -217,20 +217,95 @@ export default function QFTLab() {
               </div>
             </div>
           </div>
-          <p className="text-xs text-slate-300 leading-relaxed m-0">
-            Notice that after a forward QFT, every output bin has the exact same height <strong className="text-white">P(k) = 1/{qft.N}</strong>. All information about <strong>|x⟩</strong> is hidden inside the <strong>relative phases</strong> — the winding speed of the clock arrows.
-          </p>
-          <div className="space-y-1 max-h-56 overflow-y-auto pr-1">
-            {qft.bins.slice(0, 8).map((b) => (
-              <div key={b.k} className="flex justify-between text-[11px] font-mono py-1 border-b border-white/5">
-                <span className="text-slate-300">|{b.bits}⟩</span>
-                <span className="text-cyan-300">{b.phaseDeg.toFixed(0)}°</span>
-                <span className="text-slate-400">{(b.prob * 100).toFixed(1)}%</span>
-              </div>
-            ))}
+          <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/10 font-mono text-[10.5px] text-slate-300 space-y-1">
+            <div className="text-[9.5px] uppercase tracking-widest text-cyan-400">
+              {inverseApplied ? 'Recovered State Vector' : 'Uniform Amplitude Magnitude'}
+            </div>
+            <div>
+              {inverseApplied
+                ? `|α(${qft.inputBits})| = 1.000 · P(${qft.inputBits}) = 100.0%`
+                : `|α_k| = 1/√${qft.N} = ${(1 / Math.sqrt(qft.N)).toFixed(3)} · P(k) = ${(100 / qft.N).toFixed(2)}%`}
+            </div>
           </div>
+
+          <p className="text-xs text-slate-300 leading-relaxed m-0">
+            After forward QFT, every basis state has the exact same amplitude magnitude <strong className="text-white">|α_k| = {(1 / Math.sqrt(qft.N)).toFixed(3)}</strong>. All information about <strong>|x⟩</strong> lives inside the <strong>complex phase φ_k</strong>.
+          </p>
         </aside>
       </div>
+
+      {/* Full Complex Amplitude Table for ALL N = 2ⁿ Basis States */}
+      <section className="p-4 rounded-2xl border border-white/10 bg-[#0d121d] space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-400 m-0">
+              EXACT STATEVECTOR AMPLITUDES · ALL {qft.N} STATES
+            </p>
+            <h2 className="text-sm sm:text-base font-bold text-white m-0 mt-0.5">
+              Complex Amplitude α<sub>k</sub> = Re + i·Im, Magnitude |α<sub>k</sub>|, Phase φ<sub>k</sub> &amp; Probability P(k)
+            </h2>
+          </div>
+          <span className="font-mono text-[10.5px] text-slate-400">
+            Σ |α<sub>k</sub>|² = {qft.bins.reduce((s, b) => s + b.prob, 0).toFixed(4)}
+          </span>
+        </div>
+
+        <div className="w-full overflow-x-auto">
+          <table className="w-full min-w-[540px] text-left border-collapse font-mono text-[11px]">
+            <thead>
+              <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400">
+                <th className="py-2 pr-3">State |k⟩</th>
+                <th className="py-2 pr-3">Complex Amplitude α<sub>k</sub></th>
+                <th className="py-2 pr-3">Magnitude |α<sub>k</sub>|</th>
+                <th className="py-2 pr-3">Phase φ<sub>k</sub></th>
+                <th className="py-2">Prob |α<sub>k</sub>|²</th>
+              </tr>
+            </thead>
+            <tbody>
+              {qft.bins.map((b) => {
+                const reStr = (Math.abs(b.re) < 0.0005 ? 0 : b.re).toFixed(3);
+                const imVal = Math.abs(b.im) < 0.0005 ? 0 : b.im;
+                const imSign = imVal >= 0 ? '+' : '−';
+                const imStr = Math.abs(imVal).toFixed(3);
+                const isPeak = inverseApplied && b.prob > 0.5;
+                return (
+                  <tr
+                    key={b.k}
+                    className={`border-b border-white/[0.06] ${isPeak ? 'bg-emerald-500/10' : 'hover:bg-white/[0.02]'}`}
+                  >
+                    <td className="py-2 pr-3 font-semibold text-white whitespace-nowrap">
+                      |{b.bits}⟩ <span className="text-slate-500">({b.k})</span>
+                    </td>
+                    <td className="py-2 pr-3 text-cyan-200 whitespace-nowrap">
+                      {b.re >= -0.0005 ? '+' : ''}{reStr} {imSign} {imStr}i
+                    </td>
+                    <td className="py-2 pr-3">
+                      <div className="flex items-center gap-2">
+                        <span className="w-11 text-slate-200">{b.magnitude.toFixed(3)}</span>
+                        <div className="w-20 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.min(100, b.magnitude * 100)}%`,
+                              background: isPeak ? '#34d399' : '#22d3ee',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-2 pr-3 text-amber-300 whitespace-nowrap">
+                      {b.phaseDeg.toFixed(1)}°
+                    </td>
+                    <td className="py-2 font-semibold whitespace-nowrap" style={{ color: isPeak ? '#34d399' : '#cbd5e1' }}>
+                      {(b.prob * 100).toFixed(2)}%
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

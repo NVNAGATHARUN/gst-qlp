@@ -654,6 +654,50 @@ export default function BB84() {
                 );
               })()}
 
+              {/* Exact Quantum State Amplitude & Born-Rule Overlap (C-DAC Scientist Feedback) */}
+              {(() => {
+                const isX = lastRound?.aliceBasis === '×';
+                const bit = lastRound?.aliceBit ?? 0;
+                const alpha = isX ? 1 / Math.SQRT2 : bit === 0 ? 1 : 0;
+                const beta = isX ? (bit === 0 ? 1 / Math.SQRT2 : -1 / Math.SQRT2) : bit === 0 ? 0 : 1;
+                const p0 = alpha * alpha;
+                const p1 = beta * beta;
+                const matched = lastRound ? lastRound.basisMatched : true;
+                const overlap = matched ? 1 : 1 / Math.SQRT2;
+                return (
+                  <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400">
+                        State Amplitude |ψ⟩ = α|0⟩ + β|1⟩
+                      </span>
+                      <span className="font-mono text-[9.5px] text-slate-400">
+                        |α|²+|β|² = {(p0 + p1).toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="font-mono text-[11px] text-slate-100 bg-white/[0.04] border border-white/10 rounded-lg px-2.5 py-1.5">
+                      |ψ⟩ = <span className="text-cyan-300">{alpha >= 0 ? '+' : '−'}{Math.abs(alpha).toFixed(3)}</span>|0⟩{' '}
+                      <span className="text-amber-300">{beta >= 0 ? '+' : '−'} {Math.abs(beta).toFixed(3)}</span>|1⟩
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+                      <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2 py-1.5">
+                        <div className="text-slate-400">α · P(|0⟩)</div>
+                        <div className="text-cyan-300 font-bold">{alpha.toFixed(3)} · {(p0 * 100).toFixed(0)}%</div>
+                      </div>
+                      <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2 py-1.5">
+                        <div className="text-slate-400">β · P(|1⟩)</div>
+                        <div className="text-amber-300 font-bold">{beta.toFixed(3)} · {(p1 * 100).toFixed(0)}%</div>
+                      </div>
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-300 pt-1 border-t border-white/10 flex justify-between gap-2">
+                      <span>Bob overlap |⟨b|ψ⟩|</span>
+                      <span className={matched ? 'text-emerald-300 font-bold' : 'text-rose-300 font-bold'}>
+                        {overlap.toFixed(3)} → P = {(overlap * overlap * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* QBER Security Gauge */}
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between">
