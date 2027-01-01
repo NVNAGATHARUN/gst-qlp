@@ -2,7 +2,7 @@
  * content/types.ts — Canonical Type Definitions for Lesson Content System
  *
  * All lesson block types, completion requirements, and module/lesson
- * interfaces for the Quantum Lens AI curriculum framework.
+ * interfaces for the Q-Immerse curriculum framework.
  *
  * IMPORTANT DISTINCTION:
  *   - Lesson completion = participation record stored in DB (Phase 3)

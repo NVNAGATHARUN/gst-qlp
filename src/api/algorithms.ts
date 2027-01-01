@@ -1,5 +1,5 @@
 /**
- * Algorithm Labs API Client for Quantum Lens AI.
+ * Algorithm Labs API Client for Q-Immerse.
  *
  * Connects frontend labs to FastAPI backend endpoints:
  *   - /api/v1/algorithms/bell-state

@@ -1,5 +1,5 @@
 /**
- * Grounded Student & Instructor Progress API Client for Quantum Lens AI.
+ * Grounded Student & Instructor Progress API Client for Q-Immerse.
  *
  * Retrieves database-backed progress summaries and empirical records.
  * Zero synthetic student data.

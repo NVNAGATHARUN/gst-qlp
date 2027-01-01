@@ -1,5 +1,5 @@
 /**
- * LessonRunner.tsx — Full Interactive Lesson Runner for Quantum Lens AI.
+ * LessonRunner.tsx — Full Interactive Lesson Runner for Q-Immerse.
  *
  * Dedicated runner route at `/learn/:moduleId/:lessonId`.
  *

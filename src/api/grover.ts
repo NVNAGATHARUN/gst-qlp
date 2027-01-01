@@ -1,5 +1,5 @@
 /**
- * Grover's Algorithm API Client for Quantum Lens AI.
+ * Grover's Algorithm API Client for Q-Immerse.
  *
  * Calls the FastAPI /api/v1/algorithms/grover endpoint for verified Qiskit Aer
  * amplitude snapshots and measured shot counts.

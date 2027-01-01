@@ -1,5 +1,5 @@
 /**
- * Classroom Management & Telemetry API Client for Quantum Lens AI.
+ * Classroom Management & Telemetry API Client for Q-Immerse.
  * Strictly communicates with /api/v1/classrooms endpoints.
  */
 

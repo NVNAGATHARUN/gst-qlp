@@ -1,5 +1,5 @@
 /**
- * Quantum Simulation & Pedagogy API Client for Quantum Lens AI.
+ * Quantum Simulation & Pedagogy API Client for Q-Immerse.
  * 
  * Provides verified Qiskit Aer endpoints for circuit simulation, Kraus noise modeling,
  * cognitive conflict evaluation, and real session analytics.

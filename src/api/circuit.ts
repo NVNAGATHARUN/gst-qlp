@@ -1,5 +1,5 @@
 /**
- * Phase 4: Circuit IR API Client for Quantum Lens AI.
+ * Phase 4: Circuit IR API Client for Q-Immerse.
  *
  * Provides typed client functions for the bidirectional synchronization pipeline:
  *   Graphical Canvas ↔ OpenQASM 3 ↔ Python Qiskit / Cirq / PennyLane
@@ -111,7 +111,7 @@ export interface ParityResponse {
 // ─── API Functions ────────────────────────────────────────────────────────────
 
 /**
- * Validate a CircuitIR against the Quantum Lens semantic validator.
+ * Validate a CircuitIR against the Q-Immerse semantic validator.
  * Returns a full ValidationResult with structured Diagnostic objects.
  */
 export function validateCircuit(circuit: CircuitIR): Promise<ValidationResult> {

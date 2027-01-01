@@ -23,7 +23,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Quantum Lens Uncaught Error:', error, errorInfo);
+    console.error('Q-Immerse Uncaught Error:', error, errorInfo);
     this.setState({ error, errorInfo });
   }
 
