@@ -9,6 +9,7 @@ import './algorithm-labs.css'
 import './qimmerse-studio-ui.css'
 import './qimmerse-aurora-glass.css'
 import './qimmerse-spatial.css'
+import './qimmerse-consistency.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

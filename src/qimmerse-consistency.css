@@ -1,0 +1,260 @@
+/* ==========================================================================
+   Q-Immerse Platform-Wide Dual-Theme Consistency Layer (Light × Dark)
+   Guarantees cohesive Apple × Linear × Stripe visual polish across EVERY
+   page in BOTH Bright (Light) and Dark modes, while keeping cinematic
+   3D WebGL lab workbenches ([data-lab-root="true"]) intentionally dark.
+   ========================================================================== */
+
+/* ── Unified Display Typography & Page Framing ───────────────────────────── */
+.qs-main .qi-page-head h1,
+.qs-main .ql-page-heading h1,
+.qs-main > div > header h1,
+.qs-main .qi-page > header h1 {
+  font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.qs-main .qi-panel,
+.qs-main .qi-stat-card,
+.qs-main .qi-exp-card,
+.qs-main .qi-fc-card-face {
+  border-radius: 22px;
+}
+
+/* Smooth theme transition on key surfaces (never on WebGL canvas) */
+body,
+.qs-shell,
+.qs-nav,
+.qi-panel,
+.qi-stat-card,
+.qi-exp-card,
+.ql-module,
+.ql-card {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.18s ease;
+}
+
+/* ── Bright / Light Mode Global Harmonization (html.light) ───────────────── */
+/* Excludes intentional dark 3D WebGL workbenches and hero/media dark cards  */
+html.light .qs-main :is(
+  div, section, article, aside, header, main, form, table, tr, thead, tbody
+):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card):not(.qi-hero-card *):not(.qs-pillar-media):not(.qs-pillar-media *):not(.qi-code-box):not(.qi-code-box *):not(.ql-aria-panel):not(.ql-aria-panel *) {
+  --tw-border-opacity: 1;
+}
+
+/* Dark hardcoded card backgrounds -> Crisp frosted white cards in Light Mode */
+html.light .qs-main :is(
+  .bg-\[\#050811\],
+  .bg-\[\#060910\],
+  .bg-\[\#060a13\],
+  .bg-\[\#070b15\],
+  .bg-\[\#0b101b\],
+  .bg-\[\#0b1120\],
+  .bg-\[\#0c111d\],
+  .bg-\[\#0d121d\],
+  .bg-\[\#0f172a\],
+  .bg-slate-950,
+  .bg-slate-950\/90,
+  .bg-slate-950\/80,
+  .bg-slate-950\/70,
+  .bg-slate-950\/60,
+  .bg-slate-900,
+  .bg-slate-900\/90,
+  .bg-slate-900\/80,
+  .bg-slate-900\/75,
+  .bg-slate-900\/70,
+  .bg-slate-900\/60,
+  .bg-slate-900\/50,
+  .bg-slate-800\/80,
+  .bg-slate-800\/60,
+  .bg-slate-800\/50
+):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card):not(.qi-hero-card *):not(.qs-pillar-media):not(.qs-pillar-media *):not(.qi-code-box):not(.ql-aria-panel):not(.ql-aria-panel *) {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #0f172a !important;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05);
+}
+
+/* Subtle dark translucent tints -> Soft slate glass in Light Mode */
+html.light .qs-main :is(
+  .bg-white\/5,
+  .bg-white\/\[0\.02\],
+  .bg-white\/\[0\.03\],
+  .bg-white\/\[0\.04\],
+  .bg-white\/\[0\.05\],
+  .bg-white\/\[0\.06\],
+  .bg-white\/10
+):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card):not(.qi-hero-card *):not(.qs-pillar-media):not(.qs-pillar-media *):not(.ql-aria-panel):not(.ql-aria-panel *) {
+  background-color: rgba(15, 23, 42, 0.04) !important;
+}
+
+/* Hardcoded white/light text -> Crisp dark ink in Light Mode */
+html.light .qs-main :is(
+  .text-white,
+  .text-slate-100,
+  .text-slate-200
+):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card):not(.qi-hero-card *):not(.qs-pillar-media):not(.qs-pillar-media *):not(.qs-btn-primary):not(.qi-btn-primary):not(.ql-mentor-trigger):not(.qi-mode-tab.is-active):not(.qi-filter-pill.is-active):not(.qi-code-box):not(.qi-code-box *):not(.bg-cyan-600):not(.bg-emerald-600):not(.bg-indigo-600):not(.bg-purple-600):not(.bg-rose-600):not(.bg-amber-600):not(.bg-blue-600):not(.ql-aria-panel):not(.ql-aria-panel *) {
+  color: #0f172a !important;
+}
+
+html.light .qs-main .text-slate-300:not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card *):not(.qs-pillar-media *):not(.qi-code-box *):not(.ql-aria-panel *) {
+  color: #334155 !important;
+}
+
+html.light .qs-main :is(.text-slate-400, .text-slate-500):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card *):not(.qs-pillar-media *):not(.qi-code-box *):not(.ql-aria-panel *) {
+  color: #475569 !important;
+}
+
+/* High-contrast accent text in Light Mode (no washed-out neon pastels on white!) */
+html.light .qs-main :is(.text-cyan-200, .text-cyan-300, .text-cyan-400):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card *):not(.qs-pillar-media *):not(.qi-code-box *):not(.ql-aria-panel *) {
+  color: #0369a1 !important;
+}
+html.light .qs-main :is(.text-emerald-200, .text-emerald-300, .text-emerald-400):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card *):not(.qs-pillar-media *):not(.qi-code-box *):not(.ql-aria-panel *) {
+  color: #047857 !important;
+}
+html.light .qs-main :is(.text-amber-200, .text-amber-300, .text-amber-400):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card *):not(.qs-pillar-media *):not(.qi-code-box *):not(.ql-aria-panel *) {
+  color: #b45309 !important;
+}
+html.light .qs-main :is(.text-rose-200, .text-rose-300, .text-rose-400):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card *):not(.qs-pillar-media *):not(.qi-code-box *):not(.ql-aria-panel *) {
+  color: #be123c !important;
+}
+html.light .qs-main :is(.text-indigo-200, .text-indigo-300, .text-indigo-400, .text-violet-300, .text-purple-300):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card *):not(.qs-pillar-media *):not(.qi-code-box *):not(.ql-aria-panel *) {
+  color: #4338ca !important;
+}
+
+/* Hardcoded light-on-dark borders -> Clean hairline slate borders in Light Mode */
+html.light .qs-main :is(
+  .border-white\/5,
+  .border-white\/10,
+  .border-white\/15,
+  .border-white\/20,
+  .border-white\/\[0\.06\],
+  .border-white\/\[0\.07\],
+  .border-white\/\[0\.08\],
+  .border-slate-700,
+  .border-slate-800,
+  .border-slate-800\/90
+):not([data-lab-root="true"]):not([data-lab-root="true"] *):not(.qi-hero-card *):not(.qs-pillar-media *):not(.qi-code-box):not(.ql-aria-panel *) {
+  border-color: rgba(15, 23, 42, 0.11) !important;
+}
+
+/* Pre/Code blocks stay sleek dark IDE slabs in BOTH Light & Dark modes */
+html.light .qs-main pre:not([data-lab-root="true"] *),
+html.dark .qs-main pre:not([data-lab-root="true"] *) {
+  background-color: #0b1120 !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+}
+html.light .qs-main pre code,
+html.dark .qs-main pre code {
+  color: #e2e8f0 !important;
+}
+
+/* Form controls across ALL inner pages in Light Mode */
+html.light .qs-main :is(input, select, textarea):not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([data-lab-root="true"] *):not(.ql-aria-panel *) {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+/* Legacy .ql-* cards & studio surfaces in Light Mode */
+html.light .qs-main :is(
+  .ql-card,
+  .ql-panel,
+  .ql-studio-card,
+  .ql-challenge-card,
+  .ql-module,
+  .ql-choice-card,
+  .ql-progress-welcome,
+  .ql-stat-card,
+  .ql-metric-card,
+  .ql-diagnostic-card
+) {
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+  color: #0f172a !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* Ensure active pills/tabs in Light Mode keep legible white text on dark/accent pill */
+html.light .qs-main :is(.qi-mode-tab.is-active, .qi-filter-pill.is-active, .qi-btn-primary, .qs-btn-primary) {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #0f172a !important;
+}
+
+/* ── Dark Mode Global Harmonization (html.dark) ──────────────────────────── */
+html.dark .qs-main :is(.qi-panel, .qi-stat-card, .qi-exp-card, .ql-module, .ql-card, .ql-panel) {
+  background-color: rgba(12, 18, 32, 0.82);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #f8fafc;
+}
+html.dark .qs-main .qi-page-head h1,
+html.dark .qs-main .ql-page-heading h1 {
+  color: #f8fafc;
+}
+html.dark .qs-main .qi-lead {
+  color: #cbd5e1;
+}
+html.dark .qs-main :is(.qi-mode-tab.is-active, .qi-filter-pill.is-active, .qi-btn-primary) {
+  background-color: #f8fafc;
+  color: #060a14;
+  border-color: #f8fafc;
+}
+html.dark .qs-main :is(.qi-mode-tab.is-active *, .qi-filter-pill.is-active *, .qi-btn-primary *) {
+  color: #060a14;
+}
+html.dark .qs-main :is(input, select, textarea):not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([data-lab-root="true"] *):not(.ql-aria-panel *) {
+  background-color: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+html.dark .qs-main :is(.ql-inline-search, .qi-browse-bar) {
+  background-color: rgba(15, 23, 42, 0.78);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+
+/* ── Unified Table Polish (Both Modes) ───────────────────────────────────── */
+.qs-main table:not([data-lab-root="true"] *) {
+  border-collapse: collapse;
+}
+html.light .qs-main table:not([data-lab-root="true"] *) th {
+  color: #475569 !important;
+  border-bottom-color: rgba(15, 23, 42, 0.12) !important;
+}
+html.light .qs-main table:not([data-lab-root="true"] *) tr {
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+html.light .qs-main table:not([data-lab-root="true"] *) tr:hover {
+  background-color: rgba(2, 132, 199, 0.04) !important;
+}
+
+/* Keep primary buttons always high-contrast in Light Mode */
+html.light .qs-main .qi-btn-secondary,
+html.light .qs-main .qs-btn-ghost {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+html.light .qs-main .qi-btn-secondary:hover,
+html.light .qs-main .qs-btn-ghost:hover {
+  border-color: rgba(2, 132, 199, 0.45) !important;
+  color: #0284c7 !important;
+}
+
+/* Fix subtle bottom borders in Dark Mode */
+html.dark .qs-main .qi-page .bg-white\/\[0\.03\],
+html.dark .qs-main .qi-page .bg-white\/\[0\.04\] {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Keep inner page max-width consistent with floating top pill nav */
+.qs-main:not(.is-home):not(.is-immersive) > .qi-page {
+  padding-top: 8px;
+}
+
+/* Smooth focus ring accessibility in both themes */
+.qs-shell :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--qs-accent);
+  outline-offset: 2px;
+}
