@@ -28,6 +28,7 @@ import MachZehnder3DWorkbench, {
 } from '../../components/virtual-lab/MachZehnder3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import BlochMomentWidget, { type BlochStage } from '../../components/labs/BlochMomentWidget';
+import StatevectorAmplitudeCard from '../../components/labs/StatevectorAmplitudeCard';
 import {
   MZ_PRESETS,
   analyzeMachZehnder,
@@ -789,6 +790,26 @@ export default function MachZehnder() {
                     stages={mzStages}
                     activeStageIndex={blochStage}
                     onSelectStage={setBlochStage}
+                  />
+                );
+              })()}
+              {(() => {
+                const phiRad = (config.phaseDeg * Math.PI) / 180;
+                const invSqrt2 = 1 / Math.SQRT2;
+                // Output amplitudes after BS2 for pure state (1/2)[(1 + e^{iφ})|D0⟩ + (1 - e^{iφ})|D1⟩]
+                const d0Re = config.bs2Present ? 0.5 * (1 + Math.cos(phiRad)) : invSqrt2;
+                const d0Im = config.bs2Present ? 0.5 * Math.sin(phiRad) : 0;
+                const d1Re = config.bs2Present ? 0.5 * (1 - Math.cos(phiRad)) : invSqrt2 * Math.cos(phiRad);
+                const d1Im = config.bs2Present ? -0.5 * Math.sin(phiRad) : invSqrt2 * Math.sin(phiRad);
+                return (
+                  <StatevectorAmplitudeCard
+                    title={config.bs2Present ? 'Output Amplitudes (After BS2)' : 'Arm Amplitudes (No BS2)'}
+                    subtitle={`Ideal coherent path state at φ = ${Math.round(config.phaseDeg)}°`}
+                    accentColor="#22d3ee"
+                    entries={[
+                      { ket: config.bs2Present ? '|D0⟩' : '|Arm 0⟩', re: d0Re, im: d0Im, highlight: true },
+                      { ket: config.bs2Present ? '|D1⟩' : '|Arm 1⟩', re: d1Re, im: d1Im, highlight: false },
+                    ]}
                   />
                 );
               })()}

@@ -27,6 +27,7 @@ import BellChsh3DWorkbench, {
 } from '../../components/virtual-lab/BellChsh3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
+import StatevectorAmplitudeCard from '../../components/labs/StatevectorAmplitudeCard';
 import {
   BELL_PRESETS,
   BELL_STATE_META,
@@ -710,6 +711,29 @@ export default function BellState() {
                 accentColor={isViolated ? '#34d399' : '#f59e0b'}
                 explanation="Whether entangled or depolarized into noise, Alice’s photon measured alone is always 50/50 random (|r_A| = 0, Tr(ρ²) = 0.50). Only joint Alice–Bob correlations reveal entanglement!"
               />
+              {(() => {
+                const s = 1 / Math.SQRT2;
+                const vec: Record<string, [number, number, number, number]> = {
+                  phi_plus: [s, 0, 0, s],
+                  phi_minus: [s, 0, 0, -s],
+                  psi_plus: [0, s, s, 0],
+                  psi_minus: [0, s, -s, 0],
+                };
+                const vals = vec[config.bellState] ?? vec.phi_plus;
+                return (
+                  <StatevectorAmplitudeCard
+                    title={`Bell State ${BELL_STATE_META[config.bellState].ket} Amplitudes`}
+                    subtitle="Ideal joint 2-qubit pure statevector"
+                    accentColor="#34d399"
+                    entries={['|00⟩', '|01⟩', '|10⟩', '|11⟩'].map((ket, i) => ({
+                      ket,
+                      re: vals[i],
+                      im: 0,
+                      highlight: Math.abs(vals[i]) > 0.1,
+                    }))}
+                  />
+                );
+              })()}
               {/* Dramatic S-Value Violation Gauge */}
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between">

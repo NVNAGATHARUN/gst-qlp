@@ -20,6 +20,7 @@ import Teleportation3DWorkbench, {
 } from '../../components/virtual-lab/Teleportation3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
+import StatevectorAmplitudeCard from '../../components/labs/StatevectorAmplitudeCard';
 import {
   TELEPORT_PRESETS,
   averageUncorrectedFidelity,
@@ -431,6 +432,15 @@ export default function Teleportation() {
                       ? 'After receiving Alice’s 2 classical bits and applying Z^m0 X^m1, Bob’s Bloch vector snaps identically onto |ψ⟩!'
                       : 'Before Alice’s classical bits arrive, Bob’s qubit alone looks completely random at the center (no faster-than-light signaling!).'
                 }
+              />
+              <StatevectorAmplitudeCard
+                title="Target State |ψ⟩ = α|0⟩ + β|1⟩"
+                subtitle={`θ = ${Math.round(thetaDeg)}°, φ = ${Math.round(phiDeg)}°`}
+                accentColor="#38bdf8"
+                entries={[
+                  { ket: '|0⟩', re: alpha.re, im: alpha.im, highlight: true },
+                  { ket: '|1⟩', re: beta.re, im: beta.im, highlight: true },
+                ]}
               />
               {STEP_ORDER.map((s, idx) => {
                 const active = step === s;

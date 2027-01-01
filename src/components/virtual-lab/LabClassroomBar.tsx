@@ -193,24 +193,28 @@ export default function LabClassroomBar({
   td.lbl { background: #f1f5f9; font-weight: 600; color: #334155; width: 52%; }
   td.val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: #0f172a; }
   .notes { border: 1px dashed #94a3b8; border-radius: 8px; padding: 12px 14px; font-size: 12.5px; color: #334155; margin-bottom: 16px; }
+  .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 20px 0 14px; }
+  .sig-box { border-top: 1px solid #334155; padding-top: 6px; font-size: 11px; color: #475569; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
   .foot { font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  @media print { body { background: #fff; padding: 0; } .sheet { border: none; box-shadow: none; padding: 12px; } .print-btn { display: none; } }
+  @page { size: A4; margin: 14mm; }
+  @media print { body { background: #fff; padding: 0; } .sheet { border: none; box-shadow: none; padding: 0; } .print-btn { display: none; } }
 </style>
 </head>
 <body>
   <div class="sheet">
     <div class="top">
       <div>
-        <div class="brand">Q-Immerse &middot; Virtual Quantum Lab Record</div>
+        <div class="brand">Q-Immerse &middot; AICTE / NQM Virtual Quantum Lab Record</div>
         <h1>${escapeHtml(labTitle)}</h1>
         ${labSubtitle ? `<p class="sub">${escapeHtml(labSubtitle)}</p>` : ''}
       </div>
       <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
     </div>
 
-    <div class="meta-grid">
+    <div class="meta-grid" style="grid-template-columns: repeat(2, 1fr);">
       <div class="meta-box"><strong>Student Name</strong>&nbsp;</div>
       <div class="meta-box"><strong>Roll Number / Section</strong>&nbsp;</div>
+      <div class="meta-box"><strong>Institution / Department</strong>&nbsp;</div>
       <div class="meta-box"><strong>Recorded On</strong>${escapeHtml(nowStr)}</div>
     </div>
 
@@ -229,7 +233,12 @@ export default function LabClassroomBar({
 
     <div class="notes">
       <strong>Observation / Conclusion:</strong><br/>
-      ${notes ? escapeHtml(notes) : 'Write your key takeaway comparing prediction vs. observed quantum behavior here.'}
+      ${notes ? escapeHtml(notes) : 'Write your key takeaway comparing prediction vs. observed quantum behavior and state amplitudes here.'}
+    </div>
+
+    <div class="sigs">
+      <div class="sig-box">Student Signature &amp; Date</div>
+      <div class="sig-box">Faculty / Lab In-Charge Signature</div>
     </div>
 
     <div class="foot">

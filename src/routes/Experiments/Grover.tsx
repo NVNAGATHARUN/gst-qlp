@@ -23,6 +23,7 @@ import Grover3DWorkbench, {
 } from '../../components/virtual-lab/Grover3DWorkbench';
 import LabClassroomBar from '../../components/virtual-lab/LabClassroomBar';
 import BlochMomentWidget from '../../components/labs/BlochMomentWidget';
+import StatevectorAmplitudeCard from '../../components/labs/StatevectorAmplitudeCard';
 import {
   GROVER_PRESETS,
   bitstring,
@@ -658,6 +659,18 @@ export default function Grover() {
                   />
                 );
               })()}
+
+              <StatevectorAmplitudeCard
+                title={`All ${snapshot.amplitudes.length} State Amplitudes`}
+                subtitle={`Phase: ${snapshot.phase === 'oracle' ? 'Oracle −flip active' : snapshot.phase}`}
+                accentColor="#a855f7"
+                entries={snapshot.amplitudes.map((amp, idx) => ({
+                  ket: `|${bitstring(idx, numQubits)}⟩`,
+                  re: amp,
+                  im: 0,
+                  highlight: idx === targetIndex,
+                }))}
+              />
 
               <div className="p-3 rounded-xl bg-slate-950/90 border border-slate-800">
                 <div className="flex items-center justify-between mb-1">
